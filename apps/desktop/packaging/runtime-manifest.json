@@ -297,8 +297,8 @@
       "kind": "build"
     },
     {
-      "from": "apps/desktop/dist/renderer/assets/index-Ceh9Kgcr.js",
-      "to": "dist/renderer/assets/index-Ceh9Kgcr.js",
+      "from": "apps/desktop/dist/renderer/assets/index-fVME35-V.js",
+      "to": "dist/renderer/assets/index-fVME35-V.js",
       "kind": "build"
     },
     {

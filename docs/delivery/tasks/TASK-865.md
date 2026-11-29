@@ -6,6 +6,7 @@ PHASE: PHASE-007
 MAX_ITERATIONS: 3
 user_confirmed: true
 授权依据：用户明确要求持续推进应用功能、先修复 Agent Center 的空 Function 绑定；普通实现选择无须重复确认。沿用项目内独立验证克隆，基线为 TASK-863 代码提交 6d1915b；原八份 WIP 与主目录资料保留。
+范围修订（第 2 轮）：e328279 的真实 Windows CI 在打包时因清单仍引用旧 Vite JS 文件名失败。沿既有修复授权，仅新增 runtime-manifest.json 这一精确路径，用当前生产构建的确定文件名替换原条目，不引入目录扫描、通配复制或依赖哈希豁免。复核修订后再改清单；本任务 MAX_ITERATIONS=3，TASK-863 仍保持原第 2 轮与结论。
 
 ## Requirement IDs
 REQ-014, REQ-015, REQ-017, REQ-019, REQ-090, REQ-094, REQ-095, REQ-097, REQ-098, REQ-099
@@ -47,6 +48,7 @@ REQ-014, REQ-015, REQ-017, REQ-019, REQ-090, REQ-094, REQ-095, REQ-097, REQ-098,
 - apps/desktop/tests/renderer/agent-center.test.tsx
 - apps/desktop/tests/renderer/project-center.test.tsx
 - apps/desktop/tests/real-desktop/project-registration.spec.ts
+- apps/desktop/packaging/runtime-manifest.json
 
 ## Forbidden Files
 清单外全部文件；TASK-863 代码、冻结日志、历史 SQL、依赖和锁文件、CI 门限、原八份 WIP、真实凭据、系统设置。禁止开启执行、审批、派发或 Team 服务；不合并 main，不发布，不借本任务重开耗尽的隔离探针。

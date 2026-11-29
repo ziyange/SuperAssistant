@@ -170,4 +170,6 @@
 - 证据：[批准范围与计划](tasks/TASK-865.md)、[登记投影](../../apps/desktop/src/main/local-codex-registration.ts)、[页面与竞态回归](../../apps/desktop/tests/renderer/agent-center.test.tsx)、[正式 Electron 回归](../../apps/desktop/tests/real-desktop/project-registration.spec.ts)。本机临时目录 sa-task865-red.json、sa-task865-sparse-red.json 保留实际失败，sa-task865-target.json、sa-task865-unit.json、sa-task865-contract.json 与 sa-task865-python.log 为实际回归输出；候选 CI 仍为 planned。
 - 遗留：生产安装信任、每 Attempt 效果约束、完整确认／运行中取消／终态租约事务及 H2／H3 尚待验收；U1–U4 集中 UI/UX 阶段继续保留，本任务没有冻结视觉风格或启用执行。
 
-序列化初稿的 every 会跳过稀疏数组空位，新增拒绝反例失败后改为直接检查唯一索引，不放宽数据校验。首次 lint 的测试回调类型参数误报只以该类型签名的窄注释修正，运行规则保持开启。原 WIP、冻结记录与 main 保留；本任务在旧 CI 运行期间独立推进，不以网络查询阻断本地功能开发。
+序列化初稿的 every 会跳过稀疏数组空位，新增拒绝反例失败后改为直接检查唯一索引，不放宽数据校验。首次 lint 因测试回调类型参数停止，只以该类型签名的窄注释修正，运行规则保持开启。原 WIP、冻结记录与 main 保留；本任务在旧 CI 运行期间独立推进，不以网络查询阻断本地功能开发。
+
+代码提交 e328279f50b03bc17b6c6f83b8d7275a4bc1af69 的[治理 CI](https://github.com/ziyange/SuperAssistant/actions/runs/46227081634) 与 PG16 job 成功，但[Windows CI](https://github.com/ziyange/SuperAssistant/actions/runs/46227081686) 在打包阶段真实失败：清单仍引用旧 index-Ceh9Kgcr.js；后续单测、桌面和契约步骤未执行，不能当作远程通过。CI 的 build 日志和本地生产 index.html 都指向 index-fVME35-V.js，本地相同 ENOENT 已复现。第 2 轮先修订并独立复核精确范围，仅新增 runtime-manifest.json，随后只改同一 JS 条目的 from／to；依赖哈希、打包脚本及门限不变。既有打包拒绝测试 9/9；修正后本地真实打包止于 fetch failed，未计通过，不更改系统网络或降低门限。应用实现未变，前述本地完整回归按 e328279 对应代码复用，新候选 CI 仍需全量执行。
