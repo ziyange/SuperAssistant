@@ -386,6 +386,8 @@ H2 parallel WorkItems use distinct worktrees and explicit merge dependencies. H3
 
 ## Data, ArtifactVersion, and log protection
 
+TASK-869 的 audit-export:list／create 仅接受 Project ID；主进程在一致读事务推导唯一活动本地 Owner Workspace，核对原 Task 及不可变 Protected 身份、原 Attempt／WorkItem 和 Grant／Proposal 关联，Renderer 不再取得 records。保存操作复用全局原生确认门禁，确认冻结的 Project、活动数量、字段范围和内容摘要；原窗口关闭、重建、开始导航（即使返回相同 URL）或来源变化都拒绝。确认后即时事务重新读取作用域与安全投影，幂等 ID 命中时验证并返回原保存行，确认记录与活动一起写入现有不可变快照；取消及插入故障不产生部分记录。未知事件只保留通用标签，原产品活动日志不改；额外敏感键、重复 JSON 键、错误格式／摘要／计数和跨作用域记录整批拒绝。该原生确认只允许本地活动快照保存，不创建执行 Grant，不产生文件／网络效果，也不是完整企业审计授权。
+
 TASK-868 将正式 project-change:list 收紧为 Project-only。主进程在一致读事务中推导唯一活动 local-owner Workspace，按 Project 取得记录后逐一核对 Workspace、Task、生产 WorkItem／原 Attempt／Agent／Function 和 Grant。Task 来源校验从 Artifact 读取中抽取到既有 local-workspace 模块共同复用，原 Protected 对 Task／WorkItem／Attempt／Grant 的不可变否决保持不变；缓存仅存在于本次读事务。补偿的原记录即使在最近窗口之外也核对完整身份、同项目及资源、APPLIED 和基线／结果关联，循环或超过 100 层拒绝整批。最近最多 100 条并提示截断，错误关联不被过滤为空；只读 SQLite，资源与版本仅作文本，不打开路径／URL 或执行回滚。
 
 TASK-867 的 artifact:list 仅接受 Task 标识，主进程同一只读事务推导唯一活动 local-owner Workspace，核对 Task／Project／Proposal 来源、Grant、生产 WorkItem 与原 Attempt；原不可变 Protected 绑定否决改关联 Legacy 的矛盾身份。每次最多投影最近 100 份元数据并提示截断；矛盾记录报错，不过滤为空。仅返回版本及生产关联、逻辑名、MIME、大小、记录摘要和时间；不返回授权标识、存储位置、基线或内容。所有返回产物的状态均为 METADATA_ONLY；未读取文件，记录摘要不代表内容完整性验证，不提供预览／下载能力。旧 artifact:get 的独立接口不由此页面调用。

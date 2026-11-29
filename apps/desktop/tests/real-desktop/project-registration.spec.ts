@@ -1,3 +1,4 @@
+import { createAuditExport } from '@super-assistant/domain';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -62,6 +63,8 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
       for(const version of ['artifact-one','artifact-two']) fixture.prepare('INSERT INTO artifact_versions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(version,'history-output','history-task','history-work','history-attempt',projectRow.project_id,'a'.repeat(40),'history-grant','<script>fixture-output</script>','text/html',7,'sha256:'+'d'.repeat(64),'private://'+version,stamp);
       fixture.prepare('INSERT INTO project_changes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run('change-original',projectRow.workspace_id,projectRow.project_id,'history-task','history-work','history-attempt','history-agent','history-grant','worktree:'+projectRow.project_id,'base','result','APPLIED',null,stamp);
       fixture.prepare('INSERT INTO project_changes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run('change-compensation',projectRow.workspace_id,projectRow.project_id,'history-task','history-work','history-attempt','history-agent','history-grant','worktree:'+projectRow.project_id,'result','restored','UNKNOWN','change-original',stamp);
+      const audit=createAuditExport({scope:{workspaceId:projectRow.workspace_id,projectId:projectRow.project_id},generatedAt:stamp,records:[{kind:'ACTIVITY',activityId:'history-activity',taskId:'history-task',attemptId:'history-attempt',sequence:1,eventType:'EXECUTION_STARTED',occurredAt:stamp}]});
+      fixture.prepare('INSERT INTO audit_exports VALUES (?,?,?,?,?,?,?)').run('audit:'+audit.manifest.checksum,projectRow.workspace_id,projectRow.project_id,stamp,audit.manifest.checksum,1,JSON.stringify(audit.records));
     } finally { fixture.close(); }
     const second = await launch();
     await second.window.getByRole('button', { name: 'Project Center' }).click();
@@ -78,6 +81,36 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
     await expect(changes.getByText('UNKNOWN',{exact:true})).toBeVisible();
     await expect(changes.getByText('这里只显示已登记变更；当前工作区未重新验证。')).toBeVisible();
     await expect(changes.locator('a,button,iframe,img')).toHaveCount(0);
+    await second.window.getByRole('button',{name:'加载活动快照'}).click();
+    let snapshots=second.window.getByRole('region',{name:'Saved activity snapshots'});
+    await expect(snapshots.getByText('旧格式：未记录原生确认信息。')).toBeVisible();
+    await second.app.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1,checkboxChecked:false});});
+    await snapshots.getByRole('button',{name:'保存活动快照'}).click();
+    await expect(snapshots.getByText('已取消，未保存快照。')).toBeVisible();
+    const cancelled=new Database(resolve(profile,'super-assistant.sqlite'),{readonly:true});
+    try {expect(cancelled.prepare('SELECT count(*) AS n FROM audit_exports').get()).toEqual({n:1});}finally{cancelled.close();}
+    // A real same-URL reload invalidates the native approval even when the window object survives.
+    await second.app.evaluate(({dialog})=>{dialog.showMessageBox=async(...args:unknown[])=>{
+      const parent=args[0];if(!parent || typeof parent!=='object' || !('webContents' in parent))throw Error('Owned native parent required');
+      const contents=parent.webContents as import('electron').WebContents;
+      await new Promise<void>(resolve=>{contents.once('did-finish-load',()=>resolve());contents.reload();});
+      return {response:0,checkboxChecked:false};
+    };});
+    await snapshots.getByRole('button',{name:'保存活动快照'}).click();
+    await expect(second.window.getByRole('heading',{name:'Super Assistant',exact:true})).toBeVisible();
+    await second.app.evaluate(async()=>{await new Promise<void>(resolve=>globalThis.setImmediate(resolve));});
+    const reloaded=new Database(resolve(profile,'super-assistant.sqlite'),{readonly:true});
+    try {expect(reloaded.prepare('SELECT count(*) AS n FROM audit_exports').get()).toEqual({n:1});}finally{reloaded.close();}
+    await second.window.getByRole('button',{name:'Project Center'}).click();
+    await second.window.getByRole('button',{name:'加载活动快照'}).click();
+    snapshots=second.window.getByRole('region',{name:'Saved activity snapshots'});
+    await second.app.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:0,checkboxChecked:false});});
+    await snapshots.getByRole('button',{name:'保存活动快照'}).click();
+    await expect(snapshots.getByText('活动快照已保存。')).toBeVisible();
+    await expect(snapshots.getByText('已附本地 Owner 原生确认记录。')).toBeVisible();
+    await snapshots.getByRole('button',{name:'保存活动快照'}).click();
+    await expect(snapshots.getByText('相同内容的活动快照已存在。')).toBeVisible();
+    await expect(snapshots.locator('a,iframe,script')).toHaveCount(0);
     await second.window.getByRole('button', { name: 'Task Center' }).click();
     await expect(second.window.getByRole('heading', { name: 'History fixture task' })).toBeVisible();
     await second.window.getByRole('button', { name: '\u52a0\u8f7d\u6700\u8fd1\u5386\u53f2' }).click();
@@ -98,8 +131,16 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
       expect(check.prepare('SELECT state FROM execution_attempts').get()).toEqual({ state: 'UNKNOWN' });
       expect(check.prepare('SELECT count(*) AS n FROM artifact_versions').get()).toEqual({ n: 2 });
       expect(check.prepare('SELECT count(*) AS n FROM project_changes').get()).toEqual({ n: 2 });
+      expect(check.prepare('SELECT count(*) AS n FROM audit_exports').get()).toEqual({n:2});
       expect(check.prepare('SELECT count(*) AS n FROM authorization_grants').get()).toEqual({ n: 1 });
     } finally { check.close(); }
+    await second.app.close();application=undefined;
+    const third=await launch();
+    await third.window.getByRole('button',{name:'Project Center'}).click();
+    await third.window.getByRole('button',{name:'加载活动快照'}).click();
+    await expect(third.window.getByText('已附本地 Owner 原生确认记录。')).toBeVisible();
+    const finalCheck=new Database(resolve(profile,'super-assistant.sqlite'),{readonly:true});
+    try {expect(finalCheck.prepare('SELECT count(*) AS n FROM audit_exports').get()).toEqual({n:2});expect(finalCheck.prepare('SELECT state FROM execution_attempts').get()).toEqual({state:'UNKNOWN'});}finally{finalCheck.close();}
   } finally {
     await application?.close();
   }

@@ -297,8 +297,8 @@
       "kind": "build"
     },
     {
-      "from": "apps/desktop/dist/renderer/assets/index-C1gK1LWa.js",
-      "to": "dist/renderer/assets/index-C1gK1LWa.js",
+      "from": "apps/desktop/dist/renderer/assets/index-Cmo0SX6J.js",
+      "to": "dist/renderer/assets/index-Cmo0SX6J.js",
       "kind": "build"
     },
     {

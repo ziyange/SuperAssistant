@@ -219,3 +219,18 @@
 - 遗留：读取登记记录不代表已经执行回滚或复验当前工作区；变更采集、完整筛选、正式授权执行／取消／终态事务及集中 UI/UX 阶段继续保留。真实 Codex 与 Electron 沙箱延期不变，原 WIP 和冻结证据保全，未合并 main。
 
 Function 错配夹具首次把两个相同名／版本目录放到同一 Agent，触发既有唯一约束；改为独立合法名称后验证来源拒绝，未改约束或减弱断言。独立复核要求补齐链深边界、缓存与窗口外错误记录，并建议每行展示自身 ID；在同一第 2 轮补强。最终 renderer 重建改变资产名，清单随实际构建同步后复核一致，不把旧 bundle 当最终证据。
+
+
+## 记录 DEV-869
+
+- 任务：TASK-869
+- 日期：2026-11-29
+- 类型：阶段成果
+- 结论：PLANNED
+- 说明：正式 Project 页原无真实审计绑定，旧创建 IPC 信任 Renderer Workspace、返回原始记录并直接写库。现收紧为 Project-only 主进程作用域及原 Task／Attempt 身份校验，仅返回元数据；原生确认安全活动投影后即时事务重读，确认记录与活动一起保存到既有不可变快照，内容 ID 幂等。旧格式明确标注，覆盖仅限本地活动快照。
+- 验证状态：PLANNED
+- 验证：基线 8e5e5a1，第 2 轮。主进程首批 23 项及页面 9 项缺失反例实际 RED；重复 JSON 键与回调引用改变重放创建意图两例也实际 RED 后修复。独立审查发现合法旧快照误套用新建上限，1002 条旧格式读取反例实际失败后修复，新建及 V1 的 1000 活动门限不变。目标集曾 82/82；追加时钟重放和保存后刷新失败回归后的目标集 83 通过／1 超时，已定位为 Buffer 深比较，改用完整原生字节比较后审计模块 33/33、零跳过。生产 build、最终 main 重建、lint／typecheck 通过；真实 Electron 首轮 2/2（15.6 秒）、最终 2/2（15.4 秒），含取消、同 URL 真重载拒绝、保存／重复、重启及原 UNKNOWN 不变。第二轮只读复核无剩余 Critical／Important。完整 unit 为 192 文件、1366 通过／9 项既定跳过（573.40 秒），严格 JSON 汇总通过；该轮使用旧字节比较写法，修改仅涉及测试比较实现，随后最新审计文件完整 33/33、零跳过另经严格汇总，不将早先目标集超时改写为通过。契约 50/50、浏览器 9/9；治理依序通过 427 文档、215 Pack、99 REQ、五份 Schema、18 文件、34 段冻结历史及 Python 69/69，空白与 61 份文件保全通过。最新 lint 与桌面 typecheck 通过，生产代码未在完整单测期间改变。实际候选 CI 尚待运行，不沿用旧 SHA 结果。
+- 证据：[任务与范围](tasks/TASK-869.md)、[主进程快照流程](../../apps/desktop/src/main/audit-export-ipc.ts)、[来源／确认／原子性回归](../../apps/desktop/tests/main/audit-export-ipc.test.ts)、[页面意图与状态](../../apps/desktop/tests/renderer/audit-export.test.tsx)、[正式 Electron 流程](../../apps/desktop/tests/real-desktop/project-registration.spec.ts)。本机临时目录 sa-task869-red.json、sa-task869-renderer-red.json、sa-task869-edge-red.json、sa-task869-legacy-red.json 保留失败；定向旧格式 RED 的 31 未运行项不算通过。sa-task869-target-final.json 保留实际超时，sa-task869-audit-final.json 为修订后的审计回归；sa-task869-unit.log／json、sa-task869-contract.json、sa-task869-electron-final.log、sa-task869-browser.log、sa-task869-governance.log 为实际完整输出。最终 renderer index-Cmo0SX6J.js 与显式清单一致，只更新对应 from／to，依赖摘要和打包门限不变。
+- 遗留：该流程只保存活动元数据及本地 Owner 确认，不是完整 REQ-085 企业包；完整审批／授权／凭据／产物／变更／保留审计、文件导出及 Team 权限仍待集成。正式执行／取消闭环、可信安装与集中 UI/UX 阶段未由本任务验收，真实 Codex 和 Electron 沙箱延期不变；原 WIP 与冻结证据保全，未合并 main。
+
+超大 JSON 拒绝用例耗时 5.186 秒触发既定 5 秒门禁；Vitest runner 的同步耗时检查产生 STACK_TRACE_ERROR。本机 1.5 MB Buffer 实测深比较 4441.85 毫秒，原生完整字节比较 1.43 毫秒；换用 Buffer.equals 保留每个字节的相等检查，不提高超时、不缩小数据或删除断言。同期完整单测中的旧比较用例实际通过，最终更改后的文件另行完整回归。早期 lint／typecheck 指出测试回调类型名及可选元数据／数组元素的类型问题，均以窄注释、明确类型及保留失败语义的空值检查修正，规则保持开启。

@@ -24,6 +24,7 @@ const api: SuperAssistantDesktopApi = {
   ,listHistory: (input) => ipcRenderer.invoke('history:list', input)
   ,listProjectChanges: (input) => ipcRenderer.invoke('project-change:list', input)
   ,listAcceptance: (taskId) => ipcRenderer.invoke('acceptance:list', { taskId })
+  ,listAuditExports: input => ipcRenderer.invoke('audit-export:list', input)
   ,createAuditExport: (input) => ipcRenderer.invoke('audit-export:create', input)
   ,getMonitoringStatus: (projectId) => ipcRenderer.invoke('monitoring:status', { projectId })
   ,getTeamWorkspace: teamApi.getWorkspace

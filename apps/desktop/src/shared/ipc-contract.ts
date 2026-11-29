@@ -1,5 +1,5 @@
 /* eslint-disable no-unused-vars -- projection is a type-only interface parameter. */
-export const IPC_CHANNELS = ['onboarding:get', 'onboarding:set', 'project:list', 'project:choose', 'project:assign-codex', 'codex:check', 'codex:registration', 'proposal:context', 'proposal:draft', 'proposal:review', 'proposal:classify', 'proposal:preflight', 'task:get', 'task:list', 'task:cancel-queued', 'artifact:get', 'artifact:list', 'decision:get', 'decision:list', 'decision:review', 'history:list', 'project-change:list', 'acceptance:list', 'audit-export:create', 'monitoring:status', 'team:workspace'] as const;
+export const IPC_CHANNELS = ['onboarding:get', 'onboarding:set', 'project:list', 'project:choose', 'project:assign-codex', 'codex:check', 'codex:registration', 'proposal:context', 'proposal:draft', 'proposal:review', 'proposal:classify', 'proposal:preflight', 'task:get', 'task:list', 'task:cancel-queued', 'artifact:get', 'artifact:list', 'decision:get', 'decision:list', 'decision:review', 'history:list', 'project-change:list', 'acceptance:list', 'audit-export:create', 'audit-export:list', 'monitoring:status', 'team:workspace'] as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[number];
 
@@ -20,6 +20,8 @@ export type DecisionRendererProjection = Readonly<{ decisionId: string; taskId: 
 export type HistoryRendererProjection = Readonly<{ truncated?: boolean; activity: readonly Readonly<{ activityId: string; attemptId: string; sequence: number; eventType: string; occurredAt: string }>[]; human: readonly Readonly<{ historyId: string; decisionId?: string; actorId: string; action: string; occurredAt: string }>[] }>;
 export type ProjectChangeRendererProjection = Readonly<{ changeId: string; taskId: string; workItemId: string; attemptId: string; resourceKey: string; baselineRevision: string; resultRevision: string; status: string; originalChangeId?: string; createdAt: string }>;
 export type AcceptanceRendererProjection = Readonly<{ evidenceId: string; workItemId: string; attemptId: string; artifactVersionId: string; evaluatorId: string; outcome: 'ACCEPTED' | 'REJECTED'; createdAt: string }>;
+export type AuditSnapshotSummary = Readonly<{ exportId: string; generatedAt: string; recordCount: number; activityCount: number; checksum: string; coverage: 'ACTIVITY_ONLY'; format: 'LEGACY_ACTIVITY' | 'LOCAL_ACTIVITY_V1' }>;
+export type AuditSnapshotCreation = Readonly<{ status: 'SAVED' | 'EXISTING' | 'DISMISSED' | 'STALE' | 'BUSY' | 'EMPTY' | 'LIMIT_EXCEEDED' | 'UNAVAILABLE'; snapshot?: AuditSnapshotSummary }>;
 export type AuditExportRendererProjection = Readonly<{ manifest: Readonly<{ generatedAt: string; recordCount: number; checksum: string }>; records: readonly Record<string, unknown>[] }>;
 export type MonitoringStatusRendererProjection = Readonly<{ rawEventCount: number; aggregateCount: number; blockedFollowUpCount: number; collector: 'IDLE' | 'BACKPRESSURE' | 'UNAVAILABLE' }>;
 export type TeamRendererProjection = Readonly<{ state: 'READY' | 'DENIED' | 'EXPIRED' | 'DEGRADED'; workspace?: Readonly<{ workspaceId: string; name: string }>; members: readonly Readonly<{ subject: string; role: string }>[]; approvals: readonly Readonly<{ proposalDigest: string; state: string }>[] }>;
@@ -48,7 +50,8 @@ export type IpcRequest =
   | Readonly<{ channel: 'history:list'; payload: Readonly<{ taskId: string }> }>
   | Readonly<{ channel: 'project-change:list'; payload: Readonly<{ projectId: string }> }>
   | Readonly<{ channel: 'acceptance:list'; payload: Readonly<{ taskId: string }> }>
-  | Readonly<{ channel: 'audit-export:create'; payload: Readonly<{ workspaceId: string; projectId: string }> }>
+  | Readonly<{ channel: 'audit-export:list'; payload: Readonly<{ projectId: string }> }>
+  | Readonly<{ channel: 'audit-export:create'; payload: Readonly<{ projectId: string }> }>
   | Readonly<{ channel: 'monitoring:status'; payload: Readonly<{ projectId: string }> }>
   | Readonly<{ channel: 'team:workspace'; payload: Readonly<{ workspaceId: string }> }>;
 
@@ -72,6 +75,8 @@ export type IpcResponse =
   | Readonly<{ changes: readonly ProjectChangeRendererProjection[]; truncated?: boolean }>
   | Readonly<{ acceptance: readonly AcceptanceRendererProjection[] }>
   | Readonly<{ auditExport: AuditExportRendererProjection }>
+  | Readonly<{ auditExports: Readonly<{ items: readonly AuditSnapshotSummary[]; truncated: boolean }> }>
+  | Readonly<{ auditExportCreation: AuditSnapshotCreation }>
   | Readonly<{ monitoring: MonitoringStatusRendererProjection }>
   | Readonly<{ team: TeamRendererProjection }>;
 
@@ -97,7 +102,8 @@ export interface SuperAssistantDesktopApi {
   listHistory?(input: Readonly<{ taskId: string }>): Promise<IpcResponse>;
   listProjectChanges?(input: Readonly<{ projectId: string }>): Promise<IpcResponse>;
   listAcceptance?(taskId: string): Promise<IpcResponse>;
-  createAuditExport?(input: Readonly<{ workspaceId: string; projectId: string }>): Promise<IpcResponse>;
+  listAuditExports?(input: Readonly<{ projectId: string }>): Promise<IpcResponse>;
+  createAuditExport?(input: Readonly<{ projectId: string }>): Promise<IpcResponse>;
   getMonitoringStatus?(projectId: string): Promise<IpcResponse>;
   getTeamWorkspace?(workspaceId: string): Promise<IpcResponse>;
 }

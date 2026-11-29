@@ -443,6 +443,8 @@ Stores private upstream identifiers, protocol version, worker instance, and reco
 
 ## H1 recovery and local audit export
 
+TASK-869 复用现有 audit_exports，不增加表。旧 audit:sha256 ID 对应紧凑 JSON 的 Activity-only 快照，保留原值并标注缺少原生确认信息。新 local-activity-v1:sha256 ID 来自版本、Workspace、Project 和有序安全活动投影的内容摘要，不含生成／确认时间，用于幂等。records_json 第一项为 LOCAL_AUDIT_APPROVAL（本地 Owner、ACTIVITY_SNAPSHOT 目的、确认时间、内容摘要），其余为规范事件标签及原 Task／WorkItem／Attempt／Grant／Proposal 关联的活动元数据；整体仍由 createAuditExport 计算保存摘要。生成时间等于确认时间，记录数包括确认记录，活动数单列；没有凭据、原始日志、问题／答案或任务目标。读取先核对 BLOB 字节大小、紧凑 JSON 无歧义形状、摘要及原关联；不根据一个哈希声称数据库受信任。新建及 V1 格式最多 1000 条活动；旧格式不套用此数量上限，仍须逐条验证；每份最多 1 MiB，列表读取 21 份检测截断、返回最近 20 份且窗口总量不超过 8 MiB。完整企业审计覆盖、外部文件包及保留策略不在此本地格式中。
+
 `audit_exports` is an immutable local record containing the Workspace and
 Project scope, generation time, governed-record count, SHA-256 checksum, and
 redacted serialized records. It contains no credential value, token, password,

@@ -1,3 +1,4 @@
+import { LocalAuditExports } from './audit-export-ipc.js';
 import { LocalTaskArtifacts } from './artifact-ipc.js';
 import { LocalProjectChanges, LocalTaskHistory } from './history-ipc.js';
 /* global process */
@@ -9,7 +10,7 @@ import { createReadStream } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import type Database from 'better-sqlite3';
-import { createFoundationDatabaseAsync, SqliteAcceptanceRepository, SqliteAuditExportRepository, SqliteDecisionRepository,  SqliteMonitoringStatusRepository, SqliteOnboardingRepository, SqliteTaskProjectionQuery } from '@super-assistant/persistence';
+import { createFoundationDatabaseAsync, SqliteAcceptanceRepository, SqliteDecisionRepository,  SqliteMonitoringStatusRepository, SqliteOnboardingRepository, SqliteTaskProjectionQuery } from '@super-assistant/persistence';
 import { codexDiscoveryEnvironment, createAppServerDiscoverySupervisor, createReadOnlyCodexLaunch, terminateProcessTree } from '@super-assistant/codex-adapter';
 import { routeIpc } from './ipc-router.js';
 import { createWindowOptions, isAllowedNavigation, isTrustedIpcSender } from './window-policy.js';
@@ -76,7 +77,27 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
   const historyPort = new LocalTaskHistory(database);
   const changePort = new LocalProjectChanges(database);
   const acceptancePort = new SqliteAcceptanceRepository(database);
-  const auditExportPort = new SqliteAuditExportRepository(database);
+  const auditExportPort = new LocalAuditExports(database, async review => {
+    const parent=applicationWindow;
+    const contents=parent && !parent.isDestroyed()?parent.webContents:undefined;
+    const expectedUrl=contents && !contents.isDestroyed()?contents.getURL():'';
+    let invalidated=false;
+    const invalidate=()=>{invalidated=true;};
+    const isCurrent=()=>!invalidated && !!parent && !!contents && applicationWindow===parent && !parent.isDestroyed()
+      && !contents.isDestroyed() && contents.getURL()===expectedUrl && isTrustedIpcSender(expectedUrl,rendererUrl,true,true);
+    const dispose=()=>{contents?.removeListener('did-start-navigation',invalidate);contents?.removeListener('destroyed',invalidate);};
+    if(!isCurrent())return {approved:false,isCurrent};
+    contents!.on('did-start-navigation',invalidate);
+    contents!.once('destroyed',invalidate);
+    try {
+      const answer=await dialog.showMessageBox(parent!,{type:'question',message:'保存本地活动快照？',
+        detail:[`Project: ${review.projectName} (${review.projectId})`,`活动数：${review.activityCount}`,
+          '范围：活动、时间、Task／WorkItem／Attempt 及授权关联元数据；未知事件仅保留通用标签。',
+          '本地快照附带本次确认记录，不代表完整企业审计导出。',`内容摘要：${review.contentDigest}`].join('\n'),
+        buttons:['保存活动快照','取消'],defaultId:1,cancelId:1,noLink:true});
+      return {approved:answer.response===0,isCurrent,dispose};
+    }catch(error){dispose();throw error;}
+  });
   const monitoringStatusPort = new SqliteMonitoringStatusRepository(database);
   const teamPort = unavailableTeamPort();
   const codexRegistration = new LocalCodexRegistration(database);
@@ -199,6 +220,7 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
   ipcMain.handle('history:list', (event, payload) => routeTrustedIpc(event, 'history:list', payload));
   ipcMain.handle('project-change:list', (event, payload) => routeTrustedIpc(event, 'project-change:list', payload));
   ipcMain.handle('acceptance:list', (event, payload) => routeTrustedIpc(event, 'acceptance:list', payload));
+  ipcMain.handle('audit-export:list', (event, payload) => routeTrustedIpc(event, 'audit-export:list', payload));
   ipcMain.handle('audit-export:create', (event, payload) => routeTrustedIpc(event, 'audit-export:create', payload));
   ipcMain.handle('monitoring:status', (event, payload) => routeTrustedIpc(event, 'monitoring:status', payload));
   ipcMain.handle('team:workspace', (event, payload) => routeTrustedIpc(event, 'team:workspace', payload));
