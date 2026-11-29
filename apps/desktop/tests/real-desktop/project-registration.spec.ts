@@ -59,6 +59,7 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
       fixture.prepare('INSERT INTO execution_attempts VALUES (?,?,?,?,?,?,?)').run('history-attempt','history-work','history-request','history-key','UNKNOWN',1,stamp);
       fixture.prepare('INSERT INTO activity_history VALUES (?,?,?,?,?,?,?,?)').run('history-activity',projectRow.workspace_id,projectRow.project_id,'history-task','history-attempt',1,'EXECUTION_STARTED',stamp);
       fixture.prepare('INSERT INTO human_history VALUES (?,?,?,?,?,?,?,?,?)').run('history-human',projectRow.workspace_id,projectRow.project_id,'history-task',null,'local-owner','PROPOSAL_CONFIRMED','history-proposal',stamp);
+      for(const version of ['artifact-one','artifact-two']) fixture.prepare('INSERT INTO artifact_versions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(version,'history-output','history-task','history-work','history-attempt',projectRow.project_id,'a'.repeat(40),'history-grant','<script>fixture-output</script>','text/html',7,'sha256:'+'d'.repeat(64),'private://'+version,stamp);
     } finally { fixture.close(); }
     const second = await launch();
     await second.window.getByRole('button', { name: 'Project Center' }).click();
@@ -69,10 +70,20 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
     await second.window.getByRole('button', { name: '\u52a0\u8f7d\u6700\u8fd1\u5386\u53f2' }).click();
     await expect(second.window.getByRole('region', { name: 'Agent activity' })).toContainText('Execution started');
     await expect(second.window.getByRole('region', { name: 'Human history' })).toContainText('PROPOSAL_CONFIRMED');
+    await expect(second.window.getByRole('button',{name:'加载最近产物'})).toBeVisible();
+    await expect(second.window.getByText('暂无已登记产物。')).toHaveCount(0);
+    await second.window.getByRole('button',{name:'加载最近产物'}).click();
+    const artifacts=second.window.getByRole('region',{name:'Recent Task artifacts'});
+    await expect(artifacts.getByRole('heading',{name:'<script>fixture-output</script>'})).toHaveCount(2);
+    await expect(artifacts.getByText('仅显示元数据，内容完整性未验证。')).toHaveCount(2);
+    await expect(artifacts.getByText('版本：artifact-one')).toBeVisible();
+    await expect(artifacts.getByText('版本：artifact-two')).toBeVisible();
+    await expect(artifacts.locator('script,iframe,a,img,button')).toHaveCount(0);
     const check = new Database(resolve(profile, 'super-assistant.sqlite'), { readonly: true });
     try {
       expect(check.prepare('SELECT count(*) AS n FROM execution_attempts').get()).toEqual({ n: 1 });
       expect(check.prepare('SELECT state FROM execution_attempts').get()).toEqual({ state: 'UNKNOWN' });
+      expect(check.prepare('SELECT count(*) AS n FROM artifact_versions').get()).toEqual({ n: 2 });
       expect(check.prepare('SELECT count(*) AS n FROM authorization_grants').get()).toEqual({ n: 1 });
     } finally { check.close(); }
   } finally {

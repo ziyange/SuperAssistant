@@ -192,6 +192,8 @@ the complete Decision content contract are present.
 
 ## Activity, Human History, ArtifactVersion, and ProjectChange
 
+TASK-867 在正式 Task 卡片提供“加载最近产物”，经 preload／主进程读取 SQLite。未加载、加载中、空、失败／重试与截断分别显示；离开页面使旧响应失效。列表保留每份版本 ID、生产 WorkItem／Attempt、类型、大小、时间和记录摘要，明确“仅显示元数据，内容完整性未验证。”；没有内容预览或下载入口，不把未加载显示成无产物，不把最近 100 条冒充完整列表。
+
 Activity answers “what the Agent/system did”; Human History answers “what the user approved or decided.” The UI may cross-link them but never merges their evidence stores.
 
 TASK-302 renders Agent Activity and Human History as distinct semantic regions.

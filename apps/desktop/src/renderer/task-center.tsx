@@ -1,3 +1,4 @@
+import { TaskArtifactsReader } from './artifact-view.js';
 import { TaskHistoryReader } from './task-history.js';
 /* eslint-disable no-unused-vars -- the callback parameter identifies the persisted Task. */
 import { useState } from 'react';
@@ -6,7 +7,7 @@ import { TaskDetail, type TaskDetailModel } from './task-detail.js';
 
 export interface TaskCard extends TaskDetailModel { taskId: string; updatedAt: string; }
 
-export function TaskCenter({ tasks, onQueuedCancelled, cancelQueuedTask, readHistory }: Readonly<{ tasks: readonly TaskCard[]; readHistory?: ((input: { taskId: string }) => Promise<IpcResponse>) | undefined; onQueuedCancelled?: (taskId: string) => void; cancelQueuedTask?: ((taskId: string) => Promise<IpcResponse>) | undefined }>) {
+export function TaskCenter({ tasks, onQueuedCancelled, cancelQueuedTask, readHistory, readArtifacts }: Readonly<{ tasks: readonly TaskCard[]; readArtifacts?: ((input: { taskId: string }) => Promise<IpcResponse>) | undefined; readHistory?: ((input: { taskId: string }) => Promise<IpcResponse>) | undefined; onQueuedCancelled?: (taskId: string) => void; cancelQueuedTask?: ((taskId: string) => Promise<IpcResponse>) | undefined }>) {
   const [pending, setPending] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const cancel = onQueuedCancelled && cancelQueuedTask;
@@ -28,7 +29,7 @@ export function TaskCenter({ tasks, onQueuedCancelled, cancelQueuedTask, readHis
   }
   return <section aria-label="Task Center"><h2>Task Center</h2>{notice && <p role="status">{notice}</p>}{tasks.length === 0
     ? <p>No Tasks yet.</p>
-    : tasks.map(task => <article key={task.taskId}><p>{task.updatedAt}</p><TaskDetail task={task} /><TaskHistoryReader key={task.taskId} taskId={task.taskId} readHistory={readHistory} />
+    : tasks.map(task => <article key={task.taskId}><p>{task.updatedAt}</p><TaskDetail task={task} artifacts={<TaskArtifactsReader key={task.taskId} taskId={task.taskId} readArtifacts={readArtifacts} />} /><TaskHistoryReader key={task.taskId} taskId={task.taskId} readHistory={readHistory} />
         {task.state === 'QUEUED' && cancel && <button type="button" disabled={pending !== null} onClick={() => void cancelQueued(task.taskId)}>Cancel queued task</button>}
       </article>)}</section>;
 }

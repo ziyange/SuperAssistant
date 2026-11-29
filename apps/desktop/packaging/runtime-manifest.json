@@ -297,8 +297,8 @@
       "kind": "build"
     },
     {
-      "from": "apps/desktop/dist/renderer/assets/index-BzPhNH3z.js",
-      "to": "dist/renderer/assets/index-BzPhNH3z.js",
+      "from": "apps/desktop/dist/renderer/assets/index-DRbB9kEO.js",
+      "to": "dist/renderer/assets/index-DRbB9kEO.js",
       "kind": "build"
     },
     {

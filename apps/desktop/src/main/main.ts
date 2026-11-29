@@ -1,3 +1,4 @@
+import { LocalTaskArtifacts } from './artifact-ipc.js';
 import { LocalTaskHistory } from './history-ipc.js';
 /* global process */
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
@@ -8,7 +9,7 @@ import { createReadStream } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import type Database from 'better-sqlite3';
-import { createFoundationDatabaseAsync, SqliteAcceptanceRepository, SqliteArtifactRepository, SqliteAuditExportRepository, SqliteDecisionRepository,  SqliteMonitoringStatusRepository, SqliteOnboardingRepository, SqliteProjectChangeRepository, SqliteTaskProjectionQuery } from '@super-assistant/persistence';
+import { createFoundationDatabaseAsync, SqliteAcceptanceRepository, SqliteAuditExportRepository, SqliteDecisionRepository,  SqliteMonitoringStatusRepository, SqliteOnboardingRepository, SqliteProjectChangeRepository, SqliteTaskProjectionQuery } from '@super-assistant/persistence';
 import { codexDiscoveryEnvironment, createAppServerDiscoverySupervisor, createReadOnlyCodexLaunch, terminateProcessTree } from '@super-assistant/codex-adapter';
 import { routeIpc } from './ipc-router.js';
 import { createWindowOptions, isAllowedNavigation, isTrustedIpcSender } from './window-policy.js';
@@ -55,7 +56,7 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
   recoverLocalStartup(localDatabase);
   const onboardingPort = new SqliteOnboardingRepository(database);
   const taskPort = new SqliteTaskProjectionQuery(database);
-  const artifactPort = new SqliteArtifactRepository(database);
+  const artifactPort = new LocalTaskArtifacts(database);
   const decisionPort = new SqliteDecisionRepository(database);
   const decisionReview = new NativeDecisionResolution(database, new SqliteDecisionRepository(database, () => 'local-owner'), async context => {
     const parent = applicationWindow;
@@ -190,6 +191,7 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
   ipcMain.handle('task:get', (event, payload) => routeTrustedIpc(event, 'task:get', payload));
   ipcMain.handle('task:list', (event, payload) => routeTrustedIpc(event, 'task:list', payload));
   ipcMain.handle('task:cancel-queued', (event, payload) => routeTrustedIpc(event, 'task:cancel-queued', payload));
+  ipcMain.handle('artifact:list', (event, payload) => routeTrustedIpc(event, 'artifact:list', payload));
   ipcMain.handle('artifact:get', (event, payload) => routeTrustedIpc(event, 'artifact:get', payload));
   ipcMain.handle('decision:get', (event, payload) => routeTrustedIpc(event, 'decision:get', payload));
   ipcMain.handle('decision:list', (event, payload) => routeTrustedIpc(event, 'decision:list', payload));

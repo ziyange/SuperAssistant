@@ -59,6 +59,10 @@ export async function routeIpc(request: unknown, onboarding: OnboardingPort, pro
   if (valid.channel === 'task:cancel-queued') {
     return { queuedCancellation: await queuedCancellation?.cancel(valid.payload.taskId) ?? 'NOT_CANCELLABLE' };
   }
+  if (valid.channel === 'artifact:list') {
+    if (!artifact?.listMetadata) throw new Error('Artifact metadata IPC port is unavailable.');
+    return { artifacts: artifact.listMetadata(valid.payload.taskId) };
+  }
   if (valid.channel === 'artifact:get') {
     if (!artifact) throw new Error('Artifact IPC port is unavailable.');
     return { artifact: projectArtifactForRenderer(artifact, valid.payload) };
