@@ -180,11 +180,11 @@
 - 任务：TASK-866
 - 日期：2026-11-29
 - 类型：阶段成果
-- 结论：REQUEST_CHANGES
+- 结论：PASS
 - 说明：正式 Task 页原始历史始终未加载，旧 IPC 依赖 Renderer 提供 Workspace／Project。新增主进程一致读事务，仅凭 Task 推导本地作用域，校验原 Attempt 关联并限定最近记录，接通按需加载、空／错误／重试和旧响应失效。完整历史分页及执行／恢复不属于本次展示范围。
-- 验证状态：REQUEST_CHANGES
+- 验证状态：PASS
 - 验证：基线 62760b5，主进程和页面回归实际 RED 后目标集 6/6。build、lint、typecheck 通过；真实 Electron 2/2，第一例已通过正式 preload／main 展示重启后的合成 Task 历史且原 UNKNOWN Attempt 不变；浏览器 9/9，契约 50/50。首版完整 unit 为 1276 通过／9 项既定跳过（437.10 秒）；最终关联修订后重新运行 190 文件、1276 通过／9 项既定跳过（420.61 秒），严格 JSON 汇总通过；最终真实 Electron 再次 2/2，契约 50/50，renderer 重建后的 index-BzPhNH3z.js 与显式清单一致。9 项既定跳过不算本地通过。独立复核发现漏 Decision ID 与 Proposal 夹带无效 Decision 关联，两项均已建立真实 RED 后修复；最终目标 6/6，最后独立复核无剩余 Critical／Important。治理前六项通过 424 文档、212 Pack、99 REQ、五份 Schema、16 文件范围、34 历史范围及 Python 69/69（48.051 秒）；末尾空行被 Git 门禁拒绝后仅规范化 EOF，当前仍保留第 3 轮，MAX_ITERATIONS=3 不重置。
-- 证据：[任务与范围](tasks/TASK-866.md)、[主进程读取](../../apps/desktop/src/main/history-ipc.ts)、[身份与关联回归](../../apps/desktop/tests/main/history-ipc.test.ts)、[按需历史组件](../../apps/desktop/src/renderer/task-history.tsx)、[真实 Electron 流程](../../apps/desktop/tests/real-desktop/project-registration.spec.ts)。完整输出保留在本机临时目录 sa-task866-unit.log／json、sa-task866-contract.json；本地治理与空白门禁已通过，最终 CI 尚为 planned；完整最终单测另见 sa-task866-unit-final.log／json，不沿用首版通过覆盖修订。
-- 遗留：尚未提交或推送；主目录及原八份 WIP 保留。正式授权执行、运行中取消／终态租约、完整历史分页与其他前端绑定仍待独立验收；真实 Codex 与 Electron 沙箱延期不变。
+- 证据：[任务与范围](tasks/TASK-866.md)、[主进程读取](../../apps/desktop/src/main/history-ipc.ts)、[身份与关联回归](../../apps/desktop/tests/main/history-ipc.test.ts)、[按需历史组件](../../apps/desktop/src/renderer/task-history.tsx)、[真实 Electron 流程](../../apps/desktop/tests/real-desktop/project-registration.spec.ts)。完整输出保留在本机临时目录 sa-task866-unit.log／json、sa-task866-contract.json；本地治理与空白门禁已通过；99b042e1103a6597e0ae50263606c3b0b5af424c 两套实际 CI 已核对 headSha，治理、Windows 和 PG16 三项 job 均 success；实际日志为单测 1276 通过／9 项既定跳过、契约 50/50、PG16 13/13、桌面 2/2，440 文件打包、启动、篡改拒绝、清理、合成凭据与进程树检查均通过；完整最终单测另见 sa-task866-unit-final.log／json，不沿用首版通过覆盖修订。实际 CI：[99b042e 治理](https://github.com/ziyange/SuperAssistant/actions/runs/46235791832)、[99b042e 应用与 PG16](https://github.com/ziyange/SuperAssistant/actions/runs/46235791760)。独立干净副本整树 b329486b46d1758df7c7863bc0de1a61af97e2b9 与候选提交一致，16 路径 SHA 范围门禁通过；保留文件与旧工作树逐项核对。
+- 遗留：已独立提交并推送候选；主目录及原八份 WIP 保留。正式授权执行、运行中取消／终态租约、完整历史分页与其他前端绑定仍待独立验收；真实 Codex 与 Electron 沙箱延期不变。
 
 初始合成夹具复用了跨 Workspace 的 Proposal digest，被既有不可替换约束拒绝；修正为不同合法摘要后，用原源码回放获得真实缺失读取功能的 RED，没有修改数据库约束。审批历史的错误来源版本随后也已观察失败再修复。当前历史表没有完整外键，不能把旧记录中的任意 Decision ID 投影为合法关联。
