@@ -1,4 +1,6 @@
 # Super Assistant UX contract
+
+TASK-866 在 Task 卡片提供“加载最近历史”，按需读取正式主进程数据。Activity 与人工历史分开显示，未加载、加载中、空记录和错误重试分别呈现；每流最多 100 条，截断时明确提示，完整分页／审计导出不由本视图替代。离开页面后到达的旧响应不得覆盖新 Task，读取不触发执行或恢复。
 # TASK-819 local Decision review
 
 An OPEN local Decision can be reviewed in a native main-process dialog. The renderer requests review by identifier but cannot supply the answer or identity. A recorded answer is queued on the original Attempt and is not shown as resumed; dispatch remains disabled pending structured request binding and a per-action enforcement boundary.

@@ -1,3 +1,4 @@
+import { LocalTaskHistory } from './history-ipc.js';
 /* global process */
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -7,7 +8,7 @@ import { createReadStream } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import type Database from 'better-sqlite3';
-import { createFoundationDatabaseAsync, SqliteAcceptanceRepository, SqliteArtifactRepository, SqliteAuditExportRepository, SqliteDecisionRepository, SqliteHistoryRepository, SqliteMonitoringStatusRepository, SqliteOnboardingRepository, SqliteProjectChangeRepository, SqliteTaskProjectionQuery } from '@super-assistant/persistence';
+import { createFoundationDatabaseAsync, SqliteAcceptanceRepository, SqliteArtifactRepository, SqliteAuditExportRepository, SqliteDecisionRepository,  SqliteMonitoringStatusRepository, SqliteOnboardingRepository, SqliteProjectChangeRepository, SqliteTaskProjectionQuery } from '@super-assistant/persistence';
 import { codexDiscoveryEnvironment, createAppServerDiscoverySupervisor, createReadOnlyCodexLaunch, terminateProcessTree } from '@super-assistant/codex-adapter';
 import { routeIpc } from './ipc-router.js';
 import { createWindowOptions, isAllowedNavigation, isTrustedIpcSender } from './window-policy.js';
@@ -71,7 +72,7 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
     });
     return answer.response === 0 ? 'ALLOW' : answer.response === 1 ? 'DENY' : null;
   });
-  const historyPort = new SqliteHistoryRepository(database);
+  const historyPort = new LocalTaskHistory(database);
   const changePort = new SqliteProjectChangeRepository(database);
   const acceptancePort = new SqliteAcceptanceRepository(database);
   const auditExportPort = new SqliteAuditExportRepository(database);

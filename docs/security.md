@@ -1,4 +1,6 @@
 # Super Assistant security model
+
+TASK-866 将正式 history:list 收紧为仅接受 Task ID。主进程在一致读事务中推导唯一活动本地 Workspace 和 Project；外部、缺失、锁定或歧义身份拒绝。Activity 必须关联同一 Task 的原 Attempt，人工记录必须对应同一 Proposal 或已解决 Decision，且归属本地 Owner。未知事件类型只返回通用标签；每流最多投影最近 100 条并明确截断。该读取不授予执行、恢复或修改历史的权限。
 # TASK-818 resume safety boundary
 # TASK-819 native Decision boundary
 # TASK-820 protected Proposal transaction

@@ -4,7 +4,7 @@ import { validateRequest } from './ipc-schemas.js';
 import { projectArtifactForRenderer, type ArtifactReadPort } from './artifact-ipc.js';
 import { listDecisionsForRenderer, projectDecisionForRenderer, type DecisionReadPort } from './decision-ipc.js';
 import type { NativeDecisionResolution } from './native-decision-resolution.js';
-import { projectChangesForRenderer, projectHistoryForRenderer, type HistoryReadPort, type ProjectChangeReadPort } from './history-ipc.js';
+import { projectChangesForRenderer, type LocalTaskHistory, type ProjectChangeReadPort } from './history-ipc.js';
 import { projectAcceptanceForRenderer, type AcceptanceReadPort } from './acceptance-ipc.js';
 import { projectAuditExportForRenderer, type AuditExportPort } from './audit-export-ipc.js';
 import type { ProposalIpcPort } from './proposal-ipc.js';
@@ -21,7 +21,7 @@ export interface OnboardingPort {
   set(projection: OnboardingProjection): Promise<OnboardingProjection>;
 }
 
-export async function routeIpc(request: unknown, onboarding: OnboardingPort, proposal?: ProposalIpcPort, task?: TaskReadPort, artifact?: ArtifactReadPort, decision?: DecisionReadPort, history?: HistoryReadPort, changes?: ProjectChangeReadPort, acceptance?: AcceptanceReadPort, auditExport?: AuditExportPort, monitoring?: MonitoringStatusReadPort, team?: TeamWorkspacePort, projects?: Pick<LocalProjectCatalog, 'list' | 'choose'> & Partial<Pick<LocalProjectCatalog, 'assignCodex'>>, codex?: () => Promise<CodexCheck>, codexRegistration?: () => CodexRegistrationProjection, proposalContext?: (projectId: string) => ProposalContextProjection, queuedCancellation?: Pick<QueuedTaskCancellation, 'cancel'>, reviewProposal?: (draftId: string) => Promise<boolean>, createDraft?: (input: GoalDraftInput) => string | Promise<string>, reviewDecision?: Pick<NativeDecisionResolution, 'review'>): Promise<IpcResponse> {
+export async function routeIpc(request: unknown, onboarding: OnboardingPort, proposal?: ProposalIpcPort, task?: TaskReadPort, artifact?: ArtifactReadPort, decision?: DecisionReadPort, history?: Pick<LocalTaskHistory, 'read'>, changes?: ProjectChangeReadPort, acceptance?: AcceptanceReadPort, auditExport?: AuditExportPort, monitoring?: MonitoringStatusReadPort, team?: TeamWorkspacePort, projects?: Pick<LocalProjectCatalog, 'list' | 'choose'> & Partial<Pick<LocalProjectCatalog, 'assignCodex'>>, codex?: () => Promise<CodexCheck>, codexRegistration?: () => CodexRegistrationProjection, proposalContext?: (projectId: string) => ProposalContextProjection, queuedCancellation?: Pick<QueuedTaskCancellation, 'cancel'>, reviewProposal?: (draftId: string) => Promise<boolean>, createDraft?: (input: GoalDraftInput) => string | Promise<string>, reviewDecision?: Pick<NativeDecisionResolution, 'review'>): Promise<IpcResponse> {
   const valid: IpcRequest = validateRequest(request);
   if (valid.channel === 'onboarding:get') return { onboarding: await onboarding.get() };
   if (valid.channel === 'onboarding:set') return { onboarding: await onboarding.set(valid.payload) };
@@ -77,7 +77,7 @@ export async function routeIpc(request: unknown, onboarding: OnboardingPort, pro
   }
   if (valid.channel === 'history:list') {
     if (!history) throw new Error('History IPC port is unavailable.');
-    return { history: projectHistoryForRenderer(history, valid.payload) };
+    return { history: history.read(valid.payload.taskId) };
   }
   if (valid.channel === 'project-change:list') {
     if (!changes) throw new Error('Project Change IPC port is unavailable.');

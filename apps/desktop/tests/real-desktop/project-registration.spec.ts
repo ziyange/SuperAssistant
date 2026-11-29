@@ -46,10 +46,35 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
     await expect(first.window.getByText('Project registered.')).toBeVisible();
     await first.app.close();
     application = undefined;
+    const fixture = new Database(resolve(profile, 'super-assistant.sqlite'));
+    try {
+      const projectRow = fixture.prepare('SELECT project_id,workspace_id FROM projects').get() as { project_id: string; workspace_id: string };
+      const stamp='2026-11-29T00:00:00.000Z';
+      fixture.prepare('INSERT INTO agents VALUES (?,?,?,?,?,?,?,?)').run('history-agent',projectRow.workspace_id,'History fixture','1','UNAVAILABLE','PAUSED',null,1);
+      fixture.prepare('INSERT INTO functions VALUES (?,?,?,?,?)').run('history-function','history-agent','Fixture','1','ACTIVE');
+      fixture.prepare('INSERT INTO proposal_versions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run('history-proposal',projectRow.workspace_id,projectRow.project_id,'history-agent','history-function','History fixture task','["COMMAND"]','1','1','1','1','a'.repeat(40),'2027-01-01T00:00:00.000Z',stamp,'sha256:'+'c'.repeat(64));
+      fixture.prepare('INSERT INTO authorization_grants VALUES (?,?,?,?,?,?,?,?,?)').run('history-grant','history-proposal','sha256:'+'c'.repeat(64),'local-owner','history-grant','["COMMAND"]','CONSUMED',stamp,'2027-01-01T00:00:00.000Z');
+      fixture.prepare('INSERT INTO tasks VALUES (?,?,?,?,?,?,?)').run('history-task',projectRow.workspace_id,projectRow.project_id,'history-proposal','history-grant','QUEUED',stamp);
+      fixture.prepare('INSERT INTO work_items VALUES (?,?,?,?,?)').run('history-work','history-task','history-agent','history-function','WAITING');
+      fixture.prepare('INSERT INTO execution_attempts VALUES (?,?,?,?,?,?,?)').run('history-attempt','history-work','history-request','history-key','UNKNOWN',1,stamp);
+      fixture.prepare('INSERT INTO activity_history VALUES (?,?,?,?,?,?,?,?)').run('history-activity',projectRow.workspace_id,projectRow.project_id,'history-task','history-attempt',1,'EXECUTION_STARTED',stamp);
+      fixture.prepare('INSERT INTO human_history VALUES (?,?,?,?,?,?,?,?,?)').run('history-human',projectRow.workspace_id,projectRow.project_id,'history-task',null,'local-owner','PROPOSAL_CONFIRMED','history-proposal',stamp);
+    } finally { fixture.close(); }
     const second = await launch();
     await second.window.getByRole('button', { name: 'Project Center' }).click();
     await expect(second.window.getByRole('heading', { name: 'disposable-project' })).toBeVisible();
     await expect(second.window.getByRole('heading', { name: 'disposable-project' })).toHaveCount(1);
+    await second.window.getByRole('button', { name: 'Task Center' }).click();
+    await expect(second.window.getByRole('heading', { name: 'History fixture task' })).toBeVisible();
+    await second.window.getByRole('button', { name: '\u52a0\u8f7d\u6700\u8fd1\u5386\u53f2' }).click();
+    await expect(second.window.getByRole('region', { name: 'Agent activity' })).toContainText('Execution started');
+    await expect(second.window.getByRole('region', { name: 'Human history' })).toContainText('PROPOSAL_CONFIRMED');
+    const check = new Database(resolve(profile, 'super-assistant.sqlite'), { readonly: true });
+    try {
+      expect(check.prepare('SELECT count(*) AS n FROM execution_attempts').get()).toEqual({ n: 1 });
+      expect(check.prepare('SELECT state FROM execution_attempts').get()).toEqual({ state: 'UNKNOWN' });
+      expect(check.prepare('SELECT count(*) AS n FROM authorization_grants').get()).toEqual({ n: 1 });
+    } finally { check.close(); }
   } finally {
     await application?.close();
   }
