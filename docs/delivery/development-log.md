@@ -195,11 +195,12 @@
 - 任务：TASK-867
 - 日期：2026-11-29
 - 类型：阶段成果
-- 结论：PLANNED
+- 结论：PASS
 - 说明：正式 Task 卡片由固定空数组改为经主进程 Task 归属校验的按需元数据列表。原 Protected 来源关联同时覆盖 Task、WorkItem、Attempt 和 Grant；独立版本保留，内容不打开，记录摘要不冒充完整性验证。
-- 验证状态：PLANNED
-- 验证：基线 af3a185，第 2 轮。初始主进程与页面十一项反例实际失败；独立复核发现只按 Task 查询原绑定仍会遗漏不同 Task 的生产身份，三个合法数据库约束下的 WorkItem／Attempt／Grant 独立反例实际 RED 后修复，目标 20/20。生产 build、最后主进程重建、lint、typecheck 通过；目标 20/20，契约 50/50，真实 Electron 首轮 2/2（13.7 秒）、最终 2/2（12.2 秒），浏览器 9/9。首轮完整 unit 为 190 文件、1290 通过／9 项既定跳过（465.21 秒）；因运行期间修订过代码，固定源码后再次运行最终完整 unit，仍为 190 文件、1290 通过／9 项既定跳过（444.76 秒），严格 JSON 汇总通过。跳过项不计本地通过。第二轮独立复核无剩余 Critical／Important。治理依序通过 425 文档、213 Pack、99 REQ、五份 Schema、18 文件范围、34 冻结历史及 Python 69/69（50.258 秒），空白及保全核对通过。实际候选 CI 尚待运行，不沿用旧 SHA 结果。
+- 验证状态：PASS
+- 验证：基线 af3a185，第 2 轮。初始主进程与页面十一项反例实际失败；独立复核发现只按 Task 查询原绑定仍会遗漏不同 Task 的生产身份，三个合法数据库约束下的 WorkItem／Attempt／Grant 独立反例实际 RED 后修复，目标 20/20。生产 build、最后主进程重建、lint、typecheck 通过；目标 20/20，契约 50/50，真实 Electron 首轮 2/2（13.7 秒）、最终 2/2（12.2 秒），浏览器 9/9。首轮完整 unit 为 190 文件、1290 通过／9 项既定跳过（465.21 秒）；因运行期间修订过代码，固定源码后再次运行最终完整 unit，仍为 190 文件、1290 通过／9 项既定跳过（444.76 秒），严格 JSON 汇总通过。跳过项不计本地通过。第二轮独立复核无剩余 Critical／Important。治理依序通过 425 文档、213 Pack、99 REQ、五份 Schema、18 文件范围、34 冻结历史及 Python 69/69（50.258 秒），空白及保全核对通过。1c5a14c9e68ddb2aecfe7e553411ab586b315d76 的两套实际 CI 已核对 headSha，治理、Windows 和 PG16 job 均 success；实际日志为单测 1290 通过／9 项既定跳过、契约 50/50、PG16 13/13、桌面 2/2；440 文件打包、启动、篡改拒绝、清理、合成凭据及进程树／I/O 检查均通过。
 - 证据：[任务与精确范围](tasks/TASK-867.md)、[主进程读取](../../apps/desktop/src/main/artifact-ipc.ts)、[生产关联回归](../../apps/desktop/tests/main/artifact-ipc.test.ts)、[正式 Electron 回归](../../apps/desktop/tests/real-desktop/project-registration.spec.ts)。本机临时目录 sa-task867-red.json、sa-task867-binding-red.json 保留真实失败，sa-task867-target.json 保留目标检查；sa-task867-unit-final.log／json、sa-task867-contract.json、sa-task867-electron-final.log、sa-task867-browser.log、sa-task867-governance.log 为本地完整输出。当前生产 renderer 为 index-DRbB9kEO.js，显式清单仅更新对应 from／to，未改依赖摘要或打包门限。
+独立干净副本整树 347fed506d5cb0ed5f6eb7b1f311380b96e7b97e 与代码提交一致，18 路径 SHA 范围门禁通过；原 61 份文件哈希与未提交路径逐项保全。实际 CI：[1c5a14c 治理](https://github.com/ziyange/SuperAssistant/actions/runs/46241300275)、[1c5a14c 应用与 PG16](https://github.com/ziyange/SuperAssistant/actions/runs/46241300273)。
 - 遗留：元数据读取不等于产物采集、内容验证、预览／下载或验收修复闭环；完整授权执行与 UI/UX 集中阶段继续保留，原 WIP 和冻结证据不变。
 
 初稿的 SQL 多余右括号及控制字符正则分别被目标测试和 lint 拒绝，已修正 SQL 与文本字符校验。受保护重新关联反例首次复用 Task 唯一 Grant，被既有约束拒绝；改为独立合法 Grant 后验证拒绝行为，未修改约束或断言。失败运行均保留，不计通过。
