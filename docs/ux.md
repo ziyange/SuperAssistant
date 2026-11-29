@@ -192,6 +192,8 @@ the complete Decision content contract are present.
 
 ## Activity, Human History, ArtifactVersion, and ProjectChange
 
+TASK-868 的正式 Project 卡片提供“加载最近变更”，分别显示未加载、加载中、空、失败／重试和截断。通过已有 preload 读取主进程校验的记录，独立保留 Task／WorkItem／Attempt、资源、基线／结果、时间、登记状态与补偿引用；FAILED／UNKNOWN 不因补偿关联而隐藏。明确显示“这里只显示已登记变更；当前工作区未重新验证。”，没有回滚／路径打开入口。离开卡片后旧响应失效，多个 Project 的读取互不混合；最近 100 条不冒充完整过滤／回滚验收。
+
 TASK-867 在正式 Task 卡片提供“加载最近产物”，经 preload／主进程读取 SQLite。未加载、加载中、空、失败／重试与截断分别显示；离开页面使旧响应失效。列表保留每份版本 ID、生产 WorkItem／Attempt、类型、大小、时间和记录摘要，明确“仅显示元数据，内容完整性未验证。”；没有内容预览或下载入口，不把未加载显示成无产物，不把最近 100 条冒充完整列表。
 
 Activity answers “what the Agent/system did”; Human History answers “what the user approved or decided.” The UI may cross-link them but never merges their evidence stores.

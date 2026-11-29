@@ -60,11 +60,24 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
       fixture.prepare('INSERT INTO activity_history VALUES (?,?,?,?,?,?,?,?)').run('history-activity',projectRow.workspace_id,projectRow.project_id,'history-task','history-attempt',1,'EXECUTION_STARTED',stamp);
       fixture.prepare('INSERT INTO human_history VALUES (?,?,?,?,?,?,?,?,?)').run('history-human',projectRow.workspace_id,projectRow.project_id,'history-task',null,'local-owner','PROPOSAL_CONFIRMED','history-proposal',stamp);
       for(const version of ['artifact-one','artifact-two']) fixture.prepare('INSERT INTO artifact_versions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(version,'history-output','history-task','history-work','history-attempt',projectRow.project_id,'a'.repeat(40),'history-grant','<script>fixture-output</script>','text/html',7,'sha256:'+'d'.repeat(64),'private://'+version,stamp);
+      fixture.prepare('INSERT INTO project_changes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run('change-original',projectRow.workspace_id,projectRow.project_id,'history-task','history-work','history-attempt','history-agent','history-grant','worktree:'+projectRow.project_id,'base','result','APPLIED',null,stamp);
+      fixture.prepare('INSERT INTO project_changes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run('change-compensation',projectRow.workspace_id,projectRow.project_id,'history-task','history-work','history-attempt','history-agent','history-grant','worktree:'+projectRow.project_id,'result','restored','UNKNOWN','change-original',stamp);
     } finally { fixture.close(); }
     const second = await launch();
     await second.window.getByRole('button', { name: 'Project Center' }).click();
     await expect(second.window.getByRole('heading', { name: 'disposable-project' })).toBeVisible();
     await expect(second.window.getByRole('heading', { name: 'disposable-project' })).toHaveCount(1);
+    await expect(second.window.getByRole('button',{name:'加载最近变更'})).toBeVisible();
+    await expect(second.window.getByText('No Project changes.')).toHaveCount(0);
+    await second.window.getByRole('button',{name:'加载最近变更'}).click();
+    const changes=second.window.getByRole('region',{name:'Recent Project changes'});
+    await expect(changes.getByText('Compensates change-original')).toBeVisible();
+    await expect(changes.getByText('Change：change-original')).toBeVisible();
+    await expect(changes.getByText('Change：change-compensation')).toBeVisible();
+    await expect(changes.getByText('APPLIED',{exact:true})).toBeVisible();
+    await expect(changes.getByText('UNKNOWN',{exact:true})).toBeVisible();
+    await expect(changes.getByText('这里只显示已登记变更；当前工作区未重新验证。')).toBeVisible();
+    await expect(changes.locator('a,button,iframe,img')).toHaveCount(0);
     await second.window.getByRole('button', { name: 'Task Center' }).click();
     await expect(second.window.getByRole('heading', { name: 'History fixture task' })).toBeVisible();
     await second.window.getByRole('button', { name: '\u52a0\u8f7d\u6700\u8fd1\u5386\u53f2' }).click();
@@ -84,6 +97,7 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
       expect(check.prepare('SELECT count(*) AS n FROM execution_attempts').get()).toEqual({ n: 1 });
       expect(check.prepare('SELECT state FROM execution_attempts').get()).toEqual({ state: 'UNKNOWN' });
       expect(check.prepare('SELECT count(*) AS n FROM artifact_versions').get()).toEqual({ n: 2 });
+      expect(check.prepare('SELECT count(*) AS n FROM project_changes').get()).toEqual({ n: 2 });
       expect(check.prepare('SELECT count(*) AS n FROM authorization_grants').get()).toEqual({ n: 1 });
     } finally { check.close(); }
   } finally {

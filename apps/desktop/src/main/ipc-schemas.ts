@@ -90,8 +90,9 @@ export function validateRequest(value: unknown): IpcRequest {
     && typeof value.payload.taskId === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(value.payload.taskId)) {
     return { channel: 'history:list', payload: { taskId: value.payload.taskId } };
   }
-  if (value.channel === 'project-change:list' && hasOnlyKeys(value.payload, ['workspaceId', 'projectId']) && typeof value.payload.workspaceId === 'string' && typeof value.payload.projectId === 'string' && value.payload.workspaceId.length > 0 && value.payload.workspaceId.length <= 128 && value.payload.projectId.length > 0 && value.payload.projectId.length <= 128) {
-    return { channel: 'project-change:list', payload: { workspaceId: String(value.payload.workspaceId), projectId: String(value.payload.projectId) } };
+  if (value.channel === 'project-change:list' && hasOnlyKeys(value.payload, ['projectId'])
+    && typeof value.payload.projectId === 'string' && /^[a-z0-9_-]{1,128}$/i.test(value.payload.projectId)) {
+    return { channel: 'project-change:list', payload: { projectId: value.payload.projectId } };
   }
   if (value.channel === 'acceptance:list' && hasOnlyKeys(value.payload, ['taskId']) && typeof value.payload.taskId === 'string' && value.payload.taskId.length > 0 && value.payload.taskId.length <= 128) return { channel: 'acceptance:list', payload: { taskId: value.payload.taskId } };
   if (value.channel === 'audit-export:create' && hasOnlyKeys(value.payload, ['workspaceId', 'projectId']) && typeof value.payload.workspaceId === 'string' && value.payload.workspaceId.length > 0 && value.payload.workspaceId.length <= 128 && typeof value.payload.projectId === 'string' && value.payload.projectId.length > 0 && value.payload.projectId.length <= 128) return { channel: 'audit-export:create', payload: { workspaceId: value.payload.workspaceId, projectId: value.payload.projectId } };

@@ -204,3 +204,18 @@
 - 遗留：元数据读取不等于产物采集、内容验证、预览／下载或验收修复闭环；完整授权执行与 UI/UX 集中阶段继续保留，原 WIP 和冻结证据不变。
 
 初稿的 SQL 多余右括号及控制字符正则分别被目标测试和 lint 拒绝，已修正 SQL 与文本字符校验。受保护重新关联反例首次复用 Task 唯一 Grant，被既有约束拒绝；改为独立合法 Grant 后验证拒绝行为，未修改约束或断言。失败运行均保留，不计通过。
+
+
+## 记录 DEV-868
+
+- 任务：TASK-868
+- 日期：2026-11-29
+- 类型：阶段成果
+- 结论：PLANNED
+- 说明：正式 Project 页原以固定空数组显示无变更，旧 IPC 依赖 Renderer 提供 Workspace。现改 Project-only 主进程一致读校验，在每张 Project 卡片按需展示真实最近变更、登记状态与原记录／补偿关联。公共 Task 来源规则从 Artifact 读取中抽取复用；原 Protected 身份否决保留，整批错误拒绝。
+- 验证状态：PLANNED
+- 验证：基线 eba743b，第 2 轮。首批 27 项反例实际 RED，补偿状态与 Change ID 展示分别观察失败后修复。最终目标 55/55，含原 Artifact 全部来源回归；100 节点接受、101 节点经缓存命中仍拒绝，第 101 候选未被最近 100 条截断掩盖，窗口外错误原记录也拒绝。生产 build、最终 renderer 重建、lint、typecheck 通过；真实 Electron 首轮 2/2（13.8 秒）、最终 2/2（17.0 秒）。第二轮独立复核无剩余 Critical／Important。最终完整 unit 为 191 文件、1323 通过／9 项既定跳过（536.86 秒），严格 JSON 汇总通过，跳过项不计本地通过；契约 50/50、浏览器 9/9。治理依序通过 426 文档、214 Pack、99 REQ、五份 Schema、18 路径、34 段冻结历史及 Python 69/69（51.364 秒），空白与保全核对通过。实际候选 CI 尚待运行，不沿用旧任务或旧 SHA 的通过结果。
+- 证据：[任务与精确范围](tasks/TASK-868.md)、[公共 Task 归属](../../apps/desktop/src/main/local-workspace.ts)、[Project 读取](../../apps/desktop/src/main/history-ipc.ts)、[身份及补偿回归](../../apps/desktop/tests/main/project-change-ipc.test.ts)、[正式 Electron 流程](../../apps/desktop/tests/real-desktop/project-registration.spec.ts)。本机临时目录 sa-task868-red.json、sa-task868-status-red.json、sa-task868-id-red.json 保留真实失败，sa-task868-target-final.json 为最终目标输出；sa-task868-unit.log／json、sa-task868-contract.json、sa-task868-electron-final.log、sa-task868-browser.log、sa-task868-governance.log 为实际本地完整输出；当前 renderer 资产 index-C1gK1LWa.js 与显式清单一致，只有对应 from／to 更新，依赖摘要及打包规则保持原值。
+- 遗留：读取登记记录不代表已经执行回滚或复验当前工作区；变更采集、完整筛选、正式授权执行／取消／终态事务及集中 UI/UX 阶段继续保留。真实 Codex 与 Electron 沙箱延期不变，原 WIP 和冻结证据保全，未合并 main。
+
+Function 错配夹具首次把两个相同名／版本目录放到同一 Agent，触发既有唯一约束；改为独立合法名称后验证来源拒绝，未改约束或减弱断言。独立复核要求补齐链深边界、缓存与窗口外错误记录，并建议每行展示自身 ID；在同一第 2 轮补强。最终 renderer 重建改变资产名，清单随实际构建同步后复核一致，不把旧 bundle 当最终证据。
