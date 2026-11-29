@@ -67,7 +67,7 @@ REQ-014, REQ-015, REQ-017, REQ-019, REQ-090, REQ-094, REQ-095, REQ-097, REQ-098,
 - [x] 先补登记目录及 App 加载／刷新／拒绝／旧响应的失败回归，观察 RED。
 - [x] 复用内置目录验证器与 codex:registration；同步最小投影契约，接通页面。
 - [x] 目标回归 GREEN 后构建、lint、typecheck、完整 unit／contract、真实 Electron 和浏览器投影；治理依原顺序。
-- [ ] 独立复核、精确提交与实际 CI；同一 DEV-865 收尾。同时只在原 DEV-863 与其 Pack 写回已核对的实际 CI，不修改原恢复实现。
+- [x] 独立复核、精确提交与实际 CI；同一 DEV-865 收尾。同时只在原 DEV-863 与其 Pack 写回已核对的实际 CI，不修改原恢复实现。
 
 ## Test Requirements
 覆盖无登记、合法目录、重启缓存、未知运行时版本、禁用 Agent／Function、篡改目录及跨 Workspace；IPC 不泄漏额外字段。App 覆盖初始加载、发现后刷新、错误清空、旧异步结果拒绝。既有真实桌面假 App Server 流程显示 Function，同时继续证明未授权、未创建 Attempt。保持既定跳过规则与测试门限。
