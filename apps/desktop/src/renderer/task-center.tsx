@@ -1,3 +1,4 @@
+import { DisplayTimestamp } from './display-time.js';
 import { TaskArtifactsReader } from './artifact-view.js';
 import { TaskHistoryReader } from './task-history.js';
 /* eslint-disable no-unused-vars -- the callback parameter identifies the persisted Task. */
@@ -29,7 +30,7 @@ export function TaskCenter({ tasks, onQueuedCancelled, cancelQueuedTask, readHis
   }
   return <section aria-label="Task Center"><h2>Task Center</h2>{notice && <p role="status">{notice}</p>}{tasks.length === 0
     ? <p>No Tasks yet.</p>
-    : tasks.map(task => <article key={task.taskId}><p>{task.updatedAt}</p><TaskDetail task={task} artifacts={<TaskArtifactsReader key={task.taskId} taskId={task.taskId} readArtifacts={readArtifacts} />} /><TaskHistoryReader key={task.taskId} taskId={task.taskId} readHistory={readHistory} />
+    : tasks.map(task => <article key={task.taskId}><p><DisplayTimestamp value={task.updatedAt}/></p><TaskDetail task={task} artifacts={<TaskArtifactsReader key={task.taskId} taskId={task.taskId} readArtifacts={readArtifacts} />} /><TaskHistoryReader key={task.taskId} taskId={task.taskId} readHistory={readHistory} />
         {task.state === 'QUEUED' && cancel && <button type="button" disabled={pending !== null} onClick={() => void cancelQueued(task.taskId)}>Cancel queued task</button>}
       </article>)}</section>;
 }

@@ -1,3 +1,4 @@
+import { DisplayTimestamp } from './display-time.js';
 export interface ArtifactViewModel { logicalName: string; mimeType: string; checksum: string; state: 'AVAILABLE' | 'QUARANTINED' | 'DOWNLOAD_ONLY' | 'METADATA_ONLY'; }
 
 export function ArtifactView({ artifact }: Readonly<{ artifact: ArtifactViewModel }>) {
@@ -25,5 +26,5 @@ export function TaskArtifactsReader({taskId,readArtifacts}:Readonly<{taskId:stri
     return()=>{active=false;};
   },[taskId,readArtifacts,revision]);
   const current=result?.taskId===taskId?result:undefined;
-  return <section aria-label="Recent Task artifacts">{current?.status==='LOADING'?<p role="status">正在加载产物…</p>:current?.status==='READY'&&current.artifacts?<>{current.artifacts.truncated&&<p role="status">最多显示最近 100 条产物版本，完整列表未在此页展示。</p>}{current.artifacts.items.length===0?<p>暂无已登记产物。</p>:current.artifacts.items.map(item=><article key={item.artifactVersionId}><p>版本：{item.artifactVersionId}</p><p>WorkItem：{item.workItemId} · Attempt：{item.attemptId}</p><p>{item.byteSize} 字节 · {item.createdAt}</p><ArtifactView artifact={item}/></article>)}</>:<>{current?.status==='ERROR'&&<p role="alert">产物暂时无法加载，请重试。</p>}<button type="button" onClick={()=>setRevision(previous=>previous+1)}>{current?.status==='ERROR'?'重试加载产物':'加载最近产物'}</button></>}</section>;
+  return <section aria-label="Recent Task artifacts">{current?.status==='LOADING'?<p role="status">正在加载产物…</p>:current?.status==='READY'&&current.artifacts?<>{current.artifacts.truncated&&<p role="status">最多显示最近 100 条产物版本，完整列表未在此页展示。</p>}{current.artifacts.items.length===0?<p>暂无已登记产物。</p>:current.artifacts.items.map(item=><article key={item.artifactVersionId}><p>版本：{item.artifactVersionId}</p><p>WorkItem：{item.workItemId} · Attempt：{item.attemptId}</p><p>{item.byteSize} 字节 · <DisplayTimestamp value={item.createdAt}/></p><ArtifactView artifact={item}/></article>)}</>:<>{current?.status==='ERROR'&&<p role="alert">产物暂时无法加载，请重试。</p>}<button type="button" onClick={()=>setRevision(previous=>previous+1)}>{current?.status==='ERROR'?'重试加载产物':'加载最近产物'}</button></>}</section>;
 }

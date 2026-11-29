@@ -24,6 +24,9 @@ test('default page provides bounded navigation and H1 onboarding', async ({ page
     await page.getByRole('button', { name: destination }).click();
     await expect(page.getByRole('heading', { name: destination.toLowerCase().replace(' ', '-') })).toBeVisible();
   }
+  await expect(page.getByRole('region', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'H1 onboarding' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Super Assistant', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Connect Codex' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add Project' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start Task' })).toBeVisible();
@@ -32,7 +35,7 @@ test('default page provides bounded navigation and H1 onboarding', async ({ page
   await page.getByRole('button', { name: 'Add Project' }).click();
   await expect(page.getByRole('region', { name: 'Project Center' })).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Super Assistant', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Start Task' })).toBeDisabled();
   await expect(page.evaluate(() => {
     const pageGlobal = globalThis as Record<string, unknown>;

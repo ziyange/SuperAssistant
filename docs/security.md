@@ -646,3 +646,5 @@ not signed, and unpacked native addons are not protected by ASAR integrity.
 The fixture assumes exclusive access to its temporary directories; it does not
 attest publisher identity, protected installation, process effect confinement,
 production dispatch, or resistance to concurrent same-user path replacement.
+
+TASK-870 显示设置复用可信桌面 IPC，读取仅接受空对象，保存仅接受 IANA 时区与预期版本；调用者不能指定账户、Owner、Workspace 或其他配置。身份由主进程固定为当前本地 Owner，仅更改当前桌面配置文件的显示偏好及追加其审计。即时事务内比较版本并原子写入，旧版本不同值不能覆盖新值；同值重试不生成重复审计，历史禁止修改／删除／替换，保存失败完整回滚。显示转换保留原 UTC machine datetime，不改变授权、任务和资源状态，也不修改操作系统时区；该偏好不构成任何执行权限。

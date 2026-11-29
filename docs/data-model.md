@@ -143,6 +143,8 @@ the approval-record primary key makes each approver distinct and the Grant's
 Proposal-digest uniqueness makes quorum issuance single-shot. No table accepts
 a credential value or bearer token.
 
+TASK-870 增加正向迁移 034：`desktop_display_settings` 是当前桌面用户配置文件的显示时区唯一来源，单例包含版本、IANA 时区、本地 Owner 与 UTC 修改时间；未保存时只读返回 UTC／版本 0，不创建记录。`desktop_display_setting_changes` 按版本追加前后时区、前后版本、Owner 与 UTC 时间，禁止更新、删除和替换；最近 20 条投影不删除完整历史。即时事务执行版本比较、当前值保存和审计追加，同值重试零写入，过期不同值返回冲突；读取发现当前记录与最近审计不一致时拒绝。显示偏好不属于 Workspace 执行授权，不修改业务 UTC 时间、Proposal、Grant、Lease 或回执。
+
 `team_governed_records` supplies a Workspace-scoped retention/export inventory;
 `team_legal_holds` always dominates expiry. `team_retention_dry_runs` preserves
 policy evidence, `team_retention_grants` binds one destructive action to an

@@ -59,7 +59,7 @@ test('production async opening upgrades v32 with a restorable backup and no new 
   const rows = content(before); before.close();
   const db = await createFoundationDatabaseAsync(path);
   try {
-    expect(db.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 33 });
+    expect(db.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 34 });
     expect(content(db).filter(row => rows.some(old => old.name === row.name))).toEqual(rows);
     expect(db.prepare('SELECT rowid FROM tasks').get()).toEqual({ rowid: 707 });
     expect(db.prepare('SELECT rowid FROM authorization_grants').get()).toEqual({ rowid: 303 });

@@ -1,3 +1,4 @@
+import { LocalDisplaySettings } from './display-settings-ipc.js';
 import { LocalAuditExports } from './audit-export-ipc.js';
 import { LocalTaskArtifacts } from './artifact-ipc.js';
 import { LocalProjectChanges, LocalTaskHistory } from './history-ipc.js';
@@ -77,6 +78,7 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
   const historyPort = new LocalTaskHistory(database);
   const changePort = new LocalProjectChanges(database);
   const acceptancePort = new SqliteAcceptanceRepository(database);
+  const displaySettingsPort = new LocalDisplaySettings(database);
   const auditExportPort = new LocalAuditExports(database, async review => {
     const parent=applicationWindow;
     const contents=parent && !parent.isDestroyed()?parent.webContents:undefined;
@@ -193,8 +195,10 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
   const guardedReview = (draftId: string) => promptGate.run(() => reviewDraft(draftId), false);
   const routeTrustedIpc = (event: IpcMainInvokeEvent, channel: string, payload: unknown) => {
     if (!isTrustedIpcSender(event.senderFrame?.url ?? '', rendererUrl, event.sender === applicationWindow?.webContents, event.senderFrame === event.sender.mainFrame)) throw new Error('Untrusted IPC sender.');
-    return routeIpc({ channel, payload }, onboardingPort, undefined, taskPort, artifactPort, decisionPort, historyPort, changePort, acceptancePort, auditExportPort, monitoringStatusPort, teamPort, projectPort, runCodexCheck, () => codexRegistration.get(), projectId => readLocalProposalContext(localDatabase, projectId), guardedCancellation, guardedReview, input => goalDraft.create(input), guardedDecision);
+    return routeIpc({ channel, payload }, onboardingPort, undefined, taskPort, artifactPort, decisionPort, historyPort, changePort, acceptancePort, auditExportPort, monitoringStatusPort, teamPort, projectPort, runCodexCheck, () => codexRegistration.get(), projectId => readLocalProposalContext(localDatabase, projectId), guardedCancellation, guardedReview, input => goalDraft.create(input), guardedDecision, displaySettingsPort);
   };
+  ipcMain.handle('settings:display:get', (event, payload) => routeTrustedIpc(event, 'settings:display:get', payload));
+  ipcMain.handle('settings:display:set', (event, payload) => routeTrustedIpc(event, 'settings:display:set', payload));
   ipcMain.handle('onboarding:get', (event, payload) => {
     return routeTrustedIpc(event, 'onboarding:get', payload);
   });

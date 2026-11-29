@@ -38,6 +38,17 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
   try {
     const first = await launch();
     await expect(first.window.getByRole('heading', { name: 'Super Assistant' })).toBeVisible();
+    await first.window.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(first.window.getByRole('combobox', { name: '显示时区' })).toHaveValue('UTC');
+    const beforeSettings = new Database(resolve(profile, 'super-assistant.sqlite'), { readonly: true });
+    try { expect(beforeSettings.prepare('SELECT count(*) AS n FROM workspaces').get()).toEqual({n:0}); expect(beforeSettings.prepare('SELECT count(*) AS n FROM desktop_display_setting_changes').get()).toEqual({n:0}); } finally { beforeSettings.close(); }
+    await first.window.getByRole('combobox', { name: '显示时区' }).selectOption('Asia/Shanghai');
+    await first.window.getByRole('button', { name: '保存显示时区' }).click();
+    await expect(first.window.getByText('显示时区已保存。')).toBeVisible();
+    await first.window.getByRole('button', { name: '保存显示时区' }).click();
+    await expect(first.window.getByText('显示时区未改变。')).toBeVisible();
+    const savedSettings = new Database(resolve(profile, 'super-assistant.sqlite'), { readonly: true });
+    try { expect(savedSettings.prepare('SELECT revision,time_zone FROM desktop_display_settings').get()).toEqual({revision:1,time_zone:'Asia/Shanghai'}); expect(savedSettings.prepare('SELECT count(*) AS n FROM desktop_display_setting_changes').get()).toEqual({n:1}); expect(savedSettings.prepare('SELECT count(*) AS n FROM execution_attempts').get()).toEqual({n:0}); expect(savedSettings.prepare('SELECT count(*) AS n FROM authorization_grants').get()).toEqual({n:0}); } finally { savedSettings.close(); }
     await first.app.evaluate(({ dialog }, selected) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [selected] });
     }, project);
@@ -67,6 +78,23 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
       fixture.prepare('INSERT INTO audit_exports VALUES (?,?,?,?,?,?,?)').run('audit:'+audit.manifest.checksum,projectRow.workspace_id,projectRow.project_id,stamp,audit.manifest.checksum,1,JSON.stringify(audit.records));
     } finally { fixture.close(); }
     const second = await launch();
+    await second.window.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(second.window.getByRole('combobox', { name: '显示时区' })).toHaveValue('Asia/Shanghai');
+    await expect(second.window.getByText('已保存版本 1，显示时区 Asia/Shanghai。')).toBeVisible();
+    const businessTables = new Database(resolve(profile,'super-assistant.sqlite'),{readonly:true});
+    const businessSnapshot = () => Object.fromEntries((businessTables.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('desktop_display_settings','desktop_display_setting_changes') ORDER BY name").all() as {name:string}[]).map(({name}) => [name,businessTables.prepare('SELECT * FROM "'+name.replaceAll('"','""')+'"').all()]));
+    try {
+      const before = businessSnapshot();
+      await second.window.getByRole('combobox',{name:'显示时区'}).selectOption('America/New_York');
+      await second.window.getByRole('button',{name:'保存显示时区'}).click();
+      await expect(second.window.getByText('已保存版本 2，显示时区 America/New_York。')).toBeVisible();
+      expect(businessSnapshot()).toEqual(before);
+      await second.window.getByRole('combobox',{name:'显示时区'}).selectOption('Asia/Shanghai');
+      await second.window.getByRole('button',{name:'保存显示时区'}).click();
+      await expect(second.window.getByText('已保存版本 3，显示时区 Asia/Shanghai。')).toBeVisible();
+      expect(businessSnapshot()).toEqual(before);
+    } finally { businessTables.close(); }
+
     await second.window.getByRole('button', { name: 'Project Center' }).click();
     await expect(second.window.getByRole('heading', { name: 'disposable-project' })).toBeVisible();
     await expect(second.window.getByRole('heading', { name: 'disposable-project' })).toHaveCount(1);
@@ -77,6 +105,8 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
     await expect(changes.getByText('Compensates change-original')).toBeVisible();
     await expect(changes.getByText('Change：change-original')).toBeVisible();
     await expect(changes.getByText('Change：change-compensation')).toBeVisible();
+    await expect(changes.locator('time').first()).toHaveText('2026-11-29 08:00:00.000 (Asia/Shanghai)');
+    await expect(changes.locator('time').first()).toHaveAttribute('datetime','2026-11-29T00:00:00.000Z');
     await expect(changes.getByText('APPLIED',{exact:true})).toBeVisible();
     await expect(changes.getByText('UNKNOWN',{exact:true})).toBeVisible();
     await expect(changes.getByText('这里只显示已登记变更；当前工作区未重新验证。')).toBeVisible();
@@ -127,6 +157,8 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
     await expect(artifacts.locator('script,iframe,a,img,button')).toHaveCount(0);
     const check = new Database(resolve(profile, 'super-assistant.sqlite'), { readonly: true });
     try {
+      expect(check.prepare('SELECT count(*) AS n FROM desktop_display_setting_changes').get()).toEqual({n:3});
+      expect(check.prepare('SELECT created_at FROM execution_attempts').get()).toEqual({created_at:'2026-11-29T00:00:00.000Z'});
       expect(check.prepare('SELECT count(*) AS n FROM execution_attempts').get()).toEqual({ n: 1 });
       expect(check.prepare('SELECT state FROM execution_attempts').get()).toEqual({ state: 'UNKNOWN' });
       expect(check.prepare('SELECT count(*) AS n FROM artifact_versions').get()).toEqual({ n: 2 });

@@ -1,5 +1,5 @@
 /* eslint-disable no-unused-vars -- projection is a type-only interface parameter. */
-export const IPC_CHANNELS = ['onboarding:get', 'onboarding:set', 'project:list', 'project:choose', 'project:assign-codex', 'codex:check', 'codex:registration', 'proposal:context', 'proposal:draft', 'proposal:review', 'proposal:classify', 'proposal:preflight', 'task:get', 'task:list', 'task:cancel-queued', 'artifact:get', 'artifact:list', 'decision:get', 'decision:list', 'decision:review', 'history:list', 'project-change:list', 'acceptance:list', 'audit-export:create', 'audit-export:list', 'monitoring:status', 'team:workspace'] as const;
+export const IPC_CHANNELS = ['settings:display:get', 'settings:display:set', 'onboarding:get', 'onboarding:set', 'project:list', 'project:choose', 'project:assign-codex', 'codex:check', 'codex:registration', 'proposal:context', 'proposal:draft', 'proposal:review', 'proposal:classify', 'proposal:preflight', 'task:get', 'task:list', 'task:cancel-queued', 'artifact:get', 'artifact:list', 'decision:get', 'decision:list', 'decision:review', 'history:list', 'project-change:list', 'acceptance:list', 'audit-export:create', 'audit-export:list', 'monitoring:status', 'team:workspace'] as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[number];
 
@@ -26,7 +26,13 @@ export type AuditExportRendererProjection = Readonly<{ manifest: Readonly<{ gene
 export type MonitoringStatusRendererProjection = Readonly<{ rawEventCount: number; aggregateCount: number; blockedFollowUpCount: number; collector: 'IDLE' | 'BACKPRESSURE' | 'UNAVAILABLE' }>;
 export type TeamRendererProjection = Readonly<{ state: 'READY' | 'DENIED' | 'EXPIRED' | 'DEGRADED'; workspace?: Readonly<{ workspaceId: string; name: string }>; members: readonly Readonly<{ subject: string; role: string }>[]; approvals: readonly Readonly<{ proposalDigest: string; state: string }>[] }>;
 
+export type DisplaySettingChange = Readonly<{ revision: number; previousRevision: number; beforeTimeZone: string; timeZone: string; actor: 'local-owner'; changedAt: string }>;
+export type DisplaySettingsProjection = Readonly<{ timeZone: string; revision: number; source: 'DEFAULT' | 'SAVED'; availableTimeZones: readonly string[]; history: readonly DisplaySettingChange[]; truncated: boolean }>;
+export type DisplaySettingsInput = Readonly<{ timeZone: string; expectedRevision: number }>;
+export type DisplaySettingsResult = Readonly<{ status: 'SAVED' | 'UNCHANGED' | 'CONFLICT'; settings: DisplaySettingsProjection }>;
 export type IpcRequest =
+  | Readonly<{ channel: 'settings:display:get'; payload: Record<string, never> }>
+  | Readonly<{ channel: 'settings:display:set'; payload: DisplaySettingsInput }>
   | Readonly<{ channel: 'onboarding:get'; payload: Record<string, never> }>
   | Readonly<{ channel: 'onboarding:set'; payload: OnboardingProjection }>
   | Readonly<{ channel: 'project:list'; payload: Record<string, never> }>
@@ -56,6 +62,8 @@ export type IpcRequest =
   | Readonly<{ channel: 'team:workspace'; payload: Readonly<{ workspaceId: string }> }>;
 
 export type IpcResponse =
+  | Readonly<{ displaySettings: DisplaySettingsProjection }>
+  | Readonly<{ displaySettingsResult: DisplaySettingsResult }>
   | Readonly<{ onboarding: OnboardingProjection; classification?: 'READ_ONLY' | 'SIDE_EFFECTING'; preflight?: 'READY' | 'STALE' }>
   | Readonly<{ projects: readonly ProjectRendererProjection[]; status?: 'REGISTERED' | 'CANCELLED' | 'ASSIGNED' | 'ERROR' }>
   | Readonly<{ codex: CodexCheckProjection }>
@@ -81,6 +89,8 @@ export type IpcResponse =
   | Readonly<{ team: TeamRendererProjection }>;
 
 export interface SuperAssistantDesktopApi {
+  getDisplaySettings?(): Promise<IpcResponse>;
+  setDisplaySettings?(input: DisplaySettingsInput): Promise<IpcResponse>;
   getOnboarding(): Promise<IpcResponse>;
   setOnboarding(projection: OnboardingProjection): Promise<IpcResponse>;
   listProjects?(): Promise<IpcResponse>;

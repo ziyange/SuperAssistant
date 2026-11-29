@@ -1,3 +1,4 @@
+import { canonicalTimeZone, validDisplayRevision } from './display-settings-ipc.js';
 /* global Buffer */
 import type { IpcRequest } from '../shared/ipc-contract.js';
 import { isGoalAction } from '@super-assistant/domain';
@@ -19,6 +20,10 @@ export function validateRequest(value: unknown): IpcRequest {
   }
   if (!hasOnlyKeys(value, ['channel', 'payload']) || typeof value.channel !== 'string' || !isRecord(value.payload)) {
     throw new Error('IPC request has an unsupported shape.');
+  }
+  if (value.channel === 'settings:display:get' && Object.keys(value.payload).length === 0) return { channel: 'settings:display:get', payload: {} };
+  if (value.channel === 'settings:display:set' && hasOnlyKeys(value.payload, ['timeZone','expectedRevision']) && validDisplayRevision(value.payload.expectedRevision)) {
+    return { channel: 'settings:display:set', payload: { timeZone: canonicalTimeZone(value.payload.timeZone), expectedRevision: value.payload.expectedRevision } };
   }
   if (value.channel === 'onboarding:get' && Object.keys(value.payload).length === 0) {
     return { channel: 'onboarding:get', payload: {} };

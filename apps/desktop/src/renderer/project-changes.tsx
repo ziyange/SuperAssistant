@@ -1,7 +1,8 @@
+import { DisplayTimestamp } from './display-time.js';
 export interface ProjectChangesModel { changeId: string; taskId?: string; workItemId?: string; attemptId?: string; resourceKey: string; baselineRevision: string; resultRevision: string; status: string; originalChangeId?: string; createdAt: string; }
 
 export function ProjectChanges({ changes }: Readonly<{ changes: readonly ProjectChangesModel[] }>) {
-  return <section aria-label="Project changes"><h2>Project Changes</h2>{changes.length === 0 ? <p>No Project changes.</p> : changes.map((change) => <article key={change.changeId}><p>Change：{change.changeId}</p><p>{change.resourceKey}</p><p>{change.baselineRevision} → {change.resultRevision}</p><p>{change.status}</p>{change.originalChangeId && <p>Compensates {change.originalChangeId}</p>}{change.taskId && <p>Task：{change.taskId} · WorkItem：{change.workItemId} · Attempt：{change.attemptId}</p>}<p>{change.createdAt}</p></article>)}</section>;
+  return <section aria-label="Project changes"><h2>Project Changes</h2>{changes.length === 0 ? <p>No Project changes.</p> : changes.map((change) => <article key={change.changeId}><p>Change：{change.changeId}</p><p>{change.resourceKey}</p><p>{change.baselineRevision} → {change.resultRevision}</p><p>{change.status}</p>{change.originalChangeId && <p>Compensates {change.originalChangeId}</p>}{change.taskId && <p>Task：{change.taskId} · WorkItem：{change.workItemId} · Attempt：{change.attemptId}</p>}<p><DisplayTimestamp value={change.createdAt}/></p></article>)}</section>;
 }
 
 import { useEffect, useState } from 'react';

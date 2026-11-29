@@ -1,3 +1,4 @@
+import type { LocalDisplaySettings } from './display-settings-ipc.js';
 /* eslint-disable no-unused-vars -- type-only port parameter names are part of the public contract. */
 import type { CodexRegistrationProjection, GoalDraftInput, IpcRequest, IpcResponse, OnboardingProjection, ProposalContextProjection } from '../shared/ipc-contract.js';
 import { validateRequest } from './ipc-schemas.js';
@@ -21,8 +22,12 @@ export interface OnboardingPort {
   set(projection: OnboardingProjection): Promise<OnboardingProjection>;
 }
 
-export async function routeIpc(request: unknown, onboarding: OnboardingPort, proposal?: ProposalIpcPort, task?: TaskReadPort, artifact?: ArtifactReadPort, decision?: DecisionReadPort, history?: Pick<LocalTaskHistory, 'read'>, changes?: Pick<LocalProjectChanges, 'read'>, acceptance?: AcceptanceReadPort, auditExport?: Pick<LocalAuditExports, 'list' | 'create'>, monitoring?: MonitoringStatusReadPort, team?: TeamWorkspacePort, projects?: Pick<LocalProjectCatalog, 'list' | 'choose'> & Partial<Pick<LocalProjectCatalog, 'assignCodex'>>, codex?: () => Promise<CodexCheck>, codexRegistration?: () => CodexRegistrationProjection, proposalContext?: (projectId: string) => ProposalContextProjection, queuedCancellation?: Pick<QueuedTaskCancellation, 'cancel'>, reviewProposal?: (draftId: string) => Promise<boolean>, createDraft?: (input: GoalDraftInput) => string | Promise<string>, reviewDecision?: Pick<NativeDecisionResolution, 'review'>): Promise<IpcResponse> {
+export async function routeIpc(request: unknown, onboarding: OnboardingPort, proposal?: ProposalIpcPort, task?: TaskReadPort, artifact?: ArtifactReadPort, decision?: DecisionReadPort, history?: Pick<LocalTaskHistory, 'read'>, changes?: Pick<LocalProjectChanges, 'read'>, acceptance?: AcceptanceReadPort, auditExport?: Pick<LocalAuditExports, 'list' | 'create'>, monitoring?: MonitoringStatusReadPort, team?: TeamWorkspacePort, projects?: Pick<LocalProjectCatalog, 'list' | 'choose'> & Partial<Pick<LocalProjectCatalog, 'assignCodex'>>, codex?: () => Promise<CodexCheck>, codexRegistration?: () => CodexRegistrationProjection, proposalContext?: (projectId: string) => ProposalContextProjection, queuedCancellation?: Pick<QueuedTaskCancellation, 'cancel'>, reviewProposal?: (draftId: string) => Promise<boolean>, createDraft?: (input: GoalDraftInput) => string | Promise<string>, reviewDecision?: Pick<NativeDecisionResolution, 'review'>, displaySettings?: Pick<LocalDisplaySettings, 'get' | 'set'>): Promise<IpcResponse> {
   const valid: IpcRequest = validateRequest(request);
+  if (valid.channel === 'settings:display:get' || valid.channel === 'settings:display:set') {
+    if (!displaySettings) throw Error('DISPLAY_SETTINGS_UNAVAILABLE');
+    return valid.channel === 'settings:display:get' ? { displaySettings: displaySettings.get() } : { displaySettingsResult: displaySettings.set(valid.payload) };
+  }
   if (valid.channel === 'onboarding:get') return { onboarding: await onboarding.get() };
   if (valid.channel === 'onboarding:set') return { onboarding: await onboarding.set(valid.payload) };
   if (valid.channel === 'project:list') {

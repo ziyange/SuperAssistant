@@ -29,11 +29,11 @@ test('onboarding routes to real views without claiming an unavailable Task start
   const view = render(<App />);
   try {
     const content = within(view.container);
-    fireEvent.click(content.getByRole('button', { name: 'Settings' }));
-    expect(content.getByRole('button', { name: 'Start Task' })).toHaveProperty('disabled', true);
+    fireEvent.click(content.getByRole('button', { name: 'Super Assistant' }));
+    await waitFor(() => expect(content.getByRole('button', { name: 'Start Task' })).toHaveProperty('disabled', true));
     fireEvent.click(content.getByRole('button', { name: 'Add Project' }));
     await waitFor(() => expect(content.getByRole('region', { name: 'Project Center' })).toBeTruthy());
-    fireEvent.click(content.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(content.getByRole('button', { name: 'Super Assistant' }));
     fireEvent.click(content.getByRole('button', { name: 'Connect Codex' }));
     expect(content.getByRole('region', { name: 'Agent Center' })).toBeTruthy();
     expect(content.getByText('UNAVAILABLE')).toBeTruthy();

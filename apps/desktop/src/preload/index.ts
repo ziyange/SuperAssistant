@@ -3,6 +3,8 @@ import type { OnboardingProjection, SuperAssistantDesktopApi } from '../shared/i
 import { teamApi } from './team-api.js';
 
 const api: SuperAssistantDesktopApi = {
+  getDisplaySettings: () => ipcRenderer.invoke('settings:display:get', {}),
+  setDisplaySettings: input => ipcRenderer.invoke('settings:display:set', input),
   getOnboarding: () => ipcRenderer.invoke('onboarding:get', {}),
   setOnboarding: (projection: OnboardingProjection) => ipcRenderer.invoke('onboarding:set', projection),
   listProjects: () => ipcRenderer.invoke('project:list', {}),

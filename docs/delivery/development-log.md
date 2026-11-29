@@ -234,3 +234,15 @@ Function 错配夹具首次把两个相同名／版本目录放到同一 Agent�
 - 遗留：该流程只保存活动元数据及本地 Owner 确认，不是完整 REQ-085 企业包；完整审批／授权／凭据／产物／变更／保留审计、文件导出及 Team 权限仍待集成。正式执行／取消闭环、可信安装与集中 UI/UX 阶段未由本任务验收，真实 Codex 和 Electron 沙箱延期不变；原 WIP 与冻结证据保全，未合并 main。
 
 超大 JSON 拒绝用例耗时 5.186 秒触发既定 5 秒门禁；Vitest runner 的同步耗时检查产生 STACK_TRACE_ERROR。本机 1.5 MB Buffer 实测深比较 4441.85 毫秒，原生完整字节比较 1.43 毫秒；换用 Buffer.equals 保留每个字节的相等检查，不提高超时、不缩小数据或删除断言。同期完整单测中的旧比较用例实际通过，最终更改后的文件另行完整回归。早期 lint／typecheck 指出测试回调类型名及可选元数据／数组元素的类型问题，均以窄注释、明确类型及保留失败语义的空值检查修正，规则保持开启。
+
+## 记录 DEV-870
+
+- 任务：TASK-870
+- 日期：2026-11-29
+- 类型：阶段成果
+- 结论：PLANNED
+- 说明：Settings 原直接回落 Onboarding，没有显示偏好读写。当前按独立范围补齐正式设置页、当前桌面用户显示时区、版本比较及不可变审计、统一时间显示和首次引导移位。
+- 验证状态：PLANNED
+- 验证：基线 1c83512，当前第 2 轮。主进程及页面缺失用例已实际 RED，首批 12 项通过；独立复核要求将迟到读取测试改为真实竞争，迁移／导航首轮定向 79/79，真实 Electron 首轮 2/2，增强既有 Grant／Attempt 后 2/2（16.8 秒），浏览器 9/9，契约 50/50，build／lint／typecheck 和适配器实际文件覆盖通过。本地完整 unit 首轮 1380 通过／1 失败／9 项既定跳过（524.80 秒），失败为 protected-execution-migration 的最新版本断言仍写死 33。先扩入该精确路径，再同步为 34，历史夹具和保全／恢复断言原样保留；同时补生产 async opener 的 33→34 在线备份证据，受影响回归 23/23 后完整 unit 重跑通过：194 文件、1381 通过／9 项既定跳过（554.37 秒），严格 JSON 汇总确认总计 1390 且仅允许既定九项。生产实现未因旧头断言改变。本机打包命名首试被既有 UNSAFE_OUTPUT_PATH 守卫拒绝；按现行前缀修正后，Electron ZIP 超过七分钟仍为零字节，停止已核实身份的本次自建下载进程，保留原日志，不更改网络／系统策略；本地打包／启动／篡改项尚未验证，要求实际候选 CI 补足。迁移夹具初用 PRAGMA user_version，已按项目真实 schema_migrations 版本机制修正，未更改生产版本规则。治理依序首轮通过 428 文档、216 Pack、99 REQ、五份 Schema、30 路径、34 段冻结历史及 Python 69/69（51.508 秒），新增一项测试路径后完整治理再按序通过：428 文档、216 Pack、99 REQ、五份 Schema、31 路径、34 段冻结历史、Python 69/69（49.572 秒）及空白检查；原 61 份文件保全核对通过。实际 CI 尚未运行，不声明通过。
+- 证据：[任务与精确范围](tasks/TASK-870.md)、[设置主进程](../../apps/desktop/src/main/display-settings-ipc.ts)、[页面与时间](../../apps/desktop/src/renderer/settings.tsx)、[设置回归](../../apps/desktop/tests/main/display-settings-ipc.test.ts)。本机临时目录 sa-task870-red.json、sa-task870-renderer-red.json 保留缺失证据；sa-task870-unit.log／json 保留首次完整失败，sa-task870-unit-final.log／json 保留最终完整通过。sa-task870-migration-final.json、sa-task870-contract.json、sa-task870-electron-final.log、sa-task870-browser.log、sa-task870-governance.log、sa-task870-native.log 和 sa-task870-package-download-stopped.log 为对应实际证据；renderer index-Bjw2Z-tp.js 与新增 main／034 SQL 显式清单一致，依赖摘要和打包规则保持原值。
+- 遗留：仅完成显示偏好，不声明完整 REQ-089、权限／通知设置、H1–H3 或 UI/UX 集中优化验收；原 WIP 保全，未合并 main。
