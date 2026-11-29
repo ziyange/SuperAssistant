@@ -55,6 +55,62 @@ function seedAttempt(db: Database.Database, workspace: string, id: string, attem
   );
 }
 
+function startupFixture(): Database.Database {
+  const db = createFoundationDatabase(':memory:');
+  for (const workspace of ['local', 'foreign']) {
+    db.prepare('INSERT INTO workspaces VALUES (?,?,?,?,?,?,?)').run(workspace, workspace === 'local' ? 'local-owner' : 'other-owner', workspace, 'ACTIVE', created, created, 1);
+    db.prepare('INSERT INTO agents VALUES (?,?,?,?,?,?,?,?)').run('agent-' + workspace, workspace, 'Codex', '1', 'UNAVAILABLE', 'PAUSED', null, 1);
+    db.prepare('INSERT INTO projects VALUES (?,?,?,?,?,?,?,?,?,?,?)').run('project-' + workspace, workspace, 'Fixture', 'E:/' + workspace, 'e:/' + workspace, 'ACTIVE', 'agent-' + workspace, 1, created, created, 1);
+    db.prepare('INSERT INTO functions VALUES (?,?,?,?,?)').run('function-' + workspace, 'agent-' + workspace, 'Fixture', '1', 'ACTIVE');
+  }
+  seedAttempt(db, 'local', 'claimed', 'DISPATCH_PENDING', 'DISPATCHING');
+  seedAttempt(db, 'local', 'running', 'RUNNING', 'ACKNOWLEDGED');
+  return db;
+}
+
+test.each(['missing', 'wrong Workspace', 'wrong Project'])(
+  'startup does not guess Legacy authority from %s registry identity', kind => {
+    const db = startupFixture();
+    try {
+      // A deliberately inconsistent disposable database is a denial corpus, not valid issuance.
+      db.pragma('foreign_keys = OFF');
+      db.exec('DROP TRIGGER proposal_authority_refs_immutable_update; DROP TRIGGER proposal_authority_refs_immutable_delete');
+      if (kind === 'missing') db.exec("DELETE FROM proposal_authority_refs WHERE proposal_version_id='proposal-running'");
+      else db.prepare('UPDATE proposal_authority_refs SET ' + (kind === 'wrong Workspace' ? 'workspace_id' : 'project_id') + '=? WHERE proposal_version_id=?')
+        .run(kind === 'wrong Workspace' ? 'foreign' : 'project-foreign', 'proposal-running');
+      const before = ['execution_attempts', 'authorization_grants', 'resource_leases'].map(table => db.prepare('SELECT * FROM ' + table + (table === 'execution_attempts' ? " WHERE attempt_id='running'" : '')).all());
+      expect(recoveryService.recoverLocalStartup(db)).toEqual({ orphanedClaims: 1, inFlightAttempts: 0 });
+      expect(['execution_attempts', 'authorization_grants', 'resource_leases'].map(table => db.prepare('SELECT * FROM ' + table + (table === 'execution_attempts' ? " WHERE attempt_id='running'" : '')).all())).toEqual(before);
+      expect(db.prepare("SELECT state,claim_token FROM outbox WHERE attempt_id='claimed'").get()).toEqual({ state: 'RECONCILING', claim_token: null });
+      expect(db.prepare("SELECT state,claim_token FROM outbox WHERE attempt_id='running'").get()).toEqual({ state: 'ACKNOWLEDGED', claim_token: null });
+      expect(recoveryService.recoverLocalStartup(db)).toEqual({ orphanedClaims: 0, inFlightAttempts: 0 });
+    } finally { db.close(); }
+  }
+);
+
+test('startup rolls back the already quarantined Legacy claim if later Attempt isolation fails', () => {
+  const db = startupFixture();
+  try {
+    db.exec("CREATE TRIGGER fixture_startup_abort BEFORE UPDATE OF state ON execution_attempts WHEN OLD.attempt_id='running' AND NEW.state='UNKNOWN' BEGIN SELECT RAISE(ABORT,'fixture startup failure'); END");
+    const before = db.serialize();
+    expect(() => recoveryService.recoverLocalStartup(db)).toThrow('fixture startup failure');
+    expect(db.serialize()).toEqual(before);
+    expect(db.inTransaction).toBe(false);
+  } finally { db.close(); }
+});
+
+test('startup refuses a missing authority registry without changing Attempts or Outbox', () => {
+  const db = startupFixture();
+  try {
+    db.pragma('foreign_keys = OFF');
+    db.exec('DROP TABLE proposal_authority_refs');
+    const before = db.serialize();
+    expect(() => recoveryService.recoverLocalStartup(db)).toThrow('proposal_authority_refs');
+    expect(db.serialize()).toEqual(before);
+    expect(db.inTransaction).toBe(false);
+  } finally { db.close(); }
+});
+
 test('desktop startup quarantines local interrupted work exactly once and keeps it out of the dispatcher', () => {
   const original = createFoundationDatabase(':memory:');
   let saved: ReturnType<Database.Database['serialize']>;

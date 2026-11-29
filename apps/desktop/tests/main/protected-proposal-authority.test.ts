@@ -18,6 +18,7 @@ import { presentProtectedCancellation, presentProtectedConsent } from '../../src
 import { readProjectHeadAsync } from '../../src/main/async-project-baseline.js';
 import { sharedPromptGate } from '../../src/main/prompt-gate.js';
 import { fingerprintExecutable } from '../../src/main/local-goal-draft.js';
+import { recoverLocalStartup } from '../../src/main/recovery-service.js';
 
 vi.mock('../../src/main/protected-native-consent.js', () => ({ presentProtectedConsent: vi.fn(), presentProtectedCancellation: vi.fn() }));
 vi.mock('../../src/main/async-project-baseline.js', () => ({ readProjectHeadAsync: vi.fn() }));
@@ -2003,6 +2004,95 @@ test.each([
 async function recoverInterrupted(authority: ProtectedProposalAuthority, target = scope): Promise<boolean> {
   return authority.quarantineInterrupted(target);
 }
+
+test.each(['DISPATCHED', 'RUNNING', 'CANCELLING', 'WAITING_INPUT', 'WAITING_USER', 'UNKNOWN', 'RECONCILING'])(
+  'generic startup cannot bypass protected authentication for %s', async state => {
+    const { db, vault, authority, proposal } = await fixture();
+    let writer: Awaited<ReturnType<ProtectedProposalAuthority['prepareReceipt']>> | undefined;
+    try {
+      bindProtected(db, proposal);
+      await confirm(authority, scope, async () => true, async () => 'a'.repeat(40));
+      const { claimToken } = await authority.claimQueued(scope);
+      const receipt = { cwd: 'E:/fixture/worktree', principalHash: 'a'.repeat(64), threadId: 'thread-1', turnId: 'turn-1' };
+      writer = await authority.prepareReceipt(scope, claimToken, { cwd: receipt.cwd, principalHash: receipt.principalHash });
+      expect(writer.record(receipt)).toBe(true);
+      db.prepare('UPDATE execution_attempts SET state=?').run(state);
+      const before = db.serialize(), read = vi.spyOn(vault, 'read');
+      expect(recoverLocalStartup(db)).toEqual({ orphanedClaims: 0, inFlightAttempts: 0 });
+      expect(db.serialize()).toEqual(before);
+      expect(read).not.toHaveBeenCalled();
+    } finally { writer?.dispose(); db.close(); }
+  }
+);
+
+test.each(['missing key', 'forged approval'])(
+  'generic startup cannot launder a protected %s into recovery', async kind => {
+    const { db, vault, authority, proposal } = await fixture();
+    let writer: Awaited<ReturnType<ProtectedProposalAuthority['prepareReceipt']>> | undefined;
+    try {
+      bindProtected(db, proposal);
+      await confirm(authority, scope, async () => true, async () => 'a'.repeat(40));
+      const { claimToken } = await authority.claimQueued(scope);
+      const receipt = { cwd: 'E:/fixture/worktree', principalHash: 'a'.repeat(64), threadId: 'thread-1', turnId: 'turn-1' };
+      writer = await authority.prepareReceipt(scope, claimToken, { cwd: receipt.cwd, principalHash: receipt.principalHash });
+      expect(writer.record(receipt)).toBe(true);
+      if (kind === 'missing key') vault.values.clear();
+      else {
+        db.exec('DROP TRIGGER protected_execution_context_no_update');
+        db.prepare('UPDATE protected_execution_context SET approval_tag=?').run('hmac-sha256:' + '0'.repeat(64));
+      }
+      const before = db.serialize();
+      expect(recoverLocalStartup(db)).toEqual({ orphanedClaims: 0, inFlightAttempts: 0 });
+      expect(await authority.quarantineInterrupted(scope)).toBe(false);
+      expect(db.serialize()).toEqual(before);
+    } finally { writer?.dispose(); db.close(); }
+  }
+);
+
+test.each(['claimed', 'acknowledged'])(
+  'startup refuses conflicting Legacy identity for the original protected %s Attempt', async mode => {
+    const { db, authority, proposal } = await fixture();
+    let writer: Awaited<ReturnType<ProtectedProposalAuthority['prepareReceipt']>> | undefined;
+    try {
+      bindProtected(db, proposal);
+      await confirm(authority, scope, async () => true, async () => 'a'.repeat(40));
+      const { claimToken } = await authority.claimQueued(scope);
+      if (mode === 'acknowledged') {
+        const receipt = { cwd: 'E:/fixture/worktree', principalHash: 'a'.repeat(64), threadId: 'thread-1', turnId: 'turn-1' };
+        writer = await authority.prepareReceipt(scope, claimToken, { cwd: receipt.cwd, principalHash: receipt.principalHash });
+        expect(writer.record(receipt)).toBe(true);
+      }
+      // Existing constraints permit a different valid Legacy parent; do not disable any FK or trigger.
+      db.prepare('INSERT INTO proposal_versions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .run('legacy-recovery','w','p','agent',candidate.functionId,'legacy fixture','["FILE_WRITE"]','1','0.121.0','1','1','a'.repeat(40),proposal.expiresAt,proposal.createdAt,'sha256:' + 'b'.repeat(64));
+      db.prepare('INSERT INTO authorization_grants VALUES (?,?,?,?,?,?,?,?,?)')
+        .run('legacy-recovery-grant','legacy-recovery','sha256:' + 'b'.repeat(64),'local-owner','legacy-recovery-key','["FILE_WRITE"]','CONSUMED',proposal.createdAt,proposal.expiresAt);
+      db.exec("UPDATE tasks SET proposal_version_id='legacy-recovery',authorization_grant_id='legacy-recovery-grant'");
+      // Eligible Legacy siblings make this a batch-atomicity check for both startup updates.
+      db.prepare('INSERT INTO authorization_grants VALUES (?,?,?,?,?,?,?,?,?)')
+        .run('legacy-sibling-grant','legacy-recovery','sha256:' + 'b'.repeat(64),'local-owner','legacy-sibling-key','["FILE_WRITE"]','CONSUMED',proposal.createdAt,proposal.expiresAt);
+      db.prepare('INSERT INTO tasks VALUES (?,?,?,?,?,?,?)')
+        .run('legacy-task','w','p','legacy-recovery','legacy-sibling-grant','QUEUED',proposal.createdAt);
+      for (const state of ['claimed', 'running']) {
+        db.prepare('INSERT INTO work_items VALUES (?,?,?,?,?)')
+          .run('legacy-work-' + state,'legacy-task','agent',candidate.functionId,'WAITING');
+        db.prepare('INSERT INTO execution_attempts VALUES (?,?,?,?,?,?,?)')
+          .run('legacy-attempt-' + state,'legacy-work-' + state,'legacy-request-' + state,'legacy-key-' + state,
+            state === 'claimed' ? 'DISPATCH_PENDING' : 'RUNNING',0,proposal.createdAt);
+        db.prepare('INSERT INTO outbox (message_id,attempt_id,request_id,idempotency_key,message_type,payload_json,state,created_at,claim_token) VALUES (?,?,?,?,?,?,?,?,?)')
+          .run('legacy-outbox-' + state,'legacy-attempt-' + state,'legacy-request-' + state,'legacy-outbox-key-' + state,'start',
+            JSON.stringify({ attempt_id: 'legacy-attempt-' + state }),state === 'claimed' ? 'DISPATCHING' : 'ACKNOWLEDGED',
+            proposal.createdAt,state === 'claimed' ? 'legacy-old-claim' : null);
+      }
+      expect(db.pragma('foreign_keys', { simple: true })).toBe(1);
+      expect(db.pragma('foreign_key_check')).toEqual([]);
+      const before = db.serialize();
+      expect(() => recoverLocalStartup(db)).toThrow('RECOVERY_AUTHORITY_CONFLICT');
+      expect(db.serialize()).toEqual(before);
+      expect(db.inTransaction).toBe(false);
+    } finally { writer?.dispose(); db.close(); }
+  }
+);
 
 test('interrupted protected claim becomes UNKNOWN atomically without its lost in-memory claim token', async () => {
   const { db, authority, proposal } = await fixture();

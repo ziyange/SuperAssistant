@@ -133,11 +133,27 @@
 - 任务：TASK-862
 - 日期：2026-11-28
 - 类型：问题
-- 结论：REQUEST_CHANGES
+- 结论：PASS
 - 说明：进程可能在领取或写回执后直接退出，留下 DISPATCH_PENDING／RUNNING；现有观察器只接受已是 UNKNOWN 的记录，同进程用同 vault 重开数据库也不是独立恢复证明。本任务补认证隔离和真实新进程只读对账，不启用生产执行。独立审查发现认证期间新 claim／ACK 被误隔离、Project 暂停未复核、离线短路及清理清单可替换四项风险，均建立实际失败反例后修复。
-- 验证状态：REQUEST_CHANGES
-- 验证：Windows／Node 22.23.2／npm 10.9.8／Python 3.9.12，以 b168c6b 为基线。第 2 轮审查修复后，authority 165/165（含三项竞态）；独立进程与安全清理 9/9（真实测试 WinCred、强制退出、原回执、主体改变、缺密钥、篡改、离线和关闭客户端）。清单／目录替换两项及离线两项反例均观察 RED→GREEN；独立复核关闭原四项 Important 及 Windows guard 发现，无新增 Critical／Important。`npm run build`、`npm run lint`、`npm run typecheck` 返回 0；`vitest run --project unit --maxWorkers=1` 为 190 文件、1245 通过及既定 9 项跳过，452.56 秒，严格汇总通过；contract 50/50、真实 Electron 功能 2/2、浏览器投影 9/9。治理按序通过 421 文档、209 Pack、99 REQ、五份 Schema、11 路径范围、34 历史范围、Python 69/69（53.453 秒）及空白检查。候选 CI 尚待实际 SHA 核对，不将本地通过计为远程通过。
-- 证据：[批准范围](tasks/TASK-862.md)、[中断隔离实现](../../apps/desktop/src/main/protected-proposal-authority.ts)、[独立进程回归](../../apps/desktop/tests/main/protected-process-recovery.test.ts)、[恢复观察器](../../apps/desktop/src/main/protected-attempt-observer.ts)。原始完整输出在本机临时目录 `sa-task862-unit-final.json` 和 `sa-task862-contract-final.json`；CI 链接在获得实际运行后写入本条目。
+- 验证状态：PASS
+- 验证：Windows／Node 22.23.2／npm 10.9.8／Python 3.9.12，以 b168c6b 为基线。第 2 轮审查修复后，authority 165/165（含三项竞态）；独立进程与安全清理 9/9（真实测试 WinCred、强制退出、原回执、主体改变、缺密钥、篡改、离线和关闭客户端）。清单／目录替换两项及离线两项反例均观察 RED→GREEN；独立复核关闭原四项 Important 及 Windows guard 发现，无新增 Critical／Important。`npm run build`、`npm run lint`、`npm run typecheck` 返回 0；`vitest run --project unit --maxWorkers=1` 为 190 文件、1245 通过及既定 9 项跳过，452.56 秒，严格汇总通过；contract 50/50、真实 Electron 功能 2/2、浏览器投影 9/9。治理按序通过 421 文档、209 Pack、99 REQ、五份 Schema、11 路径范围、34 历史范围、Python 69/69（53.453 秒）及空白检查。提交 52b8fbe7e749998d91f27d0f042c1b2b57be917c；2026-11-29 重新查询两套 Run，headSha 均为该提交，治理、Windows 和 PostgreSQL 16 三项 job 均 completed／success。只验收 TASK-862 的既定恢复子集。
+- 证据：[批准范围](tasks/TASK-862.md)、[中断隔离实现](../../apps/desktop/src/main/protected-proposal-authority.ts)、[独立进程回归](../../apps/desktop/tests/main/protected-process-recovery.test.ts)、[恢复观察器](../../apps/desktop/src/main/protected-attempt-observer.ts)。原始完整输出在本机临时目录 `sa-task862-unit-final.json` 和 `sa-task862-contract-final.json`；实际 CI：[治理](https://github.com/ziyange/SuperAssistant/actions/runs/46114396505)、[应用与 PG16](https://github.com/ziyange/SuperAssistant/actions/runs/46114396503)。本轮已核对 Run／job 元数据；追加获取原始日志遇 TLS 握手超时，不虚构其明细，继续本地开发。
 - 遗留：正式桌面确认／取消接线、可信安装、效果约束及终态租约事务仍需独立验收；原 WIP 保留，真实 Codex 和 Electron 沙箱继续延期。
 
 原临时副本的 workspace 链接缺失，保留现场，改用项目内忽略目录 `.superpowers/task862-verify` 的无对象共享克隆；原锁文件 `npm ci` 成功，不改依赖。首轮 lint 因类型词汇和 finally 显式抛错停止；修正后从 lint 重验并完成完整门禁。测试使用受控 consent 替身及假 App Server，不证明原生用户确认、生产启动、沙箱、终态或租约释放；Windows 的 9 项既定跳过不是本地通过，数据库兼容性仍由独立 CI 证明。
+
+## 记录 DEV-863
+
+- 任务：TASK-863
+- 日期：2026-11-29
+- 类型：问题
+- 结论：REQUEST_CHANGES
+- 说明：通用 Attempt 更新最初未筛选来源；首轮过滤仍仅看 Task 当前关联，不能阻止原 Protected Task 改挂合法 Legacy Proposal／Grant。最新 claimed／acknowledged 两例已复现未抛 RECOVERY_AUTHORITY_CONFLICT。第 2 轮在同一 immediate 事务、两段通用恢复前核对不可变绑定与当前身份，矛盾时整批拒绝；不加载 vault、不新增状态源，不放宽外键和历史约束。
+- 验证状态：REQUEST_CHANGES
+- 验证：Windows／Node 22.23.2／npm 10.9.8／Python 3.9.12，基线 52b8fbe 加七文件补丁。原始两例 RED 后，当前完整目标集 184/184、零跳过；加入同批合法 Legacy claim／运行中 Attempt 并比较整库快照，Grant／Lease／加密回执不变。独立只读安全审查及独立目标集 184/184 无 Critical／Important 发现。生产 build、lint、typecheck 返回 0，Codex／DSH 编译扫描分别含 15／9 个源码和 16／12 个测试文件。完整 unit 为 190 文件、1261 通过及既定 9 项跳过（470.39 秒），严格 JSON 汇总通过；contract 50/50，真实 Electron 功能 2/2、浏览器投影 9/9。合成 WinCred 精确清理、受控进程树和阻塞 I/O 通过；unsigned 打包 440 文件、启动、篡改拒绝及清理通过。治理依序通过 422 文档、210 Pack、99 REQ、五份 Schema、七路径范围、34 个冻结历史范围、Python 69/69（52.980 秒）及空白检查。不沿用新增两例前的 182 项结论；9 项既定跳过不是本地通过，PG16 仍需本次候选独立 CI。
+- 证据：[批准范围](tasks/TASK-863.md)、[启动恢复](../../apps/desktop/src/main/recovery-service.ts)、[原 Protected 降级反例](../../apps/desktop/tests/main/protected-proposal-authority.test.ts)、[来源与回滚回归](../../apps/desktop/tests/main/recovery-service.test.ts)。原始 JSON 在本机临时目录 sa-task863-target.json、sa-task863-unit.json、sa-task863-contract.json；Python 输出为 sa-task863-python.log。候选 CI 仍为 planned，完成后更新本条目。
+- 遗留：正式确认／取消接线、可信安装、效果约束及终态租约事务未由本任务证明；真实 Codex 和 Electron 沙箱继续延期，原 WIP 保留。MAX_ITERATIONS=3，保持第 2 轮，不重置迭代。
+
+补强批次夹具首次复用 Task 唯一 Grant，因 UNIQUE 约束失败；使用独立合法 Grant 后目标集通过，未改生产约束或减弱断言。默认 npm 启动脚本解析到全局 12.2.0，后续显式采用本机已有 10.9.8 CLI，依赖与锁文件不变。失败运行不作为通过证据。
+
+额外打包检查首次使用非规范临时目录名，被既有 UNSAFE_OUTPUT_PATH 规则拒绝；确认尚未打包后，按现有 sa-package-output 前缀重新建立独占目录，实际检查通过，未放宽校验。

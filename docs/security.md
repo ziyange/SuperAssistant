@@ -13,6 +13,10 @@ The generic Outbox claimant checks migration-031 Proposal authority identity at 
 
 TASK-862 的受保护恢复先验证活动 local-owner Workspace／Project、原加密绑定及审批 HMAC，在认证等待前捕获原状态和 claim，再于同一事务复核完整关系。等待期间新领取或新 ACK 必须拒绝，已由另一个恢复器完成的同一隔离可以幂等接受；上游离线仍先完成本地隔离。操作只能保守地将非终态标为 UNKNOWN，或原子撤销旧 claim；不能授权重派、替换密钥、新建 Attempt、推断终止、写终态或释放 Lease。这是恢复边界，不是运行中轮询或生产进程所有权／效果约束的替代品。
 
+TASK-863 将同样的来源限制补到正式启动的通用 Attempt 更新：只有 Workspace／Project 完整匹配的 LEGACY 身份可以进入该分支，PROTECTED 或未知来源保持不变。旧通用启动不能绕过审批 HMAC 认证；注册表缺失和中途 SQL 故障必须失败并原子回滚，不以重新分类、猜测 Legacy 或加载 vault 兜底。
+
+当前 Task 的 Legacy 关联不能覆盖原 Attempt 的不可变 Protected 绑定。启动在调用通用 Outbox 仓库之前、同一写事务内检查绑定关系；原 Workspace 或当前 Task 的 Workspace 属于本地范围且关系矛盾时，返回无敏感内容的 `RECOVERY_AUTHORITY_CONFLICT`。两段恢复均不得更新，旧 claim、回执、Grant 和 Lease 以及同批合法 Legacy 记录保持不变；该拒绝不读取 vault，也不声明受保护记录已完成认证恢复。
+
 The registry stores identity, source and encrypted-payload linkage only. A protected binding is not proof of an authenticated Proposal or user approval; consumers must decrypt, reconstruct and revalidate it at the eventual authorization boundary. No protected Grant, Task or execution is enabled by the registry.
 
 Protected Proposal decryption is followed by byte-exact envelope and reservation revalidation in a main-owned SQLite transaction. The informational check accepts no callback and provides no authorization for later actions. Its wall-clock check has no persistent anti-rollback watermark. Production key provenance, credential handling, Git baseline and process containment remain separate gates.

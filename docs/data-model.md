@@ -17,6 +17,10 @@ TASK-862 的 main-only 恢复契约先验证活动 local-owner Workspace、原�
 
 认证等待前捕获原 Attempt／Outbox 状态和 claim；事务内复核活动 Project 与原状态，不能把等待期间新领取或新 ACK 当作旧中断。另一个恢复器已对同一投递完成隔离可以幂等接受。上游尚未连接或客户端已关闭时，本地认证隔离仍先执行，随后返回无观察结果；上游健康不成为本地 UNKNOWN 的前置条件。
 
+TASK-863 限定正式启动的通用恢复：Outbox 与运行中 Attempt 都必须关联同一 Workspace／Project 下明确 LEGACY 的 Proposal 身份。PROTECTED、缺失或错配来源不能由通用路径改写；无注册表直接失败，后半段更新出错则回滚前半段隔离。该来源分流不加载凭据、不派发，也不替代受保护路径的认证恢复。
+
+不可变 `protected_execution_bindings` 优先于 Task 当前关联的来源。启动在同一 immediate 事务内、两段通用更新之前核对原绑定的 Attempt／WorkItem／Task／Proposal／Grant 身份及 Workspace／Project；原绑定或当前 Task 属于本地作用域且身份冲突时抛出 `RECOVERY_AUTHORITY_CONFLICT`，包含合法 Legacy 记录的整批保持不变，不能通过改挂合法 Legacy Proposal／Grant 将原受保护 Attempt 降级。
+
 The draft protected execution context records a SHA-256 fingerprint of the displayed Project and executable identity (including path, generation, file fingerprint and Git baseline), separately from the encrypted Proposal envelope fingerprint. These hashes are consistency markers, not keyed approval proofs or SAI Proposal digests. A future dispatcher must independently authenticate the Proposal, validate native approval provenance and recheck the current executable, Git baseline and Lease; a database binding alone never authorizes dispatch.
 
 The isolated protected issuer uses a domain-separated keyed authentication tag over the immutable protected approval record. Only the tag, not the vault key or raw Proposal content, is stored. The tag must be verified against freshly authenticated ciphertext and exact persisted fields before replay or dispatch. It is not a defense against a compromised main process, a malicious same-user principal with access to the key, or rollback to an earlier valid database snapshot.
