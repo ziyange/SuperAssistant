@@ -5,7 +5,7 @@ import type Database from 'better-sqlite3';
 import { SqliteFoundationRepository } from '@super-assistant/persistence';
 import type { CodexRegistrationProjection } from '../shared/ipc-contract.js';
 import { ensureLocalWorkspace, findLocalWorkspace } from './local-workspace.js';
-import { provisionBuiltinCodexFunction } from './local-codex-function.js';
+import { builtinCodexFunctionDisplay, builtinCodexFunctionId, isBuiltinCodexFunction, provisionBuiltinCodexFunction } from './local-codex-function.js';
 
 export class LocalCodexRegistration {
   // eslint-disable-next-line no-unused-vars -- parameter property stores the authoritative database.
@@ -38,11 +38,15 @@ export class LocalCodexRegistration {
   }
 
   get(): CodexRegistrationProjection {
-    const workspaceId = findLocalWorkspace(this.database);
-    if (!workspaceId) return { state: 'NOT_REGISTERED' };
-    const row = this.database.prepare('SELECT r.observed_version AS version FROM local_codex_registrations r JOIN agents a ON a.agent_id = r.agent_id AND a.workspace_id = r.workspace_id WHERE r.workspace_id = ?').get(workspaceId) as { version: string } | undefined;
-    if (!row) return { state: 'NOT_REGISTERED' };
-    if (typeof row.version !== 'string' || row.version.length > 64 || !/^\d+\.\d+\.\d+$/.test(row.version)) throw new Error('Codex registration invalid.');
-    return { state: 'RECHECK_REQUIRED', version: row.version };
+    return this.database.transaction((): CodexRegistrationProjection => {
+      const workspaceId = findLocalWorkspace(this.database);
+      if (!workspaceId) return { state: 'NOT_REGISTERED' };
+      const row = this.database.prepare('SELECT r.agent_id, r.observed_version AS version FROM local_codex_registrations r JOIN agents a ON a.agent_id = r.agent_id AND a.workspace_id = r.workspace_id WHERE r.workspace_id = ?').get(workspaceId) as { agent_id: string; version: string } | undefined;
+      if (!row) return { state: 'NOT_REGISTERED' };
+      if (typeof row.version !== 'string' || row.version.length > 64 || !/^\d+\.\d+\.\d+$/.test(row.version)) throw new Error('Codex registration invalid.');
+      const functions = isBuiltinCodexFunction(this.database, workspaceId, row.agent_id, builtinCodexFunctionId(row.agent_id), builtinCodexFunctionDisplay.version)
+        ? [builtinCodexFunctionDisplay] : [];
+      return { state: 'RECHECK_REQUIRED', version: row.version, functions };
+    })();
   }
 }

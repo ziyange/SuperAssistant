@@ -248,6 +248,10 @@ Membership and approval panels are read projections; retention stays preserve
 by default and cannot be initiated by the renderer.
 
 Related facts: [architecture](architecture.md), [security](security.md), [orchestration](orchestration.md), and [operations](operations.md).
+## 已登记 Function 目录
+
+Agent Center 的“已登记功能”读取正式主进程目录，显示名称和版本，并明确目录信息不能授权执行。加载中、暂无登记与读取失败分别呈现；Codex 发现完成后刷新，旧请求不能覆盖新结果。重启后可以展示缓存目录，但 Connection 仍为不可用并要求重新检查，不把 Function 列表作为实时能力或审批凭据。
+
 # Agent Template provenance
 
 Agent Template views show the immutable Template version and every pinned

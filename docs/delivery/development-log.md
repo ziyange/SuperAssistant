@@ -147,13 +147,27 @@
 - 任务：TASK-863
 - 日期：2026-11-29
 - 类型：问题
-- 结论：REQUEST_CHANGES
+- 结论：PASS
 - 说明：通用 Attempt 更新最初未筛选来源；首轮过滤仍仅看 Task 当前关联，不能阻止原 Protected Task 改挂合法 Legacy Proposal／Grant。最新 claimed／acknowledged 两例已复现未抛 RECOVERY_AUTHORITY_CONFLICT。第 2 轮在同一 immediate 事务、两段通用恢复前核对不可变绑定与当前身份，矛盾时整批拒绝；不加载 vault、不新增状态源，不放宽外键和历史约束。
-- 验证状态：REQUEST_CHANGES
-- 验证：Windows／Node 22.23.2／npm 10.9.8／Python 3.9.12，基线 52b8fbe 加七文件补丁。原始两例 RED 后，当前完整目标集 184/184、零跳过；加入同批合法 Legacy claim／运行中 Attempt 并比较整库快照，Grant／Lease／加密回执不变。独立只读安全审查及独立目标集 184/184 无 Critical／Important 发现。生产 build、lint、typecheck 返回 0，Codex／DSH 编译扫描分别含 15／9 个源码和 16／12 个测试文件。完整 unit 为 190 文件、1261 通过及既定 9 项跳过（470.39 秒），严格 JSON 汇总通过；contract 50/50，真实 Electron 功能 2/2、浏览器投影 9/9。合成 WinCred 精确清理、受控进程树和阻塞 I/O 通过；unsigned 打包 440 文件、启动、篡改拒绝及清理通过。治理依序通过 422 文档、210 Pack、99 REQ、五份 Schema、七路径范围、34 个冻结历史范围、Python 69/69（52.980 秒）及空白检查。不沿用新增两例前的 182 项结论；9 项既定跳过不是本地通过，PG16 仍需本次候选独立 CI。
-- 证据：[批准范围](tasks/TASK-863.md)、[启动恢复](../../apps/desktop/src/main/recovery-service.ts)、[原 Protected 降级反例](../../apps/desktop/tests/main/protected-proposal-authority.test.ts)、[来源与回滚回归](../../apps/desktop/tests/main/recovery-service.test.ts)。原始 JSON 在本机临时目录 sa-task863-target.json、sa-task863-unit.json、sa-task863-contract.json；Python 输出为 sa-task863-python.log。候选 CI 仍为 planned，完成后更新本条目。
+- 验证状态：PASS
+- 验证：Windows／Node 22.23.2／npm 10.9.8／Python 3.9.12，基线 52b8fbe 加七文件补丁。原始两例 RED 后，当前完整目标集 184/184、零跳过；加入同批合法 Legacy claim／运行中 Attempt 并比较整库快照，Grant／Lease／加密回执不变。独立只读安全审查及独立目标集 184/184 无 Critical／Important 发现。生产 build、lint、typecheck 返回 0，Codex／DSH 编译扫描分别含 15／9 个源码和 16／12 个测试文件。完整 unit 为 190 文件、1261 通过及既定 9 项跳过（470.39 秒），严格 JSON 汇总通过；contract 50/50，真实 Electron 功能 2/2、浏览器投影 9/9。合成 WinCred 精确清理、受控进程树和阻塞 I/O 通过；unsigned 打包 440 文件、启动、篡改拒绝及清理通过。治理依序通过 422 文档、210 Pack、99 REQ、五份 Schema、七路径范围、34 个冻结历史范围、Python 69/69（52.980 秒）及空白检查。不沿用新增两例前的 182 项结论；9 项既定跳过不是本地通过；6d1915b9c913f50405bf7fd8ac0d728dc20e2792 两套实际 CI 的 headSha 已核对，治理、Windows 和 PG16 三项 job 均 success。
+- 证据：[批准范围](tasks/TASK-863.md)、[启动恢复](../../apps/desktop/src/main/recovery-service.ts)、[原 Protected 降级反例](../../apps/desktop/tests/main/protected-proposal-authority.test.ts)、[来源与回滚回归](../../apps/desktop/tests/main/recovery-service.test.ts)。原始 JSON 在本机临时目录 sa-task863-target.json、sa-task863-unit.json、sa-task863-contract.json；Python 输出为 sa-task863-python.log。代码提交 6d1915b 的实际 CI：[治理](https://github.com/ziyange/SuperAssistant/actions/runs/46225682846)、[应用与 PG16](https://github.com/ziyange/SuperAssistant/actions/runs/46225682891)。干净验证副本整树 d1da782d01f82d59234ff57ca23d427caa53c820 与精确七文件提交一致，SHA 范围门禁通过。
 - 遗留：正式确认／取消接线、可信安装、效果约束及终态租约事务未由本任务证明；真实 Codex 和 Electron 沙箱继续延期，原 WIP 保留。MAX_ITERATIONS=3，保持第 2 轮，不重置迭代。
 
 补强批次夹具首次复用 Task 唯一 Grant，因 UNIQUE 约束失败；使用独立合法 Grant 后目标集通过，未改生产约束或减弱断言。默认 npm 启动脚本解析到全局 12.2.0，后续显式采用本机已有 10.9.8 CLI，依赖与锁文件不变。失败运行不作为通过证据。
 
 额外打包检查首次使用非规范临时目录名，被既有 UNSAFE_OUTPUT_PATH 规则拒绝；确认尚未打包后，按现有 sa-package-output 前缀重新建立独占目录，实际检查通过，未放宽校验。
+
+## 记录 DEV-865
+
+- 任务：TASK-865
+- 日期：2026-11-29
+- 类型：阶段成果
+- 结论：REQUEST_CHANGES
+- 说明：Agent Center 原传入恒定空 Function 数组，已有内置目录没有通过正式入口显示。复用现有目录验证器，在同一 SQLite 读事务中取得规范登记名／版本，经原 codex:registration 投影接到页面；发现后重读并使旧请求失效，区分加载、空与错误。目录明确不授权执行，不改变健康或权限，不把缓存冒充实时能力。
+- 验证状态：REQUEST_CHANGES
+- 验证：Windows／Node 22.23.2／npm 10.9.8／Python 3.9.12，基线 6d1915b。首轮十项来源／页面断言实际 RED，稀疏数组拒绝也实际 RED；最终目标 38/38。生产 build、lint、typecheck 通过，最后 IPC 修订重建 main，真实重启断言另经类型及 lint 检查。完整 unit 为 190 文件、1272 通过及既定 9 跳过（448.45 秒），严格 JSON 汇总通过；contract 50/50，真实 Electron 2/2（含正式目录显示及关闭重启后重新检查）、浏览器 9/9。独立只读复核及重启断言复核均无 Critical／Important。治理依序通过 423 文档、211 Pack、99 REQ、五份 Schema、16 路径范围、34 历史范围及 Python 69/69（50.095 秒），空白检查通过。9 项既定跳过不是本地通过，当前候选 CI 尚待完成。本任务只验证 REQ-014、015、017、019 的登记展示子集，不是完整 Function 执行契约或 H1 验收。
+- 证据：[批准范围与计划](tasks/TASK-865.md)、[登记投影](../../apps/desktop/src/main/local-codex-registration.ts)、[页面与竞态回归](../../apps/desktop/tests/renderer/agent-center.test.tsx)、[正式 Electron 回归](../../apps/desktop/tests/real-desktop/project-registration.spec.ts)。本机临时目录 sa-task865-red.json、sa-task865-sparse-red.json 保留实际失败，sa-task865-target.json、sa-task865-unit.json、sa-task865-contract.json 与 sa-task865-python.log 为实际回归输出；候选 CI 仍为 planned。
+- 遗留：生产安装信任、每 Attempt 效果约束、完整确认／运行中取消／终态租约事务及 H2／H3 尚待验收；U1–U4 集中 UI/UX 阶段继续保留，本任务没有冻结视觉风格或启用执行。
+
+序列化初稿的 every 会跳过稀疏数组空位，新增拒绝反例失败后改为直接检查唯一索引，不放宽数据校验。首次 lint 的测试回调类型参数误报只以该类型签名的窄注释修正，运行规则保持开启。原 WIP、冻结记录与 main 保留；本任务在旧 CI 运行期间独立推进，不以网络查询阻断本地功能开发。

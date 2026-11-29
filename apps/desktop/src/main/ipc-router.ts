@@ -14,6 +14,7 @@ import { projectTeamWorkspace, type TeamWorkspacePort } from './team-ipc.js';
 import type { LocalProjectCatalog } from './project-ipc.js';
 import type { CodexCheck } from './codex-discovery-ipc.js';
 import type { QueuedTaskCancellation } from './queued-task-cancellation.js';
+import { builtinCodexFunctionDisplay } from './local-codex-function.js';
 
 export interface OnboardingPort {
   get(): Promise<OnboardingProjection>;
@@ -38,7 +39,12 @@ export async function routeIpc(request: unknown, onboarding: OnboardingPort, pro
     try {
       const saved = codexRegistration?.();
       if (saved?.state === 'NOT_REGISTERED') return { codexRegistration: { state: 'NOT_REGISTERED' } };
-      if (saved?.state === 'RECHECK_REQUIRED' && saved.version.length <= 64 && /^\d+\.\d+\.\d+$/.test(saved.version)) return { codexRegistration: { state: 'RECHECK_REQUIRED', version: saved.version } };
+      if (saved?.state === 'RECHECK_REQUIRED' && saved.version.length <= 64 && /^\d+\.\d+\.\d+$/.test(saved.version)
+        && Array.isArray(saved.functions) && (saved.functions.length === 0 || (saved.functions.length === 1
+          && saved.functions[0]?.name === builtinCodexFunctionDisplay.name && saved.functions[0].version === builtinCodexFunctionDisplay.version))) {
+        return { codexRegistration: { state: 'RECHECK_REQUIRED', version: saved.version,
+          functions: saved.functions.map(() => ({ ...builtinCodexFunctionDisplay })) } };
+      }
     } catch { /* return a safe unavailable projection */ }
     return { codexRegistration: { state: 'UNAVAILABLE' } };
   }

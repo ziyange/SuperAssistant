@@ -8,7 +8,8 @@ export type ProposalContextProjection = Readonly<{ status: 'PROJECT_UNAVAILABLE'
 export type ReadProposalContext = (projectId: string) => Promise<IpcResponse>;
 export type GoalDraftInput = Readonly<{ projectId: string; objective: string; criterion: string }>;
 export type CodexCheckProjection = Readonly<{ state: 'CANCELLED' | 'UNAVAILABLE' }> | Readonly<{ state: 'CHECKED'; connection: 'CONNECTED' | 'AUTH_REQUIRED' | 'VERSION_UNSUPPORTED' | 'UNAVAILABLE'; availability: 'AVAILABLE' | 'PAUSED' | 'UNAVAILABLE'; version: string; observedAt: string }>;
-export type CodexRegistrationProjection = Readonly<{ state: 'NOT_REGISTERED' | 'UNAVAILABLE' }> | Readonly<{ state: 'RECHECK_REQUIRED'; version: string }>;
+export type RegisteredFunctionProjection = Readonly<{ name: string; version: string }>;
+export type CodexRegistrationProjection = Readonly<{ state: 'NOT_REGISTERED' | 'UNAVAILABLE' }> | Readonly<{ state: 'RECHECK_REQUIRED'; version: string; functions: readonly RegisteredFunctionProjection[] }>;
 export type ProjectRendererProjection = Readonly<{ id: string; name: string; status: 'INITIALIZING' | 'ACTIVE' | 'PAUSED' | 'ARCHIVED' | 'ERROR'; repository: string | null; branch: string | null; provenance: 'DISCOVERED' | 'USER'; codexAssigned?: boolean; hasDefaultAgent?: boolean }>;
 export type TaskRendererProjection = Readonly<{ taskId: string; goal: string; projectName: string; agentName: string; updatedAt: string; state: string; activity: readonly string[] }>;
 export type QueuedCancellationStatus = 'CANCELLED' | 'DISMISSED' | 'NOT_CANCELLABLE';

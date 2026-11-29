@@ -5,6 +5,7 @@ import { findLocalWorkspace } from './local-workspace.js';
 const PROTOCOL = '0.121.0';
 const NAME = 'Codex built-in development';
 const VERSION = '1';
+export const builtinCodexFunctionDisplay = Object.freeze({ name: NAME, version: VERSION });
 
 /** Stable catalog identity only; it is never executable authority. */
 export function builtinCodexFunctionId(agentId: string): string {

@@ -92,6 +92,7 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
     await window.getByRole('button', { name: 'Agent Center' }).click();
     await window.getByRole('button', { name: 'Check Codex' }).click();
     await expect(window.getByRole('region', { name: 'Agent Center' }).getByText('AVAILABLE', { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(window.getByRole('region', { name: 'Agent Center' }).getByText('Codex built-in development · v1', { exact: true })).toBeVisible();
     await window.getByRole('button', { name: 'Project Center' }).click();
     await window.getByRole('button', { name: 'Assign Codex to disposable-project' }).click();
     await expect(window.getByText('Codex configured for Project.')).toBeVisible();
@@ -107,6 +108,15 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
     await review.getByRole('link', { name: 'I reviewed these fields' }).click();
     await expect(window.getByText('Reviewed only: no execution has been authorized or started.')).toBeVisible();
   } finally { await app.close(); }
+  const restarted = await electron.launch({ args: [bootstrap], env, timeout: 30_000 });
+  try {
+    const window = await restarted.firstWindow({ timeout: 30_000 });
+    await window.getByRole('button', { name: 'Agent Center' }).click();
+    const agent = window.getByRole('region', { name: 'Agent Center' });
+    await expect(agent.getByText('Codex built-in development · v1', { exact: true })).toBeVisible();
+    await expect(agent.getByText('UNAVAILABLE', { exact: true })).toBeVisible();
+    await expect(agent.getByText('Codex registration requires a new check.', { exact: true })).toBeVisible();
+  } finally { await restarted.close(); }
   const database = new Database(resolve(profile, 'super-assistant.sqlite'), { readonly: true, fileMustExist: true });
   try {
     expect(database.prepare('SELECT COUNT(*) AS count FROM authorization_grants').get()).toEqual({ count: 0 });

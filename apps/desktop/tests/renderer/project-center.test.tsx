@@ -64,7 +64,7 @@ test('App sends only the chosen Project ID and refreshes the configured card', a
   const project = { id: 'p1', name: 'Demo', status: 'ACTIVE', repository: null, branch: null, provenance: 'DISCOVERED', codexAssigned: false, hasDefaultAgent: false };
   Object.defineProperty(window, 'superAssistant', { configurable: true, value: {
     async getOnboarding() { return { onboarding: { completed: false } }; },
-    async getCodexRegistration() { return { codexRegistration: { state: 'RECHECK_REQUIRED', version: '0.121.0' } }; },
+    async getCodexRegistration() { return { codexRegistration: { state: 'RECHECK_REQUIRED', version: '0.121.0', functions: [] } }; },
     async listTasks() { return { tasks: [] }; },
     async listProjects() { return { projects: [project] }; },
     async assignProjectCodex(id: string) { calls.push(id); return { status: 'ASSIGNED', projects: [{ ...project, codexAssigned: true, hasDefaultAgent: true }] }; }

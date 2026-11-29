@@ -6,7 +6,7 @@ PHASE: PHASE-007
 MAX_ITERATIONS: 3
 user_confirmed: true
 授权依据：用户持续授权独立修复剩余合并阻断、普通实现选择无需再次确认。本任务基于已验证并推送的 52b8fbe7e749998d91f27d0f042c1b2b57be917c；TASK-862 的外部 CI 单独核对，不预设通过。
-执行进度：保留既有第 2 轮审查修复，MAX_ITERATIONS 不重置。最新 claimed／acknowledged 两例已复现失败；当前补丁在两段通用恢复前检查原不可变绑定，目标集 184/184 通过，独立复核和本地完整门禁已通过，候选 CI 尚待当前提交验证。最终结论只见同一 DEV-863。
+执行进度：保留既有第 2 轮审查修复，MAX_ITERATIONS 不重置。最新 claimed／acknowledged 两例已复现失败；修复在两段通用恢复前检查原不可变绑定，目标集 184/184、独立复核、本地完整门禁及 6d1915b 两套实际 CI 均通过。最终结论只见同一 DEV-863，不代表正式执行或 H1–H3 验收。
 
 ## Requirement IDs
 REQ-025, REQ-049, REQ-092, REQ-094, REQ-095, REQ-097, REQ-099

@@ -49,6 +49,8 @@ binary identity, OS confinement, current Git baseline and authorization checks.
 
 ### TASK-796 built-in Function catalog boundary
 
+TASK-865 将现有规范内置目录通过 `codex:registration` 的只读 `functions` 名称／版本数组投影到 Agent Center。登记读取在同一 SQLite 快照中复用既有目录验证器；禁用、未知版本、错配 Agent／Workspace 或修改后的目录不返回可用条目。投影只是已登记目录，不证明安装可信、实时健康或执行权限；重启仍为 RECHECK_REQUIRED。Renderer 在发现完成后重读目录，并忽略旧请求结果，不新增健康或授权状态源。
+
 The local Codex registration transaction provisions a fixed, versioned built-in
 Function only for reported App Server 0.121.0. Its deterministic Agent-scoped
 identity and fixed fields are checked when projecting Proposal prerequisites

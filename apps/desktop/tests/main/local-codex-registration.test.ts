@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFoundationDatabase } from '../../../../packages/persistence/src/sqlite/database.js';
 import { SqliteFoundationRepository } from '../../../../packages/persistence/src/repositories/foundation-repository.js';
+import { LocalCodexRegistration } from '../../src/main/local-codex-registration.js';
 
 test('Codex registration keeps one stable non-live Agent and a path-free projection across restart', async () => {
   const module = await import('../../src/main/local-codex-registration.js').catch(() => ({}));
@@ -26,7 +27,7 @@ test('Codex registration keeps one stable non-live Agent and a path-free project
     expect(db.prepare('SELECT COUNT(*) AS count FROM functions').get()).toEqual({ count: 1 });
     db.close(); db = createFoundationDatabase(databasePath);
     const projection = new Constructor(db).get();
-    expect(projection).toEqual({ state: 'RECHECK_REQUIRED', version: '0.122.0' });
+    expect(projection).toEqual({ state: 'RECHECK_REQUIRED', version: '0.122.0', functions: [] });
     expect(JSON.stringify(projection)).not.toContain(root);
     expect(JSON.stringify(projection)).not.toContain('CONNECTED');
     new SqliteFoundationRepository(db).createWorkspace({ ownerId: 'local-owner', name: 'Ambiguous' });
@@ -34,6 +35,37 @@ test('Codex registration keeps one stable non-live Agent and a path-free project
     expect(db.prepare('SELECT agent_version FROM agents').get()).toEqual({ agent_version: '0.122.0' });
   } finally { if (db.open) db.close(); rmSync(root, { recursive: true, force: true }); }
 }, 30_000);
+
+test.each(['valid', 'disabled Agent', 'disabled Function', 'changed name', 'changed version', 'foreign Workspace'])(
+  'registered Function projection is read-only and rejects %s catalog substitutions', kind => {
+    const db = createFoundationDatabase(':memory:');
+    const root = mkdtempSync(join(tmpdir(), 'sa-function-catalog-'));
+    try {
+      const executable = join(root, 'codex.exe');
+      writeFileSync(executable, 'fixture; never launched');
+      const registry = new LocalCodexRegistration(db);
+      registry.save(executable, '0.121.0');
+      if (kind === 'disabled Agent') db.exec("UPDATE agents SET connection='DISABLED'");
+      if (kind === 'disabled Function') db.exec("UPDATE functions SET lifecycle='DISABLED'");
+      if (kind === 'changed name') db.exec("UPDATE functions SET name='untrusted catalog name'");
+      if (kind === 'changed version') db.exec("UPDATE functions SET function_version='2'");
+      if (kind === 'foreign Workspace') {
+        const other = new SqliteFoundationRepository(db).createWorkspace({ ownerId: 'other-owner', name: 'Foreign' });
+        db.prepare('UPDATE agents SET workspace_id=?').run(other.workspaceId);
+      }
+      const before = db.serialize();
+      const projection = registry.get();
+      expect(projection).toEqual(kind === 'foreign Workspace' ? { state: 'NOT_REGISTERED' } : {
+        state: 'RECHECK_REQUIRED', version: '0.121.0',
+        functions: kind === 'valid' ? [{ name: 'Codex built-in development', version: '1' }] : []
+      });
+      expect(db.serialize()).toEqual(before);
+      expect(JSON.stringify(projection)).not.toContain(root);
+      expect(db.prepare('SELECT COUNT(*) AS n FROM authorization_grants').get()).toEqual({ n: 0 });
+      expect(db.prepare('SELECT COUNT(*) AS n FROM execution_attempts').get()).toEqual({ n: 0 });
+    } finally { db.close(); rmSync(root, { recursive: true, force: true }); }
+  }
+);
 
 test('an unlinked legacy Codex Agent is never silently duplicated or repurposed', async () => {
   const module = await import('../../src/main/local-codex-registration.js');

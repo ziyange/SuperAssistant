@@ -57,13 +57,17 @@ describe('IPC request validation', () => {
     expect(validateRequest({ channel: 'codex:registration', payload: {} })).toEqual({ channel: 'codex:registration', payload: {} });
     expect(() => validateRequest({ channel: 'codex:registration', payload: { path: 'C:/evil.exe' } })).toThrow();
     const onboarding = { async get() { return { completed: false }; }, async set(value: { completed: boolean }) { return value; } };
-    const registration = () => ({ state: 'RECHECK_REQUIRED' as const, version: '0.121.0', executablePath: 'C:/private/codex.exe' });
+    const registration = () => ({ state: 'RECHECK_REQUIRED' as const, version: '0.121.0', executablePath: 'C:/private/codex.exe', functions: [{ name: 'Codex built-in development', version: '1', executablePath: 'C:/private/function.exe' }] });
     const result = await routeIpc({ channel: 'codex:registration', payload: {} }, onboarding, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, registration);
-    expect(result).toEqual({ codexRegistration: { state: 'RECHECK_REQUIRED', version: '0.121.0' } });
+    expect(result).toEqual({ codexRegistration: { state: 'RECHECK_REQUIRED', version: '0.121.0', functions: [{ name: 'Codex built-in development', version: '1' }] } });
     expect(JSON.stringify(result)).not.toContain('private');
-    const invalid = () => ({ state: 'RECHECK_REQUIRED' as const, version: 'not-a-version' });
+    const invalid = () => ({ state: 'RECHECK_REQUIRED' as const, version: 'not-a-version', functions: [] });
     const denied = await routeIpc({ channel: 'codex:registration', payload: {} }, onboarding, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, invalid);
     expect(denied).toEqual({ codexRegistration: { state: 'UNAVAILABLE' } });
+    for (const functions of [[{ name: 'C:/private/forged.exe', version: '1' }], [{ name: 'Codex built-in development', version: '2' }], new Array<{ name: string; version: string }>(1)]) {
+      const forged = () => ({ state: 'RECHECK_REQUIRED' as const, version: '0.121.0', functions });
+      expect(await routeIpc({ channel: 'codex:registration', payload: {} }, onboarding, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, forged)).toEqual({ codexRegistration: { state: 'UNAVAILABLE' } });
+    }
   });
   test('rejects unknown or malformed action types at the IPC boundary', () => {
     expect(validateRequest({ channel: 'proposal:classify', payload: { actions: ['READ'] } })).toEqual({ channel: 'proposal:classify', payload: { actions: ['READ'] } });
