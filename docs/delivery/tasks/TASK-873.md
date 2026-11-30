@@ -86,7 +86,7 @@ acceptance:list继续只接受规范Task ID，不接受Workspace／Actor／SQL�
 ## Execution Plan
 - [x] 基线验证与SQLite／IPC／页面缺失反例RED。
 - [x] 现有模块实现并同步事实，目标GREEN，独立审查。
-- [ ] 适用完整门禁及顺序治理、实际CI，精确范围提交并记录限制。
+- [x] 适用完整门禁及顺序治理、实际CI，精确范围提交并记录限制。
 
 ## Current Gate
-BLOCKED — 当前第2轮（MAX_ITERATIONS=3不重置）。独立复核、目标43/43零跳过、真实Electron3/3、浏览器10/10、contract50/50及build／lint／typecheck、合成凭据／进程树／I/O通过。完整unit为1418通过／4失败／9既定跳过，另1条runner RPC超时（195文件／1431项，667.98秒），严格汇总拒绝；本任务43项在完整集中通过。失败为未改动Artifact用例的既定5秒超时，不修改旧断言／比较／门限或重跑，不以将来CI成功擦除；顺序治理429文档／217Pack／99REQ／五Schema／18文件／34段历史／Python69/69及空白检查通过；本分支实际CI待运行。TASK-871保持a99b451／REQUEST_CHANGES、TASK-872保持f54e525／BLOCKED，均第3轮耗尽，原WIP保全；不提升main或正式候选。真实结果见同一[DEV-873](../development-log.md#记录-dev-873)。
+BLOCKED — 当前第2轮（MAX_ITERATIONS=3不重置）。独立复核、目标43/43零跳过、真实Electron3/3、浏览器10/10、contract50/50及build／lint／typecheck、合成凭据／进程树／I/O通过。完整unit为1418通过／4失败／9既定跳过，另1条runner RPC超时（195文件／1431项，667.98秒），严格汇总拒绝；本任务43项在完整集中通过。失败为未改动Artifact用例的既定5秒超时，不修改旧断言／比较／门限或重跑，不以将来CI成功擦除；顺序治理429文档／217Pack／99REQ／五Schema／18文件／34段历史／Python69/69及空白检查通过；30dce09实际[治理](https://github.com/ziyange/SuperAssistant/actions/runs/46371810592)和[应用／PG16](https://github.com/ziyange/SuperAssistant/actions/runs/46371810586)已核对headSha且全部success：unit1422通过／9既定跳过、contract50/50、Electron3/3、PG16为13/13，临时包／合成凭据／自建进程树／I/O通过。远端成功不解除上述本地BLOCKED；后续仅回填证据，产品和测试输入不再改变。TASK-871保持a99b451／REQUEST_CHANGES、TASK-872保持f54e525／BLOCKED，均第3轮耗尽，原WIP保全；不提升main或正式候选。真实结果见同一[DEV-873](../development-log.md#记录-dev-873)。
