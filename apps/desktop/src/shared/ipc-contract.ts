@@ -20,6 +20,7 @@ export type DecisionRendererProjection = Readonly<{ decisionId: string; taskId: 
 export type HistoryRendererProjection = Readonly<{ truncated?: boolean; activity: readonly Readonly<{ activityId: string; attemptId: string; sequence: number; eventType: string; occurredAt: string }>[]; human: readonly Readonly<{ historyId: string; decisionId?: string; actorId: string; action: string; occurredAt: string }>[] }>;
 export type ProjectChangeRendererProjection = Readonly<{ changeId: string; taskId: string; workItemId: string; attemptId: string; resourceKey: string; baselineRevision: string; resultRevision: string; status: string; originalChangeId?: string; createdAt: string }>;
 export type AcceptanceRendererProjection = Readonly<{ evidenceId: string; workItemId: string; attemptId: string; artifactVersionId: string; evaluatorId: string; outcome: 'ACCEPTED' | 'REJECTED'; createdAt: string }>;
+export type AcceptanceListProjection = Readonly<{ items: readonly AcceptanceRendererProjection[]; truncated: boolean }>;
 export type AuditSnapshotSummary = Readonly<{ exportId: string; generatedAt: string; recordCount: number; activityCount: number; checksum: string; coverage: 'ACTIVITY_ONLY'; format: 'LEGACY_ACTIVITY' | 'LOCAL_ACTIVITY_V1' }>;
 export type AuditSnapshotCreation = Readonly<{ status: 'SAVED' | 'EXISTING' | 'DISMISSED' | 'STALE' | 'BUSY' | 'EMPTY' | 'LIMIT_EXCEEDED' | 'UNAVAILABLE'; snapshot?: AuditSnapshotSummary }>;
 export type AuditExportRendererProjection = Readonly<{ manifest: Readonly<{ generatedAt: string; recordCount: number; checksum: string }>; records: readonly Record<string, unknown>[] }>;
@@ -81,7 +82,7 @@ export type IpcResponse =
   | Readonly<{ decisionReview: 'RECORDED' | 'DISMISSED' | 'UNAVAILABLE' }>
   | Readonly<{ history: HistoryRendererProjection }>
   | Readonly<{ changes: readonly ProjectChangeRendererProjection[]; truncated?: boolean }>
-  | Readonly<{ acceptance: readonly AcceptanceRendererProjection[] }>
+  | Readonly<{ acceptance: readonly AcceptanceRendererProjection[]; acceptanceTruncated?: boolean }>
   | Readonly<{ auditExport: AuditExportRendererProjection }>
   | Readonly<{ auditExports: Readonly<{ items: readonly AuditSnapshotSummary[]; truncated: boolean }> }>
   | Readonly<{ auditExportCreation: AuditSnapshotCreation }>

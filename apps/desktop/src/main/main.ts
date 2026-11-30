@@ -1,3 +1,4 @@
+import { LocalTaskAcceptance } from './acceptance-ipc.js';
 import { LocalDisplaySettings } from './display-settings-ipc.js';
 import { LocalAuditExports } from './audit-export-ipc.js';
 import { LocalTaskArtifacts } from './artifact-ipc.js';
@@ -11,7 +12,7 @@ import { createReadStream } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import type Database from 'better-sqlite3';
-import { createFoundationDatabaseAsync, SqliteAcceptanceRepository, SqliteDecisionRepository,  SqliteMonitoringStatusRepository, SqliteOnboardingRepository, SqliteTaskProjectionQuery } from '@super-assistant/persistence';
+import { createFoundationDatabaseAsync, SqliteDecisionRepository,  SqliteMonitoringStatusRepository, SqliteOnboardingRepository, SqliteTaskProjectionQuery } from '@super-assistant/persistence';
 import { codexDiscoveryEnvironment, createAppServerDiscoverySupervisor, createReadOnlyCodexLaunch, terminateProcessTree } from '@super-assistant/codex-adapter';
 import { routeIpc } from './ipc-router.js';
 import { createWindowOptions, isAllowedNavigation, isTrustedIpcSender } from './window-policy.js';
@@ -77,7 +78,7 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
   });
   const historyPort = new LocalTaskHistory(database);
   const changePort = new LocalProjectChanges(database);
-  const acceptancePort = new SqliteAcceptanceRepository(database);
+  const acceptancePort = new LocalTaskAcceptance(database);
   const displaySettingsPort = new LocalDisplaySettings(database);
   const auditExportPort = new LocalAuditExports(database, async review => {
     const parent=applicationWindow;

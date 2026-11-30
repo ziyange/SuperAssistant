@@ -94,7 +94,8 @@ export async function routeIpc(request: unknown, onboarding: OnboardingPort, pro
   }
   if (valid.channel === 'acceptance:list') {
     if (!acceptance) throw new Error('Acceptance IPC port is unavailable.');
-    return { acceptance: projectAcceptanceForRenderer(acceptance, valid.payload) };
+    const result = projectAcceptanceForRenderer(acceptance, valid.payload);
+    return { acceptance: result.items, ...(result.truncated ? { acceptanceTruncated: true } : {}) };
   }
   if (valid.channel === 'audit-export:list') {
     if (!auditExport) throw new Error('Audit snapshot port is unavailable.');

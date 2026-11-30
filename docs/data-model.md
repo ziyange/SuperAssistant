@@ -542,3 +542,5 @@ issued_at, consumed_at)`. The role and approval records are Workspace-scoped;
 the approval-record primary key makes each approver distinct and the Grant's
 Proposal-digest uniqueness makes quorum issuance single-shot. No table accepts
 a credential value or bearer token.
+
+TASK-873 验收历史通过本地Owner一致读范围及既有不可变来源守卫，只返回最近100条登记元数据与截断标志；先验证101条候选的Evidence／WorkItem／Attempt／Artifact、Project／Grant及生产Agent／Function关联，Legacy另与不可变Proposal固定的原Agent／Function逐项核对，矛盾或缺失关联整份拒绝。Protected原绑定否决合法Legacy重关联；不读凭据、不认证Protected envelope或产物内容／当前基线，不生成当前Task验收状态或任何写入。
