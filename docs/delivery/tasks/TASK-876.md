@@ -79,7 +79,7 @@ App过滤不是IPC授权。只检查当前Proposal会遗漏不可变生产身份
 ## Execution Plan
 - [x] 建立真实SQLite读取与原生提示反例，观察原生产边界RED。
 - [x] 实现共享归属守卫和正式端口接线，原回归与新反例GREEN，更新工程事实。
-- [ ] 真实桌面、完整门禁、一次最终审查和精确提交／实际CI；归并同一成果，不改旧阻断。
+- [x] 真实桌面、完整门禁、一次最终审查和精确提交／实际CI；归并同一成果，不改旧阻断。
 
 ## Current Gate
-第2轮本地应用门禁通过，当前整体BLOCKED，待顺序治理、精确提交和新SHA实际CI。唯一独立审查后自查的合法问题兼容性缺陷，已同项一次集中修正，三项RED后最终目标47/47；不重派审查，MAX_ITERATIONS=3不变。最终完整unit198文件、1512通过／9既定skip（598.07秒），contract50/50；build／lint／typecheck／Adapter非零覆盖、真实Electron5/5、浏览器12/12及三个合成原生检查通过。首轮结果和实际失败保留，工程事实及输出归并同一[DEV-876](../development-log.md#记录-dev-876)。未改旧任务源码、阻断和上限，未合并main。
+第2轮独立功能PASS，MAX_ITERATIONS=3不变，已验收代码候选为afb8defa355d98332c5828c10dfae13bd57bb052。唯一审查后自查的兼容性缺陷已在同项一次集中修正，三项RED后最终目标47/47，不重派审查。最终unit198文件1512通过／9既定skip（598.07秒），contract50/50，生产build／lint／typecheck／Adapter非零覆盖、真实Electron5/5、浏览器12/12及三个合成原生检查通过；顺序治理432文档、220 Pack、99REQ、五Schema、10路径、34段冻结历史及Python69/69通过。该SHA两套实际CI的治理／Windows／PG16均success，PG16为13/13零skip；原失败、首轮与最终结果和实际CI归并同一[DEV-876](../development-log.md#记录-dev-876)。本次仅回填，不追加实现修复；回填提交的CI不冒充代码SHA的结果。旧Task阻断、轮次、外部延期及集中UI/UX顺序保持，main未合并。
