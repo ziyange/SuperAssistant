@@ -55,7 +55,7 @@ test.each(['LOCKED','AMBIGUOUS'])('refuses %s local Workspace',kind=>{const f=fi
 test.each(['PAUSED','ARCHIVED'])('retains historical %s Project and paused Agent metadata',state=>{const f=fixture();try{f.legacy('own');f.db.prepare("UPDATE projects SET status=? WHERE project_id='local'").run(state);expect(f.reader().list()).toHaveLength(1);}finally{f.db.close();}});
 test.each(['project','agent','function','missing-work','root-function','registry'])('refuses invalid owned %s rather than silently omitting it',kind=>{const f=fixture();try{f.legacy('own','local','UNKNOWN',kind!=='missing-work');if(kind==='project')f.db.exec('ALTER TABLE projects RENAME TO unavailable_projects');if(kind==='agent')f.db.exec("UPDATE work_items SET agent_id='foreign',function_id='foreign' WHERE task_id='own'");if(kind==='function')f.db.exec("UPDATE work_items SET function_id='foreign' WHERE task_id='own'");if(kind==='root-function'){f.proposal('bad','local','foreign','foreign');f.db.exec("UPDATE tasks SET proposal_version_id='bad',authorization_grant_id='bad' WHERE task_id='own'");}if(kind==='registry')f.db.exec('ALTER TABLE proposal_authority_refs RENAME TO unavailable_registry');f.refuses();expect(()=>f.reader().get('own')).toThrow('TASK_CATALOG_UNAVAILABLE');}finally{f.db.close();}});
 test('invalid foreign Task does not prevent an owned catalog',()=>{const f=fixture();try{f.legacy('own');f.legacy('foreign','foreign','UNKNOWN',false);expect(f.reader().list()).toHaveLength(1);}finally{f.db.close();}});
-test.each(['UNKNOWN','RECONCILING','DISPATCH_PENDING','CANCELLED','SUCCEEDED'])('exposes original Protected %s only as read-only metadata',state=>{const f=fixture();try{f.legacy('own');f.protectedTask(state);const before=f.db.serialize();const result=f.reader().get('pt');expect(result).toMatchObject({taskId:'pt',goal:'受保护任务 pt（目标内容未读取）',protectedMetadataOnly:true,recordedAttemptState:state,state:state==='CANCELLED'?'RUNNING / RECONCILING':state==='SUCCEEDED'?'ACCEPTANCE_PENDING':state==='DISPATCH_PENDING'?'QUEUED':'RUNNING / RECONCILING'});expect(f.reader().list()).toContainEqual(result);const text=JSON.stringify(result);for(const secret of ['private-key','private ciphertext','private-request','opaque receipt'])expect(text).not.toContain(secret);expect(f.db.serialize().equals(before)).toBe(true);}finally{f.db.close();}});
+test.each(['UNKNOWN','RECONCILING','DISPATCH_PENDING','CANCELLED','SUCCEEDED'])('exposes original Protected %s only as read-only metadata',state=>{const f=fixture();try{f.legacy('own');f.protectedTask(state);const before=f.db.serialize();const result=f.reader().get('pt');expect(result).toMatchObject({taskId:'pt',goal:'受保护任务 pt（目标内容未读取）',protectedMetadataOnly:true,recordedAttemptState:state,state:state==='CANCELLED'?'RUNNING / RECONCILING':state==='SUCCEEDED'?'ACCEPTANCE_PENDING':state==='DISPATCH_PENDING'?'QUEUED':'RUNNING / RECONCILING'});expect(f.reader().list()).toContainEqual({...result,activitiesLoaded:false});const text=JSON.stringify(result);for(const secret of ['private-key','private ciphertext','private-request','opaque receipt'])expect(text).not.toContain(secret);expect(f.db.serialize().equals(before)).toBe(true);}finally{f.db.close();}});
 test('Protected success and acceptance records do not authenticate completion',()=>{const f=fixture();try{f.protectedTask('SUCCEEDED');f.db.exec("UPDATE tasks SET state='COMPLETED'; UPDATE work_items SET state='ACCEPTED'");f.db.prepare('INSERT INTO artifact_versions VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run('artifact','logical','pt','pw','pa','local','base','pg','result','text/plain',1,digest('artifact'),'private://artifact',stamp);f.db.prepare('INSERT INTO acceptance_evidence VALUES(?,?,?,?,?,?,?,?)').run('proof','pt','pw','pa','artifact','reviewer','ACCEPTED',stamp);expect(f.reader().get('pt')?.state).toBe('ACCEPTANCE_PENDING');}finally{f.db.close();}});
 test('original Protected binding vetoes a legal Legacy relink before any catalog is returned',()=>{const f=fixture();try{f.protectedTask();f.proposal('successor');f.db.exec("UPDATE tasks SET proposal_version_id='successor',authorization_grant_id='successor' WHERE task_id='pt'");f.refuses();expect(()=>f.reader().get('pt')).toThrow('TASK_CATALOG_UNAVAILABLE');}finally{f.db.close();}});
 test('Protected catalog refuses additional historical producer identities',()=>{const f=fixture();try{f.protectedTask('UNKNOWN',true);f.refuses();}finally{f.db.close();}});
@@ -71,3 +71,50 @@ test.each(['Legacy','Protected'])('rejects %s arbitrary provider text masqueradi
 test('rejects a registered Legacy Attempt whose primary identity is NULL',()=>{const f=fixture();try{f.legacy('own','local','SUCCEEDED');f.db.exec("UPDATE execution_attempts SET attempt_id=NULL WHERE work_item_id='own'");f.refuses();expect(()=>f.reader().get('own')).toThrow('TASK_CATALOG_UNAVAILABLE');}finally{f.db.close();}});
 test('a legitimate Legacy WorkItem with no Attempt remains queued',()=>{const f=fixture();try{f.legacy('own');f.db.exec("DELETE FROM execution_attempts WHERE attempt_id='own'");expect(f.reader().get('own')?.state).toBe('QUEUED');}finally{f.db.close();}});
 test.each(['WAITING_USER','WAITING_INPUT'])('retains the legitimate persisted waiting state %s',state=>{const f=fixture();try{f.protectedTask(state);expect(f.reader().get('pt')).toMatchObject({state:'RUNNING',recordedAttemptState:state});}finally{f.db.close();}});
+
+test('paged catalog exposes every owned Task with an explicit total and stable cursor',()=>{
+ const f=fixture();try{
+  f.db.transaction(()=>{for(let n=0;n<205;n++)f.legacy('t'+String(n).padStart(3,'0'));f.legacy('foreign','foreign');})();
+  const before=f.db.serialize(),reader=f.reader(),pages=[];let after:string|undefined;
+  do {const page=reader.page(after);pages.push(page);expect(page.total).toBe(205);expect(page.tasks.length).toBeLessThanOrEqual(100);expect(page.tasks.every(t=>t.activitiesLoaded===false)).toBe(true);after=page.nextTaskId;}while(after);
+  expect(pages.map(p=>p.tasks.length)).toEqual([100,100,5]);
+  expect(pages.flatMap(p=>p.tasks.map((t:{taskId:string})=>t.taskId))).toEqual(Array.from({length:205},(_,n)=>'t'+String(n).padStart(3,'0')));
+  expect(reader.list()).toEqual(pages[0]?.tasks);expect(f.db.serialize().equals(before)).toBe(true);
+ }finally{f.db.close();}
+});
+test('catalog page does not read activity storage; explicit detail keeps its read failure',()=>{
+ const f=fixture();try{f.legacy('own');f.db.exec('ALTER TABLE activity_history RENAME TO unavailable_activity');const before=f.db.serialize();expect(f.reader().page().tasks).toMatchObject([{taskId:'own',activity:[],activitiesLoaded:false}]);expect(()=>f.reader().get('own')).toThrow('TASK_CATALOG_UNAVAILABLE');expect(f.db.serialize().equals(before)).toBe(true);}finally{f.db.close();}
+});
+test('a conflicting identity in an unseen page refuses the entire catalog',()=>{
+ const f=fixture();try{f.db.transaction(()=>{for(let n=0;n<101;n++)f.legacy('t'+String(n).padStart(3,'0'));})();f.db.exec("UPDATE work_items SET function_id='foreign' WHERE work_item_id='t100'");const before=f.db.serialize();expect(()=>f.reader().page()).toThrow('TASK_CATALOG_UNAVAILABLE');expect(f.db.serialize().equals(before)).toBe(true);}finally{f.db.close();}
+});
+test.each(['unknown','foreign'])('catalog rejects %s cursor without exposing another scope',cursor=>{
+ const f=fixture();try{f.legacy('own');f.legacy('foreign','foreign');const before=f.db.serialize();expect(()=>f.reader().page(cursor)).toThrow('TASK_CATALOG_UNAVAILABLE');expect(f.db.serialize().equals(before)).toBe(true);}finally{f.db.close();}
+});
+test('cursor IPC accepts only a canonical Task anchor and no caller-controlled page size',()=>{
+ expect(validateRequest({channel:'task:list',payload:{afterTaskId:'own'}})).toEqual({channel:'task:list',payload:{afterTaskId:'own'}});
+ for(const payload of [{afterTaskId:'../own'},{afterTaskId:''},{afterTaskId:'own',limit:1000},{afterTaskId:'own',workspaceId:'foreign'}])expect(()=>validateRequest({channel:'task:list',payload})).toThrow();
+});
+test('a cursor removed since the previous page is refused without changing remaining Tasks',()=>{
+ const f=fixture();try{
+  f.db.transaction(()=>{for(let n=0;n<101;n++)f.legacy('t'+String(n).padStart(3,'0'));})();
+  const cursor=f.reader().page().nextTaskId;expect(cursor).toBe('t099');
+  f.db.exec("DELETE FROM execution_attempts WHERE attempt_id='t099';DELETE FROM work_items WHERE work_item_id='t099';DELETE FROM tasks WHERE task_id='t099'");
+  const before=f.db.serialize();expect(()=>f.reader().page(cursor)).toThrow('TASK_CATALOG_UNAVAILABLE');expect(f.db.serialize().equals(before)).toBe(true);
+ }finally{f.db.close();}
+});
+test('first page discovers valid Legacy Decision Task identities from all pages, excluding Protected and foreign Tasks',()=>{
+ const f=fixture();try{
+  f.db.transaction(()=>{for(let n=0;n<101;n++)f.legacy('t'+String(n).padStart(3,'0'));f.legacy('foreign','foreign');f.protectedTask();})();
+  const insert=f.db.prepare('INSERT INTO decisions(decision_id,workspace_id,project_id,task_id,work_item_id,question,level,fingerprint,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)');
+  insert.run('last','local','local','t100','t100','Question','L3','last','OPEN',stamp);insert.run('private','local','local','pt','pw','Protected question','L3','private','OPEN',stamp);insert.run('outside','foreign','foreign','foreign','foreign','Foreign question','L3','outside','OPEN',stamp);
+  const before=f.db.serialize(),page=f.reader().page();expect(page.decisionTaskIds).toEqual(['t100']);expect(page.tasks.map((t:{taskId:string})=>t.taskId)).not.toContain('t100');expect(f.db.serialize().equals(before)).toBe(true);
+ }finally{f.db.close();}
+});
+test.each(['workspace','project','work-item','orphan'])('invalid local Decision discovery %s refuses the page without reading question content',kind=>{
+ const f=fixture();try{
+  f.legacy('own');f.legacy('other');
+  f.db.prepare('INSERT INTO decisions(decision_id,workspace_id,project_id,task_id,work_item_id,question,level,fingerprint,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').run('bad',kind==='workspace'?'foreign':'local',kind==='project'?'foreign':'local',kind==='orphan'?'missing':'own',kind==='work-item'?'other':'own','private question','L3','bad','OPEN',stamp);
+  const before=f.db.serialize();expect(()=>f.reader().page()).toThrow('TASK_CATALOG_UNAVAILABLE');expect(f.db.serialize().equals(before)).toBe(true);
+ }finally{f.db.close();}
+});

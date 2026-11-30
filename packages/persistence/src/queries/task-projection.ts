@@ -36,13 +36,20 @@ export class SqliteTaskProjectionQuery {
     return this.database.transaction(() => this.snapshot(taskId, workspaceId))();
   }
 
+  readPage(workspaceId: string, taskIds: readonly string[]): readonly TaskProjection[] {
+    if (taskIds.length>100) throw new Error('TASK_PAGE_INVALID');
+    if (!taskIds.length) return [];
+    return this.database.transaction(() => this.snapshot(undefined,workspaceId,taskIds))();
+  }
+
   private read(taskId?: string): TaskProjection[] {
     return this.database.transaction(() => this.snapshot(taskId))();
   }
 
-  private snapshot(taskId?: string, workspaceId?: string): TaskProjection[] {
+  private snapshot(taskId?: string, workspaceId?: string, pageIds?:readonly string[]): TaskProjection[] {
     const predicates=[...(taskId===undefined?[]:['t.task_id=?']),...(workspaceId===undefined?[]:['t.workspace_id=?'])];
     const parameters=[...(taskId===undefined?[]:[taskId]),...(workspaceId===undefined?[]:[workspaceId])];
+    if (pageIds) { predicates.push(`t.task_id IN (${pageIds.map(()=>'?').join(',')})`); parameters.push(...pageIds); }
     const filter=predicates.length?predicates.join(' AND ')+' AND ':'';
     const rows = this.database.prepare(`WITH latest_attempts AS (
       SELECT ea.*,max(ea.created_at) OVER(PARTITION BY ea.work_item_id) AS latest_at
@@ -63,7 +70,7 @@ export class SqliteTaskProjectionQuery {
     if (!groups.size) return [];
     const activity=new Map<string,string[]>();
     // Only expose product event labels; never project raw provider output.
-    const recent=this.database.prepare(`WITH valid_attempts AS MATERIALIZED (
+    const recent=pageIds?[]:this.database.prepare(`WITH valid_attempts AS MATERIALIZED (
       SELECT a.attempt_id,wi.task_id,t.workspace_id,t.project_id FROM execution_attempts a
       JOIN work_items wi ON wi.work_item_id=a.work_item_id JOIN tasks t ON t.task_id=wi.task_id
       ${predicates.length?'WHERE '+predicates.join(' AND '):''}

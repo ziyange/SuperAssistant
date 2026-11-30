@@ -652,3 +652,5 @@ TASK-870 显示设置复用可信桌面 IPC，读取仅接受空对象，保存�
 TASK-873 正式acceptance:list主进程派生本地Workspace，不信任Renderer作用域；未知、锁定、歧义、来源冲突、跨Task／Project／Grant或错配生产血缘均拒绝。接口只返回有界、可打印的登记字段，拒绝Unicode控制符、行／段分隔和双向排版控制符，保留正常多语言文本；不返回存储位置、原始输出、凭据或payload；未展示的第101条候选也先校验。历史评价者不是当前Role证明，ACCEPTED记录不是执行授权或当前完整验收；正式验收／修复仍需独立证据门禁。
 
 TASK-875 正式 Task 目录仅返回主进程派生的本地 Owner Workspace，Renderer 不能传 Actor／Workspace／SQL。原不可变 Protected 身份即使改关联合法 Legacy Proposal／Grant 仍否决，另一绑定占用原 Grant／WorkItem／Attempt 亦拒绝。受保护卡片是只读元数据，App 不自动拉取其 Decision，隐藏排队撤回；这些展示规则不构成新的执行权限或全局 Team RBAC 验收。
+
+TASK-875 第3轮仅放行规范afterTaskId作为目录续读锚点，页长固定100，Renderer不能抬高limit或指定范围。每页仍验证全部本地Task及原不可变身份；坏的未展示记录也整页拒绝。跨范围／未知／失效锚点拒绝，get仍重新验证当前Scope；分页、加载进度均不写Grant／Lease／回执，不提供执行或取消许可。

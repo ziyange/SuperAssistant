@@ -68,6 +68,9 @@ export function validateRequest(value: unknown): IpcRequest {
   if (value.channel === 'task:list' && Object.keys(value.payload).length === 0) {
     return { channel: 'task:list', payload: {} };
   }
+  if (value.channel === 'task:list' && hasOnlyKeys(value.payload, ['afterTaskId']) && typeof value.payload.afterTaskId === 'string' && /^[a-z0-9_-]{1,128}$/i.test(value.payload.afterTaskId)) {
+    return { channel: 'task:list', payload: { afterTaskId: value.payload.afterTaskId } };
+  }
   if (value.channel === 'task:cancel-queued' && hasOnlyKeys(value.payload, ['taskId']) && typeof value.payload.taskId === 'string'
     && value.payload.taskId.length >= 1 && value.payload.taskId.length <= 128 && !/[^a-z0-9_-]/i.test(value.payload.taskId)) {
     return { channel: 'task:cancel-queued', payload: { taskId: value.payload.taskId } };

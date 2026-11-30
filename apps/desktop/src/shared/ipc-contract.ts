@@ -11,7 +11,8 @@ export type CodexCheckProjection = Readonly<{ state: 'CANCELLED' | 'UNAVAILABLE'
 export type RegisteredFunctionProjection = Readonly<{ name: string; version: string }>;
 export type CodexRegistrationProjection = Readonly<{ state: 'NOT_REGISTERED' | 'UNAVAILABLE' }> | Readonly<{ state: 'RECHECK_REQUIRED'; version: string; functions: readonly RegisteredFunctionProjection[] }>;
 export type ProjectRendererProjection = Readonly<{ id: string; name: string; status: 'INITIALIZING' | 'ACTIVE' | 'PAUSED' | 'ARCHIVED' | 'ERROR'; repository: string | null; branch: string | null; provenance: 'DISCOVERED' | 'USER'; codexAssigned?: boolean; hasDefaultAgent?: boolean }>;
-export type TaskRendererProjection = Readonly<{ protectedMetadataOnly?: true; recordedAttemptState?: string; taskId: string; goal: string; projectName: string; agentName: string; updatedAt: string; state: string; activity: readonly string[] }>;
+export type TaskRendererProjection = Readonly<{ activitiesLoaded?: boolean; protectedMetadataOnly?: true; recordedAttemptState?: string; taskId: string; goal: string; projectName: string; agentName: string; updatedAt: string; state: string; activity: readonly string[] }>;
+export type TaskPageMetadata = Readonly<{ total: number; nextTaskId?: string; decisionTaskIds?: readonly string[] }>;
 export type QueuedCancellationStatus = 'CANCELLED' | 'DISMISSED' | 'NOT_CANCELLABLE';
 export type ArtifactRendererProjection = Readonly<{ logicalName: string; mimeType: string; checksum: string; state: 'AVAILABLE' | 'QUARANTINED' | 'DOWNLOAD_ONLY' }>;
 export type ArtifactMetadataProjection = Readonly<{ artifactVersionId: string; workItemId: string; attemptId: string; logicalName: string; mimeType: string; byteSize: number; checksum: string; createdAt: string; state: 'METADATA_ONLY' }>;
@@ -47,7 +48,7 @@ export type IpcRequest =
   | Readonly<{ channel: 'proposal:classify'; payload: Readonly<{ actions: readonly string[] }> }>
   | Readonly<{ channel: 'proposal:preflight'; payload: Readonly<{ approved: Record<string, unknown>; current: Record<string, unknown> }> }>
   | Readonly<{ channel: 'task:get'; payload: Readonly<{ taskId: string }> }>
-  | Readonly<{ channel: 'task:list'; payload: Record<string, never> }>
+  | Readonly<{ channel: 'task:list'; payload: Readonly<{ afterTaskId?: string }> }>
   | Readonly<{ channel: 'task:cancel-queued'; payload: Readonly<{ taskId: string }> }>
   | Readonly<{ channel: 'artifact:list'; payload: Readonly<{ taskId: string }> }>
   | Readonly<{ channel: 'artifact:get'; payload: Readonly<{ artifactVersionId: string; authorizationGrantId: string; checksum: string }> }>
@@ -73,7 +74,7 @@ export type IpcResponse =
   | Readonly<{ proposalDraft: { status: 'CREATED'; draftId: string } | { status: 'UNAVAILABLE' } }>
   | Readonly<{ proposalReview: 'REVIEWED_ONLY' | 'UNAVAILABLE' }>
   | Readonly<{ task: TaskRendererProjection }>
-  | Readonly<{ tasks: readonly TaskRendererProjection[] }>
+  | Readonly<{ tasks: readonly TaskRendererProjection[]; taskPage?: TaskPageMetadata }>
   | Readonly<{ queuedCancellation: QueuedCancellationStatus }>
   | Readonly<{ artifact: ArtifactRendererProjection }>
   | Readonly<{ artifacts: ArtifactListProjection }>
@@ -103,7 +104,7 @@ export interface SuperAssistantDesktopApi {
   createProposalDraft?(input: GoalDraftInput): Promise<IpcResponse>;
   reviewProposal?(draftId: string): Promise<IpcResponse>;
   getTask(taskId: string): Promise<IpcResponse>;
-  listTasks(): Promise<IpcResponse>;
+  listTasks(afterTaskId?: string): Promise<IpcResponse>;
   cancelQueuedTask?(taskId: string): Promise<IpcResponse>;
   listArtifacts?(input: Readonly<{ taskId: string }>): Promise<IpcResponse>;
   getArtifact(input: Readonly<{ artifactVersionId: string; authorizationGrantId: string; checksum: string }>): Promise<IpcResponse>;

@@ -59,6 +59,11 @@ export async function routeIpc(request: unknown, onboarding: OnboardingPort, pro
   }
   if (valid.channel === 'task:list') {
     if (!task) throw new Error('Task IPC port is unavailable.');
+    if (task.page) {
+      const { tasks, ...taskPage } = task.page(valid.payload.afterTaskId);
+      return { tasks, taskPage };
+    }
+    if (valid.payload.afterTaskId !== undefined) throw new Error('TASK_LIST_UNAVAILABLE');
     return { tasks: listTasksForRenderer(task) };
   }
   if (valid.channel === 'task:cancel-queued') {

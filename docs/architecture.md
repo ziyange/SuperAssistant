@@ -275,3 +275,7 @@ over a lease port and ownership predicate. It is not yet connected to a live
 worker or application startup; its timer alone provides no process fencing.
 
 TASK-875 正式桌面 task:get／task:list 使用 LocalTaskCatalog，在同一 SQLite 只读事务中从 local-owner 唯一活动 Workspace 派生范围、批量验证现有来源与不可变 Protected 身份，再调用 readScoped 投影。低层 SqliteTaskProjectionQuery 的原 get／list 不是授权边界，保留旧内部语义。无本地 Workspace 返回空；锁定／歧义或坏本地关联整批拒绝。历史暂停／归档不影响合法元数据读取。
+
+TASK-875 第3轮按用户批准采用固定100项目录页与按需进度：LocalTaskCatalog先验证全部本地身份，再用readPage投影选中ID，附总数与nextTaskId。既有task:get仍提供最近100条安全活动；目录activitiesLoaded=false，详情为true。复用原IPC通道与事务，不新增持久状态或授权源，外部真实连通继续后置。
+
+同页的decisionTaskIds为全部本地Legacy目录中已验证Decision归属的Task ID集合，不受展示页限制，只传ID，不读取问题内容；App据此保持首页待决事项可发现。Protected及其他Workspace均不参与自动内容读取。孤立或错配的本地Decision归属使整页拒绝，不能冒充无待决。

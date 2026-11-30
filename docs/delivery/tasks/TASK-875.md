@@ -5,13 +5,14 @@ APPROVED
 PHASE: PHASE-007
 MAX_ITERATIONS: 3
 user_confirmed: true
-用户持续授权推进不受影响的独立功能；2026-11-30再次要求继续。当前第2轮（第1轮独立审查发现非法Attempt状态及NULL身份，原轮次不重置），从d207bed37435e0cede9d300f2ff6965b3f6d1dcc在主目录codex/phase-007-task-catalog开发。TASK-871／872第3轮耗尽、TASK-873第2轮BLOCKED及所有原失败均保留，不借本项重做其修复。
+第3轮授权修订：用户已明确选择“同意分页与按需加载”，本轮不重置原第1／2轮或上限；下面原全量方案及失败保留为历史，本节为当前更具体执行事实。
+第2轮保留授权记录：用户持续授权推进不受影响的独立功能；2026-11-30再次要求继续。当时第2轮（第1轮独立审查发现非法Attempt状态及NULL身份，原轮次不重置），从d207bed37435e0cede9d300f2ff6965b3f6d1dcc在主目录codex/phase-007-task-catalog开发。TASK-871／872第3轮耗尽、TASK-873第2轮BLOCKED及所有原失败均保留，不借本项重做其修复。
 
 ## 当前优先级（2026-11-30用户调整）
 
 用户明确暂缓DSH及其他真实外部系统连通，先收敛本应用内部内容与可合并基线，再恢复外部集成。本项先处理Task目录性能、内部数据库／恢复门禁及正式桌面读取交互；不访问或升级DSH上游，不调用真实模型、外部凭据或服务。延期是排期调整，不是外部能力已验收；现有本地离线Adapter／Guard回归仍保留，已发生的SDK与重建超时不因延期而自动豁免。内部安全、原身份、取消／恢复和验收约束不变，前端集中UI/UX阶段仍保留。
 
-TASK-875仍为第2轮、MAX_ITERATIONS=3；本次仅重新排序并进行独立内存诊断，没有修改生产代码或消费第3轮修复。后续修改须先形成有执行计划证据的内部方案，保持完整任务目录、不放宽200ms、不默默隐藏活动。TASK-871／872第3轮耗尽和TASK-873原阻断保持，不转新任务绕过；内部候选满足实际合并门禁后才按既有Git授权处理main。
+第2轮保留排期记录（已由下面第3轮授权修订接续）：TASK-875当时第2轮、MAX_ITERATIONS=3；该次仅重新排序并进行独立内存诊断，没有修改生产代码或消费第3轮修复。后续修改须先形成有执行计划证据的内部方案，保持完整任务目录、不放宽200ms、不默默隐藏活动。TASK-871／872第3轮耗尽和TASK-873原阻断保持，不转新任务绕过；内部候选满足实际合并门禁后才按既有Git授权处理main。
 
 ## Requirement IDs
 REQ-001, REQ-035, REQ-037, REQ-062, REQ-090, REQ-091, REQ-094, REQ-098, REQ-099
@@ -60,6 +61,11 @@ main当前直接使用全库SqliteTaskProjectionQuery，查询又INNER JOIN旧Pr
 - apps/desktop/tests/e2e/task-catalog.spec.ts
 - apps/desktop/tests/real-desktop/task-catalog.spec.ts
 - apps/desktop/packaging/runtime-manifest.json
+- apps/desktop/src/main/ipc-router.ts
+- apps/desktop/src/preload/index.ts
+- apps/desktop/src/renderer/task-detail.tsx
+- apps/desktop/scripts/benchmark-task-catalog.mjs
+- packages/persistence/tests/proposal-authority-rebuild.test.ts
 
 ## Forbidden Files
 清单外源码、依赖和迁移；旧Artifact失败用例／快照比较／超时、受保护执行／恢复／进程夹具、既有project-registration.spec.ts和TASK-871／872／873记录。App只修改Task目录消费时对受保护元数据的Decision自动读取边界，不移入首页或Project监测实现。冻结日志、旧工作树WIP及根八份用户资料不改、不暂存。禁止通过本项解除旧阻断、提高轮次或合并main。
@@ -97,4 +103,19 @@ Protected标题使用包含Task ID的明确占位文本，标示目标未读取�
 - [x] 已执行但未通过：真实桌面／浏览器、性能与完整应用及顺序治理，精确提交及实际CI，保留旧阻断。
 
 ## Current Gate
+第3轮本地应用验证完成，治理与当前SHA实际CI待执行，当前BLOCKED（MAX_ITERATIONS=3不变）。固定100项分页和按需进度已经实现；完整unit为197文件、1481通过／9既定跳过，contract50/50，build／lint／typecheck／非零Adapter覆盖、真实Electron4/4、浏览器12/12及原生合成检查均通过。独占10000任务遍历目录p95为134.7104ms、详情20.2291ms，读取字节不变。独立审查的四项Important在同轮一次集中修正后RED→GREEN，无再审查或新轮次；具体证据归并同一[DEV-875](../development-log.md#记录-dev-875)。原第2轮及TASK-871／872／873阻断均保留，当前不合并main。
+
+## 第3轮当前契约与精确执行计划
+
+本轮独立审查在最终完整门禁之前发现4项Important，按executing-plans的ONE fix pass，在同一第3轮集中修正并逐项RED→GREEN，不新增审查轮次、不重新派发审查。当前页元数据补充只含ID的decisionTaskIds，来自同一事务内已验证的全部本地Legacy Task的Decision归属，不带问题内容、不含Protected或其他Workspace，避免分页漏首页待决；无新增IPC通道或Task-872首页布局／能力代码。首读失败保留重试入口；目录请求用独占令牌释放，Decision完成不影响后页锁；进度刷新失败清除“无活动”展示。原审查及反例失败保留，集中修正后任何最终门禁失败均停止本项修复。
+
+本节取代上述“task:list只接受空对象”“一次返回完整目录及活动”两处原契约。task:list接受空对象或规范afterTaskId，不允许Renderer传limit／Workspace／Actor／SQL。保留tasks数组，正式响应增加taskPage.total及可选nextTaskId，固定100项；所有任务仍可遍历，不静默截断。排序使用created_at DESC、task_id BINARY ASC；锚点须为当前本地Workspace真实Task，未知／跨范围／失效均拒绝。TaskRendererProjection增加可选activitiesLoaded；目录标明false，task:get提供最近100条活动及true。未加载或失败不得显示为无活动。
+
+同一只读事务仍先验证全部本地Task、WI、Attempt、原不可变绑定及生产目录（包括不展示页），再仅投影选定100个ID；不引入表、索引、迁移或授权缓存。低层查询get／list／readScoped默认行为保持，另加有界readPage。正式App显示已加载／总数、加载更多、失败重试及重新读取；进度通过已有getTask按需加载，拒绝错配及过期响应。保留取消状态、Protected Decision边界、Legacy聚合和全部旧断言；保留五导航，不开始视觉改版。
+
+在已有精确允许清单补入的重建测试中，只准将legacy helper的<=31初始化与相同seed包入现有SQLite外层事务以减少夹具同步提交；持久数据库类型、全部40项断言／外键状态／原5秒门限及生产迁移均不变。禁止修改旧Artifact、恢复／进程fixture或871／872耗尽范围。
+
+验收先RED后实现：首次／中间／末页与完整可达、隐藏页坏身份整批拒绝、未知／外部／失效cursor、列表不读取活动表而get保留100条顺序；正式App分页与Decision迟到、未加载／失败／重试／卸载；真实Electron通过正式preload验证100＋末页及总数。版本化benchmark遍历10000个真实Task、100000 Activity并验证所有ID和每页上限，分别记录目录／详情p95与机器信息，预算均为200ms，不把旧全量失败改成通过。最后运行适用完整门禁及一次独立审查；若仍失败保留BLOCKED并停止本项修复，不转新任务或默认迭代1绕过。
+
+## 第2轮保留证据
 BLOCKED — 第2轮，功能正确性独立审查可接受，完整门禁不通过。本地完整unit有两项未改动DSH超时，代码ec09aba的实际Windows CI有一项未改动重建用例超时；最后独占参考规模p95为521.914ms，仍超过200ms。原门限和断言保持，未定向重跑，未解除871／872／873原阻断。治理431文档／219 Pack／99REQ／五Schema／20文件／34段冻结历史／Python69及空白范围已验证；具体成果、失败及代码SHA实际CI归并[DEV-875](../development-log.md#记录-dev-875)。main保持8b9f710；本次未证明正式执行闭环、可信安装、沙箱安全或H1–H3验收。

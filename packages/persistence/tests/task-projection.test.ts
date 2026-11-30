@@ -88,3 +88,12 @@ test('scoped activity aggregation keeps the latest 100 safe labels in chronologi
   expect(labels).toEqual(Array.from({length:100},(_,n)=>(n+2)%2?'Execution started':'Execution completed'));
  }finally{db.close();}
 });
+test('bounded page query keeps Workspace filtering and leaves the legacy detail contract intact',()=>{
+ const db=createFoundationDatabase(':memory:');try{
+  seedTask(db,'UNKNOWN');const query=new SqliteTaskProjectionQuery(db);
+  db.prepare('INSERT INTO activity_history VALUES(?,?,?,?,?,?,?,?)').run('own','workspace-1','project-1','task-1','attempt-1',1,'EXECUTION_STARTED','2026-08-13');
+  const before=db.serialize();expect(query.readPage('foreign',['task-1'])).toEqual([]);expect(query.readPage('workspace-1',[])).toEqual([]);
+  expect(query.readPage('workspace-1',['task-1'])).toEqual([{...query.get('task-1'),activity:[]}]);expect(query.get('task-1')?.activity).toEqual(['Execution started']);
+  expect(()=>query.readPage('workspace-1',Array.from({length:101},()=> 'task-1'))).toThrow('TASK_PAGE_INVALID');expect(db.serialize().equals(before)).toBe(true);
+ }finally{db.close();}
+});

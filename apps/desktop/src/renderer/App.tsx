@@ -1,7 +1,7 @@
 import { Settings, useDisplaySettings } from './settings.js';
 import { DisplayTimeProvider } from './display-time.js';
 /* global window */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigation, type Destination } from './navigation.js';
 import { Onboarding } from './onboarding.js';
 import { AgentCenter } from './agent-center.js';
@@ -10,6 +10,7 @@ import type { ProjectCard } from './project-center.js';
 import { ProposalPreparation } from './proposal-review.js';
 import { TaskCenter } from './task-center.js';
 import type { TaskCard } from './task-center.js';
+import type { TaskPageMetadata } from '../shared/ipc-contract.js';
 import { DecisionCenter, type DecisionCenterModel } from './decision-center.js';
 import { DegradedState } from './degraded-state.js';
 import { MonitoringStatus } from './monitoring-status.js';
@@ -29,6 +30,11 @@ export function App() {
   const display = useDisplaySettings();
   const [tasks, setTasks] = useState<readonly TaskCard[]>([]);
   const [taskRevision, setTaskRevision] = useState(0);
+  const [taskPage,setTaskPage]=useState<TaskPageMetadata>();
+  const [pageLoading,setPageLoading]=useState(false);
+  const [pageError,setPageError]=useState<string>();
+  const pageBusy=useRef(false),taskGeneration=useRef(0);
+  const pageRequest=useRef(0);
   const [taskRead, setTaskRead] = useState<'LOADING' | 'READY' | 'TASK_ERROR' | 'DECISION_ERROR'>('LOADING');
   const [withdrawnTaskIds, setWithdrawnTaskIds] = useState<readonly string[]>([]);
   const [projects, setProjects] = useState<readonly ProjectCard[]>([]);
@@ -124,6 +130,9 @@ export function App() {
   useEffect(() => {
     let currentRead = true;
     const api = window.superAssistant;
+    taskGeneration.current++;
+    pageRequest.current++;
+    pageBusy.current=false;setPageLoading(false);setPageError(undefined);setTaskPage(undefined);
     setTaskRead('LOADING');
     setDecisions([]);
     void (async () => {
@@ -133,21 +142,49 @@ export function App() {
       if (!('tasks' in list)) throw new Error('TASK_READ_UNAVAILABLE');
       const cards = list.tasks.map(task => ({ ...task, artifacts: [], decisions: [] }));
       setTasks(cards);
+      setTaskPage(list.taskPage);
       setTaskRead('READY');
       try {
-        const groups = await Promise.all(cards.map(async task => {
-          if (task.protectedMetadataOnly === true) return [];
-          const result = await api.listDecisions(task.taskId);
+        const protectedIds=new Set(cards.filter(task=>task.protectedMetadataOnly).map(task=>task.taskId));
+        const ids=(list.taskPage?.decisionTaskIds??cards.filter(task=>!task.protectedMetadataOnly).map(task=>task.taskId)).filter(id=>!protectedIds.has(id));
+        const groups = await Promise.all(ids.map(async taskId => {
+          const result = await api.listDecisions(taskId);
           if (!('decisions' in result)) throw new Error('DECISION_READ_UNAVAILABLE');
           return result.decisions;
         }));
         if (!currentRead) return;
-        setDecisions(groups.flat());
-        setTasks(cards.map((card, index) => ({ ...card, decisions: groups[index] ?? [] })));
+        const initialIds=new Set(ids);
+        setDecisions(previous=>[...previous.filter(decision=>!initialIds.has(decision.taskId)),...groups.flat()]);
+        const byTask=new Map(ids.map((id,index)=>[id,groups[index]??[]]));
+        setTasks(previous=>previous.map(card=>byTask.has(card.taskId)?{...card,decisions:byTask.get(card.taskId)??[]}:card));
       } catch { if (currentRead) setTaskRead('DECISION_ERROR'); }
     })().catch(() => { if (currentRead) { setTasks([]); setTaskRead('TASK_ERROR'); } });
-    return () => { currentRead = false; };
+    return () => { currentRead = false; taskGeneration.current++; };
   }, [taskRevision]);
 
-  return <DisplayTimeProvider timeZone={display.status === 'READY' ? display.settings?.timeZone ?? 'UTC' : 'UTC'}><main><Navigation current={current} onNavigate={setCurrent} /><h1>{current === 'super-assistant' ? 'Super Assistant' : current}</h1>{current !== 'settings' && display.status !== 'READY' && <p role="status">{display.status === 'LOADING' ? '正在加载显示时区；暂用 UTC。' : '显示时区不可用；暂用 UTC，可在 Settings 重试。'}</p>}{current === 'agent-center' ? <AgentCenter connection={codex?.state === 'CHECKED' ? codex.connection : 'UNAVAILABLE'} availability={codex?.state === 'CHECKED' ? codex.availability : 'PAUSED'} version={codex?.state === 'CHECKED' ? codex.version : codexRegistration?.state === 'RECHECK_REQUIRED' ? codexRegistration.version : 'unknown'} functions={codexRegistration?.state === 'RECHECK_REQUIRED' ? codexRegistration.functions.map(fn => `${fn.name} \u00b7 v${fn.version}`) : []} catalogState={codexRegistration === undefined ? 'LOADING' : codexRegistration.state === 'UNAVAILABLE' ? 'UNAVAILABLE' : 'READY'} onCheck={checkCodex} checking={codexChecking} observedAt={codex?.state === 'CHECKED' ? codex.observedAt : undefined} notice={codex?.state === 'CANCELLED' ? 'Codex selection cancelled.' : codex?.state === 'UNAVAILABLE' ? 'Codex check unavailable.' : codex === undefined && codexRegistration?.state === 'RECHECK_REQUIRED' ? 'Codex registration requires a new check.' : undefined} /> : current === 'project-center' ? <><ProjectCenter projects={projects} readAuditExports={window.superAssistant?.listAuditExports} createAuditExport={window.superAssistant?.createAuditExport} readChanges={window.superAssistant?.listProjectChanges} onAdd={chooseProject} onAssignCodex={assignCodex} codexRegistered={codex?.state === 'CHECKED' || codexRegistration?.state === 'RECHECK_REQUIRED'} loading={projectLoading} error={projectError} notice={projectNotice} /><MonitoringStatus status={monitoring} /><TeamWorkspace team={team} /><TeamMembers members={team.members} /><TeamApprovals approvals={team.approvals} /><TeamGovernance team={team} /></> : current === 'task-center' ? <>{taskRead === 'TASK_ERROR' ? <p role="alert">Task status could not be loaded.</p> : taskRead === 'LOADING' ? <p role="status">Loading task status…</p> : <TaskCenter tasks={tasks.map(task => withdrawnTaskIds.includes(task.taskId) ? { ...task, state: 'CANCELLED' } : task)} readArtifacts={window.superAssistant?.listArtifacts} readAcceptance={window.superAssistant?.listAcceptance} readHistory={window.superAssistant?.listHistory} cancelQueuedTask={window.superAssistant?.cancelQueuedTask} onQueuedCancelled={taskId => setWithdrawnTaskIds(previous => previous.includes(taskId) ? previous : [...previous, taskId])} />}{taskRead === 'DECISION_ERROR' && <p role="alert">Decision status could not be loaded.</p>}</> : current === 'super-assistant' ? <>{onboardingRead === 'READY' && !completed && <Onboarding completed={false} onAddProject={() => setCurrent('project-center')} onConnectCodex={() => setCurrent('agent-center')} />}{onboardingRead === 'LOADING' && <p role="status">正在加载首次使用状态…</p>}{onboardingRead === 'ERROR' && <><p role="alert">首次使用状态无法加载，请重试。</p><button type="button" onClick={() => setOnboardingRevision(value => value + 1)}>重新加载首次使用状态</button></>}{(taskRead === 'DECISION_ERROR' || taskRead === 'TASK_ERROR') && <p role="alert">Decision status could not be loaded.</p>}<DegradedState reason="Adapter status is unavailable until reconciliation completes." /><ProposalPreparation projects={projects} loading={projectLoading} error={projectError} readContext={window.superAssistant?.getProposalContext} createDraft={window.superAssistant?.createProposalDraft} reviewDraft={window.superAssistant?.reviewProposal} />{decisions.map((decision) => <DecisionCenter key={decision.decisionId} decision={decision} reviewDecision={window.superAssistant?.reviewDecision} />)}</> : <Settings controller={display} codex={codex} registration={codexRegistration} onManageAgent={() => setCurrent('agent-center')} onManageProjects={() => setCurrent('project-center')} />}</main></DisplayTimeProvider>;
+  async function loadMoreTasks() {
+    const api=window.superAssistant,cursor=taskPage?.nextTaskId,generation=taskGeneration.current;
+    if (!api || !cursor || pageBusy.current) return;
+    const request=++pageRequest.current;
+    pageBusy.current=true;setPageLoading(true);setPageError(undefined);
+    try {
+      const result=await api.listTasks(cursor);
+      if (generation!==taskGeneration.current) return;
+      if (!('tasks' in result) || !result.taskPage || result.taskPage.total!==taskPage?.total || result.taskPage.nextTaskId===cursor) throw Error('TASK_PAGE_UNAVAILABLE');
+      const cards=result.tasks.map(task=>({...task,artifacts:[],decisions:[]}));
+      setTasks(previous=>{const known=new Set(previous.map(task=>task.taskId));return [...previous,...cards.filter(task=>!known.has(task.taskId))];});
+      setTaskPage(result.taskPage);
+      pageBusy.current=false;setPageLoading(false);
+      try {
+        const groups=await Promise.all(cards.map(async task=>{if(task.protectedMetadataOnly)return [];const value=await api.listDecisions(task.taskId);if(!('decisions'in value))throw Error();return value.decisions;}));
+        if (generation!==taskGeneration.current) return;
+        const byTask=new Map(cards.map((task,index)=>[task.taskId,groups[index]??[]]));
+        setTasks(previous=>previous.map(task=>byTask.has(task.taskId)?{...task,decisions:byTask.get(task.taskId)??[]}:task));
+        setDecisions(previous=>{const known=new Set(previous.map(d=>d.decisionId));return [...previous,...groups.flat().filter(d=>!known.has(d.decisionId))];});
+      } catch {if(generation===taskGeneration.current)setTaskRead('DECISION_ERROR');}
+    } catch {if(generation===taskGeneration.current)setPageError('任务页读取失败，请重试或重新读取目录。');}
+    finally {if(generation===taskGeneration.current&&request===pageRequest.current){pageBusy.current=false;setPageLoading(false);}}
+  }
+
+  return <DisplayTimeProvider timeZone={display.status === 'READY' ? display.settings?.timeZone ?? 'UTC' : 'UTC'}><main><Navigation current={current} onNavigate={setCurrent} /><h1>{current === 'super-assistant' ? 'Super Assistant' : current}</h1>{current !== 'settings' && display.status !== 'READY' && <p role="status">{display.status === 'LOADING' ? '正在加载显示时区；暂用 UTC。' : '显示时区不可用；暂用 UTC，可在 Settings 重试。'}</p>}{current === 'agent-center' ? <AgentCenter connection={codex?.state === 'CHECKED' ? codex.connection : 'UNAVAILABLE'} availability={codex?.state === 'CHECKED' ? codex.availability : 'PAUSED'} version={codex?.state === 'CHECKED' ? codex.version : codexRegistration?.state === 'RECHECK_REQUIRED' ? codexRegistration.version : 'unknown'} functions={codexRegistration?.state === 'RECHECK_REQUIRED' ? codexRegistration.functions.map(fn => `${fn.name} \u00b7 v${fn.version}`) : []} catalogState={codexRegistration === undefined ? 'LOADING' : codexRegistration.state === 'UNAVAILABLE' ? 'UNAVAILABLE' : 'READY'} onCheck={checkCodex} checking={codexChecking} observedAt={codex?.state === 'CHECKED' ? codex.observedAt : undefined} notice={codex?.state === 'CANCELLED' ? 'Codex selection cancelled.' : codex?.state === 'UNAVAILABLE' ? 'Codex check unavailable.' : codex === undefined && codexRegistration?.state === 'RECHECK_REQUIRED' ? 'Codex registration requires a new check.' : undefined} /> : current === 'project-center' ? <><ProjectCenter projects={projects} readAuditExports={window.superAssistant?.listAuditExports} createAuditExport={window.superAssistant?.createAuditExport} readChanges={window.superAssistant?.listProjectChanges} onAdd={chooseProject} onAssignCodex={assignCodex} codexRegistered={codex?.state === 'CHECKED' || codexRegistration?.state === 'RECHECK_REQUIRED'} loading={projectLoading} error={projectError} notice={projectNotice} /><MonitoringStatus status={monitoring} /><TeamWorkspace team={team} /><TeamMembers members={team.members} /><TeamApprovals approvals={team.approvals} /><TeamGovernance team={team} /></> : current === 'task-center' ? <>{taskRead === 'TASK_ERROR' ? <><p role="alert">Task status could not be loaded.</p><button type="button" onClick={()=>setTaskRevision(value=>value+1)}>重新读取任务目录</button></> : taskRead === 'LOADING' ? <p role="status">Loading task status…</p> : <TaskCenter readTask={window.superAssistant?.getTask} total={taskPage?.total} hasMore={!!taskPage?.nextTaskId} loadingMore={pageLoading} pageError={pageError} onLoadMore={()=>void loadMoreTasks()} onReload={()=>setTaskRevision(value=>value+1)} revision={taskRevision} tasks={tasks.map(task => withdrawnTaskIds.includes(task.taskId) ? { ...task, state: 'CANCELLED' } : task)} readArtifacts={window.superAssistant?.listArtifacts} readAcceptance={window.superAssistant?.listAcceptance} readHistory={window.superAssistant?.listHistory} cancelQueuedTask={window.superAssistant?.cancelQueuedTask} onQueuedCancelled={taskId => setWithdrawnTaskIds(previous => previous.includes(taskId) ? previous : [...previous, taskId])} />}{taskRead === 'DECISION_ERROR' && <p role="alert">Decision status could not be loaded.</p>}</> : current === 'super-assistant' ? <>{onboardingRead === 'READY' && !completed && <Onboarding completed={false} onAddProject={() => setCurrent('project-center')} onConnectCodex={() => setCurrent('agent-center')} />}{onboardingRead === 'LOADING' && <p role="status">正在加载首次使用状态…</p>}{onboardingRead === 'ERROR' && <><p role="alert">首次使用状态无法加载，请重试。</p><button type="button" onClick={() => setOnboardingRevision(value => value + 1)}>重新加载首次使用状态</button></>}{(taskRead === 'DECISION_ERROR' || taskRead === 'TASK_ERROR') && <p role="alert">Decision status could not be loaded.</p>}{taskRead === 'TASK_ERROR' && <button type="button" onClick={()=>setTaskRevision(value=>value+1)}>重新读取任务目录</button>}<DegradedState reason="Adapter status is unavailable until reconciliation completes." /><ProposalPreparation projects={projects} loading={projectLoading} error={projectError} readContext={window.superAssistant?.getProposalContext} createDraft={window.superAssistant?.createProposalDraft} reviewDraft={window.superAssistant?.reviewProposal} />{decisions.map((decision) => <DecisionCenter key={decision.decisionId} decision={decision} reviewDecision={window.superAssistant?.reviewDecision} />)}</> : <Settings controller={display} codex={codex} registration={codexRegistration} onManageAgent={() => setCurrent('agent-center')} onManageProjects={() => setCurrent('project-center')} />}</main></DisplayTimeProvider>;
 }

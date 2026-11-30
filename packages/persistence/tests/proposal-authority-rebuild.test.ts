@@ -9,6 +9,8 @@ import { applyMigrations, foundationMigrations, hashMigrationBackup } from '../s
 function legacy(path = ':memory:') {
   const db = new Database(path);
   db.pragma('foreign_keys = ON');
+  // Fixture construction is one durable write; migration-under-test stays outside.
+  db.transaction(() => {
   applyMigrations(db, foundationMigrations.filter(item => item.version <= 31));
   db.prepare("INSERT INTO workspaces VALUES ('w','local-owner','W','ACTIVE','2026','2026',1)").run();
   db.prepare("INSERT INTO agents VALUES ('a','w','A','1','CONNECTED','AVAILABLE',NULL,1)").run();
@@ -21,6 +23,7 @@ function legacy(path = ':memory:') {
   db.prepare("INSERT INTO work_items VALUES ('work','task','a','f','WAITING')").run();
   db.prepare("INSERT INTO execution_attempts VALUES ('attempt','work','request','attempt-key','WAITING_USER',0,'2026')").run();
   db.prepare("INSERT INTO artifact_versions VALUES ('artifact-version','artifact','task','work','attempt','p','base','grant','result','text/plain',1,'sha256:a','opaque-ref','2026')").run();
+  })();
   return db;
 }
 function parent(db: Database.Database, table: string): string | undefined {
