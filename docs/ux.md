@@ -295,3 +295,5 @@ the original Work Item needing repair. Rejection never presents a new top-level
 Task or a completion state.
 
 TASK-870 为固定五导航中的 Settings 提供真实显示设置页，读取／保存当前桌面用户显示时区并展示最近 20 条不可变变更记录。区分默认 UTC、加载／失败回落 UTC、保存中、同值、版本冲突和未知保存结果；未知结果要求重新读取核对，不能显示虚假成功。保存后的主进程值作用于 Agent 检查、Task、Activity／Human History、Artifact、Project Change 和活动快照的时间显示，保留毫秒及原始 UTC datetime。首次使用引导位于首页，只在实际读取为未完成时显示，读取失败单独提供重试。运行时状态来自现有 Codex 观察／登记，可跳转 Agent／Project 正式管理入口；语言、主题、通知配置及集中 U1–U4 设计仍待后续完成。
+
+TASK-871 将监测概况绑定到各张实际 Project 卡片，首次点击才读取，区分尚未加载、加载中、失败／重试和已登记零计数；不再查询固定 default-project。Project 身份变更时卸载旧查询生命周期，返回原 Project 也不能重放旧意图；新回调引用不触发额外请求。界面明确登记计数不代表实时监测、采集器尚未接入，无创建 follow-up 或执行操作。完整 Workspace 选择、Team 接入和首页降级原因仍待后续完成。

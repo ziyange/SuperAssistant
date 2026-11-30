@@ -107,7 +107,7 @@ test.each(['activity','scope','authority'])('confirmation refuses changed %s wit
 test('SQL failure rolls back and empty or oversized histories do not create misleading snapshots',async()=>{
   const f=fixture();try {f.db.exec("CREATE TRIGGER fail_audit BEFORE INSERT ON audit_exports BEGIN SELECT RAISE(ABORT,'fixture failure'); END");const before=f.db.serialize();expect(await f.port().create('local')).toEqual({status:'UNAVAILABLE'});expect(f.db.serialize().equals(before)).toBe(true);}finally{f.db.close();}
   const empty=fixture(null);try {expect(await empty.port().create('local')).toEqual({status:'EMPTY'});}finally{empty.db.close();}
-  const large=fixture();try {for(let n=2;n<=1001;n++)large.insertActivity('activity-'+n,n);let prompts=0;const before=large.db.serialize();expect(await large.port(async()=>{prompts++;return true;}).create('local')).toEqual({status:'LIMIT_EXCEEDED'});expect(prompts).toBe(0);expect(large.db.serialize()).toEqual(before);}finally{large.db.close();}
+  const large=fixture();try {for(let n=2;n<=1001;n++)large.insertActivity('activity-'+n,n);let prompts=0;const before=large.db.serialize();expect(await large.port(async()=>{prompts++;return true;}).create('local')).toEqual({status:'LIMIT_EXCEEDED'});expect(prompts).toBe(0);expect(large.db.serialize().equals(before)).toBe(true);}finally{large.db.close();}
 });
 
 test('saved metadata is bounded to 20 and rejects aggregate JSON limits',()=>{

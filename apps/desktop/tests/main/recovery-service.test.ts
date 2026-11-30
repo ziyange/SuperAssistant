@@ -94,7 +94,7 @@ test('startup rolls back the already quarantined Legacy claim if later Attempt i
     db.exec("CREATE TRIGGER fixture_startup_abort BEFORE UPDATE OF state ON execution_attempts WHEN OLD.attempt_id='running' AND NEW.state='UNKNOWN' BEGIN SELECT RAISE(ABORT,'fixture startup failure'); END");
     const before = db.serialize();
     expect(() => recoveryService.recoverLocalStartup(db)).toThrow('fixture startup failure');
-    expect(db.serialize()).toEqual(before);
+    expect(db.serialize().equals(before)).toBe(true);
     expect(db.inTransaction).toBe(false);
   } finally { db.close(); }
 });
@@ -106,7 +106,7 @@ test('startup refuses a missing authority registry without changing Attempts or 
     db.exec('DROP TABLE proposal_authority_refs');
     const before = db.serialize();
     expect(() => recoveryService.recoverLocalStartup(db)).toThrow('proposal_authority_refs');
-    expect(db.serialize()).toEqual(before);
+    expect(db.serialize().equals(before)).toBe(true);
     expect(db.inTransaction).toBe(false);
   } finally { db.close(); }
 });

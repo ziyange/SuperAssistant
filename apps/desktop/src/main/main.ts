@@ -1,3 +1,4 @@
+import { LocalProjectMonitoring } from './monitoring-status-ipc.js';
 import { LocalDisplaySettings } from './display-settings-ipc.js';
 import { LocalAuditExports } from './audit-export-ipc.js';
 import { LocalTaskArtifacts } from './artifact-ipc.js';
@@ -11,7 +12,7 @@ import { createReadStream } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import type Database from 'better-sqlite3';
-import { createFoundationDatabaseAsync, SqliteAcceptanceRepository, SqliteDecisionRepository,  SqliteMonitoringStatusRepository, SqliteOnboardingRepository, SqliteTaskProjectionQuery } from '@super-assistant/persistence';
+import { createFoundationDatabaseAsync, SqliteAcceptanceRepository, SqliteDecisionRepository, SqliteOnboardingRepository, SqliteTaskProjectionQuery } from '@super-assistant/persistence';
 import { codexDiscoveryEnvironment, createAppServerDiscoverySupervisor, createReadOnlyCodexLaunch, terminateProcessTree } from '@super-assistant/codex-adapter';
 import { routeIpc } from './ipc-router.js';
 import { createWindowOptions, isAllowedNavigation, isTrustedIpcSender } from './window-policy.js';
@@ -100,7 +101,7 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
       return {approved:answer.response===0,isCurrent,dispose};
     }catch(error){dispose();throw error;}
   });
-  const monitoringStatusPort = new SqliteMonitoringStatusRepository(database);
+  const monitoringStatusPort = new LocalProjectMonitoring(database);
   const teamPort = unavailableTeamPort();
   const codexRegistration = new LocalCodexRegistration(database);
   const readVersion = createVersionProbe(

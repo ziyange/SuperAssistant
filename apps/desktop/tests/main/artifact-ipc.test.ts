@@ -70,7 +70,7 @@ test('scoped Artifact metadata preserves distinct versions, bounds results and r
     expect(new Set(result.items.map((v: {artifactVersionId:string})=>v.artifactVersionId)).size).toBe(100);
     expect(JSON.stringify(result)).not.toMatch(/private:|authorizationGrant|storageRef|baselineCommit/);
     for(const id of ['foreign','missing']) expect(() => f.reader().listMetadata(id)).toThrow();
-    expect(f.db.serialize()).toEqual(before);
+    expect(f.db.serialize().equals(before)).toBe(true);
     f.db.exec("UPDATE workspaces SET status='LOCKED' WHERE workspace_id='local'");
     expect(() => f.reader().listMetadata('local')).toThrow();
     f.db.exec("UPDATE workspaces SET status='ACTIVE',owner_id='local-owner'");
@@ -82,7 +82,7 @@ test.each([
   {attemptId:'foreign'}, {workItemId:'foreign'}, {projectId:'foreign'}, {authorizationGrantId:'foreign'}, {checksum:'sha256:a'}
 ])('rejects inconsistent Artifact lineage or recorded digest: %j', overrides => {
   const f=metadataFixture();
-  try {f.insert('bad',overrides); const before=f.db.serialize(); expect(() => f.reader().listMetadata('local')).toThrow('ARTIFACT_METADATA_UNAVAILABLE'); expect(f.db.serialize()).toEqual(before);}
+  try {f.insert('bad',overrides); const before=f.db.serialize(); expect(() => f.reader().listMetadata('local')).toThrow('ARTIFACT_METADATA_UNAVAILABLE'); expect(f.db.serialize().equals(before)).toBe(true);}
   finally {f.db.close();}
 });
 
@@ -104,7 +104,7 @@ test('original immutable Protected binding vetoes a Task reparented to a valid L
     db.prepare('UPDATE tasks SET proposal_version_id=?,authorization_grant_id=? WHERE task_id=?').run('local','successor-grant','protected-task');
     const before=db.serialize();
     expect(() => f.reader().listMetadata('protected-task')).toThrow('ARTIFACT_METADATA_UNAVAILABLE');
-    expect(db.serialize()).toEqual(before);
+    expect(db.serialize().equals(before)).toBe(true);
   } finally {db.close();}
 });
 
@@ -120,6 +120,6 @@ test.each([['local','reserved-attempt','reserved-grant'], ['reserved-work','loca
     f.insert('legacy-with-protected-lineage');
     const before=db.serialize();
     expect(() => f.reader().listMetadata('local')).toThrow('ARTIFACT_METADATA_UNAVAILABLE');
-    expect(db.serialize()).toEqual(before);
+    expect(db.serialize().equals(before)).toBe(true);
   } finally {db.close();}
 });

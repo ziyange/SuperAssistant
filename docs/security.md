@@ -648,3 +648,5 @@ attest publisher identity, protected installation, process effect confinement,
 production dispatch, or resistance to concurrent same-user path replacement.
 
 TASK-870 显示设置复用可信桌面 IPC，读取仅接受空对象，保存仅接受 IANA 时区与预期版本；调用者不能指定账户、Owner、Workspace 或其他配置。身份由主进程固定为当前本地 Owner，仅更改当前桌面配置文件的显示偏好及追加其审计。即时事务内比较版本并原子写入，旧版本不同值不能覆盖新值；同值重试不生成重复审计，历史禁止修改／删除／替换，保存失败完整回滚。显示转换保留原 UTC machine datetime，不改变授权、任务和资源状态，也不修改操作系统时区；该偏好不构成任何执行权限。
+
+TASK-871 的 monitoring:status 仅接受有界 Project ID；生产控制器在一致读事务推导唯一活动本地 Owner Workspace，拒绝未知、其他 Owner、锁定或歧义作用域。仓库验证 Project 所属、同 Project 异 Workspace 原始事件及聚合已登记 lineage，预算前缀按字面精确匹配；不返回原始 payload、SQL 或内部异常。读取零写入、不派发 follow-up，也不生成或更改授权／Attempt／Lease；登记计数与 UNAVAILABLE 不能冒充实时采集或授权状态。Team 服务和 Workspace 管理仍属独立门禁。

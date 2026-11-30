@@ -34,6 +34,13 @@ function environment(): Record<string, string | undefined> {
     'SYSTEMDRIVE','PROGRAMDATA','PROGRAMFILES','PROGRAMFILES(X86)','OS','PATHEXT']);
   return { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => names.has(key.toUpperCase()))), SA_PROTECTED_PROCESS_FIXTURE: '1' };
 }
+
+test('fixture preload refuses a missing enable flag before evaluating main code', async () => {
+  const env=environment();delete env.SA_PROTECTED_PROCESS_FIXTURE;
+  await expect(run(process.execPath,['--import',loader,'--input-type=module','--eval',"throw new Error('Fixture main reached')"],{
+    env,encoding:'utf8',windowsHide:true,timeout:3000,maxBuffer:65536
+  })).rejects.toThrow('Fixture loader not enabled');
+});
 function ownedKeys(folder: string): OwnedKey[] {
   const value: unknown = JSON.parse(readFileSync(join(folder, 'owned-keys.json'), 'utf8'));
   if (!Array.isArray(value) || value.length !== 1 || !value.every(row => row && typeof row === 'object'
@@ -120,7 +127,7 @@ async function verifyStopped(pid: number): Promise<void> {
 }
 
 async function produce(folder: string, phase: string, keys: OwnedKey[]): Promise<Producer> {
-  const child = spawn(process.execPath, ['--experimental-loader', loader, runner, phase, folder], {
+  const child = spawn(process.execPath, ['--import', loader, runner, phase, folder], {
     env: environment(), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true
   });
   const closed = once(child, 'close');
@@ -201,7 +208,7 @@ test.skipIf(process.platform !== 'win32').each(['claimed', 'ack', 'other-account
       } finally { db.close(); }
       expect(producer.methods.filter(method => method === 'turn/start')).toHaveLength(claimed ? 0 : 1);
       if (mode === 'missing-key') await cleanKey(addon, keys[0]!);
-      const response = await run(process.execPath, ['--experimental-loader', loader, runner,
+      const response = await run(process.execPath, ['--import', loader, runner,
         mode === 'other-account' ? 'observe-other' : mode === 'offline-claimed' ? 'observe-offline' : mode === 'closed-ack' ? 'observe-closed' : 'observe', folder], {
         env: environment(), encoding: 'utf8', windowsHide: true, timeout: 45000, maxBuffer: 1048576
       });

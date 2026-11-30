@@ -1,3 +1,4 @@
+/* global window */
 import { createAuditExport } from '@super-assistant/domain';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -5,6 +6,68 @@ import { resolve } from 'node:path';
 import process from 'node:process';
 import Database from 'better-sqlite3';
 import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test';
+
+// The fixtures below use their own profile and only register test-owned directories.
+// eslint-disable-next-line no-empty-pattern
+test('loads monitoring for two registered Projects through real IPC without crossing Workspace',async({},info)=>{
+  const profile=info.outputPath('monitoring-profile');
+  const directories=[info.outputPath('monitoring-a'),info.outputPath('monitoring-b')];
+  for(const directory of [profile,...directories])mkdirSync(directory,{recursive:true});
+  const bootstrap=info.outputPath('monitoring-bootstrap.cjs');
+  writeFileSync(bootstrap,`const {app}=require('electron');const {pathToFileURL}=require('node:url');app.setPath('userData',process.env.SA_TEST_PROFILE);import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(()=>app.exit(1));`);
+  const env:Record<string,string>=Object.fromEntries(Object.entries(process.env).filter((entry):entry is [string,string]=>typeof entry[1]==='string'));
+  env.SA_TEST_PROFILE=profile;env.SA_TEST_MAIN=resolve('apps/desktop/dist/main/main.js');delete env.ELECTRON_RUN_AS_NODE;
+  let application:ElectronApplication|undefined;
+  const launch=async()=>{application=await electron.launch({args:[bootstrap],env,timeout:30_000});return {app:application,window:await application.firstWindow({timeout:30_000})};};
+  try{
+    const first=await launch();
+    await first.window.getByRole('button',{name:'Project Center'}).click();
+    for(const directory of directories){
+      await first.app.evaluate(({dialog},selected)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[selected]});},directory);
+      await first.window.getByRole('region',{name:'Project Center'}).getByRole('button',{name:'Add Project'}).click();
+      await expect(first.window.getByText('Project registered.',{exact:true})).toBeVisible();
+    }
+    await expect(first.window.getByRole('heading',{name:'monitoring-b',exact:true})).toBeVisible();
+    await first.app.close();application=undefined;
+    const fixture=new Database(resolve(profile,'super-assistant.sqlite'));
+    let foreignId='';
+    try{
+      const projects=fixture.prepare('SELECT project_id,workspace_id,name FROM projects ORDER BY name').all() as {project_id:string;workspace_id:string;name:string}[];
+      expect(projects).toHaveLength(2);
+      const stamp='2026-11-30T00:00:00.000Z';
+      for(const [index,project] of projects.entries()){
+        for(let n=0;n<(index===0?3:1);n++)fixture.prepare('INSERT INTO raw_monitoring_events VALUES(?,?,?,?,?,?,?,?,?,?)').run(`raw-${index}-${n}`,project.workspace_id,project.project_id,'test-source',`key-${index}-${n}`,'BUILD_FAILED',stamp,'private-monitoring-payload','sha256:'+'a'.repeat(64),stamp);
+        fixture.prepare('INSERT INTO event_aggregation_groups VALUES(?,?,?,?)').run('group-'+index,project.project_id,project.project_id+':BUILD_FAILED',stamp);
+        fixture.prepare('INSERT INTO event_aggregation_lineage VALUES(?,?)').run('group-'+index,`raw-${index}-0`);
+        fixture.prepare('INSERT INTO follow_up_budget_decisions VALUES(?,?,?,?)').run('budget-'+index,project.project_id+':BUILD_FAILED','BUDGET',stamp);
+      }
+      fixture.prepare('INSERT INTO workspaces VALUES(?,?,?,?,?,?,?)').run('foreign-monitoring','other-owner','Foreign','ACTIVE',stamp,stamp,1);
+      foreignId='foreign-monitoring';fixture.prepare('INSERT INTO projects VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(foreignId,'foreign-monitoring','Foreign','E:/foreign-monitoring','e:/foreign-monitoring','ACTIVE',null,1,stamp,stamp,1);
+    }finally{fixture.close();}
+    const second=await launch();
+    await second.window.getByRole('button',{name:'Project Center'}).click();
+    const snapshot=new Database(resolve(profile,'super-assistant.sqlite'),{readonly:true});
+    try{
+      const before=snapshot.serialize();
+      for(const [name,count] of [['monitoring-a',3],['monitoring-b',1]] as const){
+        const card=second.window.locator('article').filter({has:second.window.getByRole('heading',{name,exact:true})});
+        await expect(card.getByText(/Raw evidence:/)).toHaveCount(0);
+        await card.getByRole('button',{name:'加载监测概况'}).click();
+        await expect(card.getByText('Raw evidence: '+count,{exact:true})).toBeVisible();
+        await expect(card.getByText('Aggregates: 1',{exact:true})).toBeVisible();
+        await expect(card.getByText('Collector unavailable',{exact:true})).toBeVisible();
+      }
+      const rejected=await second.window.evaluate(async id=>{try{await window.superAssistant?.getMonitoringStatus?.(id);return false;}catch{return true;}},foreignId);
+      expect(rejected).toBe(true);
+      await expect(second.window.getByText('private-monitoring-payload',{exact:true})).toHaveCount(0);
+      expect(snapshot.serialize().equals(before)).toBe(true);
+    }finally{snapshot.close();}
+    await second.app.close();application=undefined;
+    const third=await launch();await third.window.getByRole('button',{name:'Project Center'}).click();
+    const restored=third.window.locator('article').filter({has:third.window.getByRole('heading',{name:'monitoring-a',exact:true})});
+    await restored.getByRole('button',{name:'加载监测概况'}).click();await expect(restored.getByText('Raw evidence: 3',{exact:true})).toBeVisible();
+  }finally{await application?.close();}
+});
 
 // Playwright requires object destructuring even when no built-in fixture is used.
 // eslint-disable-next-line no-empty-pattern

@@ -145,6 +145,8 @@ a credential value or bearer token.
 
 TASK-870 增加正向迁移 034：`desktop_display_settings` 是当前桌面用户配置文件的显示时区唯一来源，单例包含版本、IANA 时区、本地 Owner 与 UTC 修改时间；未保存时只读返回 UTC／版本 0，不创建记录。`desktop_display_setting_changes` 按版本追加前后时区、前后版本、Owner 与 UTC 时间，禁止更新、删除和替换；最近 20 条投影不删除完整历史。即时事务执行版本比较、当前值保存和审计追加，同值重试零写入，过期不同值返回冲突；读取发现当前记录与最近审计不一致时拒绝。显示偏好不属于 Workspace 执行授权，不修改业务 UTC 时间、Proposal、Grant、Lease 或回执。
 
+TASK-871 的 Project 监测概况复用既有 Raw Event、聚合组／lineage 和 Follow-up Budget 表，不新增记录或状态源。仓库显式接受可信 Workspace，在一致读事务中核对 Project 所属、原始事件范围及已登记聚合 lineage；矛盾来源拒绝整份投影。Budget 仅按完整字面 Project 冒号前缀计数，不能将下划线视为通配符。三个数值只表示已登记元数据；旧空 lineage 组不证明采集完整性，correlation-only 的预算记录不证明真实触发或授权。采集器仍未接入，返回 UNAVAILABLE。
+
 `team_governed_records` supplies a Workspace-scoped retention/export inventory;
 `team_legal_holds` always dominates expiry. `team_retention_dry_runs` preserves
 policy evidence, `team_retention_grants` binds one destructive action to an
