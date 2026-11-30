@@ -5,7 +5,7 @@ APPROVED
 PHASE: PHASE-007
 MAX_ITERATIONS: 3
 user_confirmed: true
-用户持续授权真实前端功能绑定和独立功能推进，本轮明确要求保留TASK-871阻断及第3轮上限。当前第2轮；从正式候选70f0f1384b6cc2c7bf8deb2cfb5c4c0fd777bbe1独立起分支codex/phase-007-home-capability，不包含TASK-871实现，不修复或重跑其原生恢复问题。
+用户持续授权真实前端功能绑定和独立功能推进，本轮明确要求保留TASK-871阻断及第3轮上限。当前第3轮，已到最后允许轮次；从正式候选70f0f1384b6cc2c7bf8deb2cfb5c4c0fd777bbe1独立起分支codex/phase-007-home-capability，不包含TASK-871实现，不修复或重跑其原生恢复问题。
 
 ## Requirement IDs
 REQ-003, REQ-049, REQ-090, REQ-097, REQ-098, REQ-099
@@ -53,7 +53,7 @@ App已读取Codex登记、用户触发的只读检查和Task／Decision投影，
 DegradedState消费App已持有的CodexCheckProjection、CodexRegistrationProjection、checking、Task读取状态和Task投影state，返回中文只读概况；刷新使用现有taskRevision重新读取Task／Decision和Codex登记，不调用checkCodex、恢复或派发。两个核对入口复用既有Agent Center和Task Center导航。现有IPC和preload形状不变。
 
 ## Data Constraints
-零新增持久化写入。Codex CHECKED仅表示observedAt的历史检查，既有登记不证明实时健康或Function执行权限。任务计数仅代表现有Task投影，不能推断全部Attempt均已对账；未加载和失败不能显示零或恢复完成。Decision失败必须独立提示。UNKNOWN／RECONCILING无重试或派发入口，CANCELLING不声称进程终止或Lease释放。
+零新增持久化写入。 第3轮仅调整真实Electron测试侧回包同步：保持生产处理器及其结果，暂缓本次task:list结果交付，实际观察读取中后放行；不能假设瞬时回包必然单独提交LOADING，也不能降低超时或移除回包、投影、原Attempt／Lease及字节断言。Codex CHECKED仅表示observedAt的历史检查，既有登记不证明实时健康或Function执行权限。任务计数仅代表现有Task投影，不能推断全部Attempt均已对账；未加载和失败不能显示零或恢复完成。Decision失败必须独立提示。UNKNOWN／RECONCILING无重试或派发入口，CANCELLING不声称进程终止或Lease释放。
 
 ## UI Constraints
 保留五导航、首页目标与Decision入口、现有布局和视觉系统。单个概况区域展示连接观察、任务读取及明确的正式执行尚未接通边界，不展示原始错误／路径／凭据。使用中文可访问名称、原生button和状态文本。首次读取、刷新和检查进行中不显示旧健康结论；取消检查不假装成功。页面状态和导航切换不得重放检查或写操作。
@@ -82,4 +82,4 @@ Task投影合并多个Attempt，不是全部Attempt库存；检查时间不是�
 - [ ] 构建、静态及完整应用门禁、真实桌面／浏览器、独立复核和顺序治理；同一记录提交成果与剩余限制。
 
 ## Current Gate
-BLOCKED — 当前第2轮。目标29/29、真实Electron2/2、浏览器9/9、契约50/50及build／lint／typecheck通过；完整unit为1385通过／18失败／9既定跳过、2条runner RPC超时（1412项／195文件，1202.41秒），本项新增22项在完整集中均通过。失败三个既有变更／受保护执行测试文件不在本任务修复范围，不追加重跑、改断言或放宽超时。独立审查问题已按真实反例修正，但全量验收仍受本地失败阻断。顺序治理429文档／217Pack／99REQ／五Schema／10文件／34段冻结历史／Python69项及空白检查通过；实际CI尚待；仅在独立分支codex/phase-007-home-capability提交可审查成果，不提升正式候选或main。TASK-871保持独立分支a99b451、REQUEST_CHANGES及已耗尽的第3轮，原WIP保全。真实结果见同一[DEV-872](../development-log.md#记录-dev-872)。
+BLOCKED — 当前第3轮，已到MAX_ITERATIONS=3上限。目标29/29、真实Electron2/2、浏览器9/9、契约50/50及build／lint／typecheck通过；完整unit为1385通过／18失败／9既定跳过、2条runner RPC超时（1412项／195文件，1202.41秒），本项新增22项在完整集中均通过。失败三个既有变更／受保护执行测试文件不在本任务修复范围，不追加重跑、改断言或放宽超时。独立审查问题已按真实反例修正，但全量验收仍受本地失败阻断。顺序治理429文档／217Pack／99REQ／五Schema／10文件／34段冻结历史／Python69项及空白检查通过；f810实际CI治理／PG16通过但Windows首项原生90秒超时，后续静态／unit／contract未执行；最后第3轮仅用测试侧受控回包取代中间渲染假设，实际桌面2/2和受影响静态通过，生产及Vitest输入不变，原完整失败不重跑或清除。新提交实际CI尚待；仅在独立分支codex/phase-007-home-capability提交可审查成果，不提升正式候选或main。TASK-871保持独立分支a99b451、REQUEST_CHANGES及已耗尽的第3轮，原WIP保全。真实结果见同一[DEV-872](../development-log.md#记录-dev-872)。

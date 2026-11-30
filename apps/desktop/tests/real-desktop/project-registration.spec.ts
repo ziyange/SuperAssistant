@@ -1,4 +1,3 @@
-/* global document, MutationObserver */
 import { createAuditExport } from '@super-assistant/domain';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -25,6 +24,7 @@ globalThis.saHomeReads = {};
 const originalHandle = ipcMain.handle.bind(ipcMain);
 ipcMain.handle = (channel, handler) => originalHandle(channel, async (...args) => {
   const result = await handler(...args);
+  if (channel === 'task:list' && globalThis.saHomeReadGate) await globalThis.saHomeReadGate.promise;
   if (['task:list', 'decision:list', 'codex:registration'].includes(channel)) globalThis.saHomeReads[channel] = (globalThis.saHomeReads[channel] || 0) + 1;
   return result;
 });
@@ -95,23 +95,21 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
       const readCounts = () => second.app.evaluate(() => (globalThis as typeof globalThis & { saHomeReads: Record<string, number> }).saHomeReads);
       await expect.poll(async () => (await readCounts())['decision:list'] ?? 0).toBe(1);
       const previousReads = await readCounts();
-      await second.window.evaluate(() => {
-        const scope = globalThis as typeof globalThis & { saHomeRefresh?: Promise<void> };
-        const region = document.querySelector('[aria-label="能力与恢复概况"]');
-        if (!region) throw Error('Missing home status');
-        scope.saHomeRefresh = new Promise<void>(resolve => {
-          let loading = false;
-          const observer = new MutationObserver(() => {
-            const text = region.textContent ?? '';
-            if (text.includes('正在读取任务状态')) loading = true;
-            if (loading && text.includes('本次任务投影：1 项待对账，0 项取消中。')) { observer.disconnect(); resolve(); }
-          });
-          observer.observe(region, { subtree: true, characterData: true, childList: true });
-        });
+      await second.app.evaluate(() => {
+        const scope = globalThis as typeof globalThis & { saHomeReadGate?: { promise: Promise<void>; release: () => void } };
+        let release: () => void = () => {};
+        const promise = new Promise<void>(resolve => { release = resolve; });
+        scope.saHomeReadGate = { promise, release };
       });
       await home.getByRole('button', { name: '刷新只读状态' }).click();
+      await expect(home.getByText('正在读取任务状态，尚不能判断恢复情况。')).toBeVisible();
+      await expect(home.getByText('本次任务投影：1 项待对账，0 项取消中。')).toHaveCount(0);
+      await second.app.evaluate(() => {
+        const scope = globalThis as typeof globalThis & { saHomeReadGate?: { release: () => void } };
+        scope.saHomeReadGate?.release();
+        delete scope.saHomeReadGate;
+      });
       await expect.poll(readCounts).toEqual(Object.fromEntries(['task:list','decision:list','codex:registration'].map(channel => [channel, (previousReads[channel] ?? 0) + 1])));
-      await second.window.evaluate(async () => { await (globalThis as typeof globalThis & { saHomeRefresh: Promise<void> }).saHomeRefresh; });
       await expect(home.getByRole('button', { name: '刷新只读状态' })).toBeEnabled();
       await expect(home.getByText('本次任务投影：1 项待对账，0 项取消中。')).toBeVisible();
       expect(homeDatabase.serialize().equals(before)).toBe(true);
@@ -120,7 +118,14 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
       expect(homeDatabase.prepare('SELECT state, released_at FROM resource_leases').get()).toEqual({ state: 'ACTIVE', released_at: null });
       await expect(home.getByText(/正式授权执行尚未接通/)).toBeVisible();
       await expect(home.getByRole('button', { name: /重派|重试执行/ })).toHaveCount(0);
-    } finally { homeDatabase.close(); }
+    } finally {
+      await second.app.evaluate(() => {
+        const scope = globalThis as typeof globalThis & { saHomeReadGate?: { release: () => void } };
+        scope.saHomeReadGate?.release();
+        delete scope.saHomeReadGate;
+      });
+      homeDatabase.close();
+    }
 
     await second.window.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(second.window.getByRole('combobox', { name: '显示时区' })).toHaveValue('Asia/Shanghai');
