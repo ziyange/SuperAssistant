@@ -258,3 +258,14 @@ Function 错配夹具首次把两个相同名／版本目录放到同一 Agent�
 - 验证：从70f0f13独立开发，当前第2轮。基线2/2，首批32项缺失反例实际RED；目标33/33后，第1轮独立审查发现Legacy原Agent／Function及不可见字符缺口，六项新增反例实际失败后修正，并拆分注册表与Protected反例以避免其他坏记录遮蔽。第2轮目标43/43、零跳过，独立只读复核通过；生产build、lint、typecheck及Codex15源／16测试、DSH9源／12测试文件覆盖通过；真实Electron3/3（36.1秒）、浏览器10/10（11.8秒），实际截图已复核。完整unit只运行一次：195文件、1431项，1418通过／4失败／9项既定跳过，另有1条onTaskUpdate runner RPC超时（667.98秒）；本任务43项在完整集中全部通过，严格JSON汇总实际拒绝。失败均在未改动的artifact-ipc.test.ts：跨Project、跨Grant、无效checksum及Protected原身份重关联四项，触发原5秒门限，实际耗时12.811／22.065／15.673／21.598秒。该测试及Artifact生产模块与70f0基线无差异，保留其整库Buffer深比较，尚无证据证明唯一根因；不修改旧断言／超时或追加重跑。契约50/50、零跳过，合成WinCred创建／读取／重复拒绝／精确清理、自建进程树／假App Server和阻塞I/O有界停止均通过。顺序治理依次通过429文档、217份Task Pack、99REQ、五份Schema、18文件范围、34段冻结历史、Python69/69及空白检查；代码提交30dce09ac6ce751ae9f83bcb68119d95b61a5604（整树b14079c8232059b9d44eeb9f9b19dd0bde874d04）的两套实际CI已核对headSha，治理、Windows及PG16 job均success；日志为195文件、1431项，1422通过／9项既定跳过，contract50/50、真实Electron3/3（21.2秒）、PG16为13/13零跳过；442文件临时包完整性／启动／篡改拒绝／清理、合成凭据、自建进程树及I/O检查通过。即使远端成功也不清除本地四项失败和runner错误，不提升正式候选或main。f54e525已核对完整SHA，两套实际CI均success：Windows1403通过／9项既定跳过、contract50/50、桌面2/2、PG16为13/13，442文件打包及启动／篡改／清理、合成凭据、进程树／I/O检查通过；该结果不清除TASK-871／872本地阻断。
 - 证据：[精确范围与验收](tasks/TASK-873.md)、[f54e525治理](https://github.com/ziyange/SuperAssistant/actions/runs/46362471819)、[f54e525应用与PG16](https://github.com/ziyange/SuperAssistant/actions/runs/46362471837)。新证据统一保留项目忽略目录.superpowers/task873-evidence：red-final.json、review-red.json、target-round2-final.json、unit.log／json及unit-summary-check.json、contract.json、build-final.log、静态检查与两个适配器文件列表、真实Electron／浏览器日志和acceptance-history.png截图；夹具唯一性／合法插入顺序及类型修正期间的实际失败输出保留，不计为通过。显式437条来源均存在，renderer index-BkKWFfqz.js与生产构建一致；本地未重试旧打包下载，完整临时包／启动／篡改证据来自本分支实际CI，不等同可信安装或沙箱安全验收。原61份材料、各索引和正式分支指针保全通过。实际代码CI：[30dce09治理](https://github.com/ziyange/SuperAssistant/actions/runs/46371810592)、[30dce09应用及PG16](https://github.com/ziyange/SuperAssistant/actions/runs/46371810586)。后续仅证据回填，不追加产品或测试代码修复；该代码SHA的CI不冒充回填提交的CI。
 - 遗留：TASK-871保持a99b451、REQUEST_CHANGES和第3轮耗尽，TASK-872保持f54e525、BLOCKED及第3轮耗尽；不转入其代码或测试修正。正式执行／取消、完整验收修复和H1–H3及集中UI/UX仍未完成。
+## 记录 DEV-874
+
+- 任务：TASK-874
+- 日期：2026-11-30
+- 类型：阶段成果
+- 结论：PLANNED
+- 说明：按用户要求核对 main 合并资格、清理旧外部目录并统一主项目 Git 分支管理。最新分支仍有本地门禁阻断，不合并 main；目录清理独立执行。
+- 验证状态：PLANNED
+- 验证：当前第1轮。远程main实际仍为8b9f710；70f0f13旧CI及f675747最新CI均真实成功，但不能清除TASK-871／872第3轮耗尽及TASK-873四项本地超时／一条runner错误。已登记工作树四处，旧外部42目录无有效.git登记；两处仍有普通文件，完整归档与删除待完成。三个未合并成果引用已导入主项目.git，根八份用户资料未修改、未暂存。
+- 证据：[精确范围与操作边界](tasks/TASK-874.md)、[既有阻断](tasks/TASK-873.md)。忽略目录.superpowers/git-cleanup-20261130保存现场、归档与逐项校验依据。
+- 遗留：TASK-716／720脏工作树、TASK-789原WIP和根八份资料保留；本任务不修改应用代码，不解除871／872／873阻断或轮次，不代表H1–H3或UI/UX完成。

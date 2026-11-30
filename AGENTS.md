@@ -38,7 +38,7 @@ When sources disagree, the more specific active fact source wins. A conflict wit
 - Every implementation change must reference active `REQ-*` identifiers and one approved Task Pack.
 - Respect the Task Pack allowlist. Do not expand scope through interpretation or broad file patterns.
 - Side-effecting work requires an immutable approved Proposal or an explicitly approved repository Task Pack. Read-only queries do not.
-- Application work uses an isolated `codex/phase-00x-*` branch and task worktree. `TASK-000` is the one approved bootstrap exception on a new `main`.
+- Use `E:\Programs\Super Assistant` as the development workspace and isolate changes with `codex/*` branches in its `.git`. Preserve uncommitted and untracked files before switching branches. Keep existing dirty worktrees until their work is reviewed and preserved; create no new development worktrees or checkouts in external directories. The 2026-11-30 user instruction supersedes earlier task-worktree requirements for repository development; product execution worktrees remain governed by their own contracts.
 - Keep product, engineering, and execution facts synchronized before archiving a phase.
 - A nonterminal phase cannot archive until the following phase's Task Packs are approved. `PHASE-007` archives only with the accepted H3 completion statement and maintenance-handoff packs.
 
