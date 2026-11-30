@@ -79,7 +79,7 @@ Task投影合并多个Attempt，不是全部Attempt库存；检查时间不是�
 ## Execution Plan
 - [x] 基线页面检查；先写登记／检查／恢复和App刷新反例，观察RED。
 - [x] 在既有组件和App完成只读接线，同步UX事实；目标回归GREEN。
-- [ ] 构建、静态及完整应用门禁、真实桌面／浏览器、独立复核和顺序治理；同一记录提交成果与剩余限制。
+- [x] 构建、静态及完整应用门禁、真实桌面／浏览器、独立复核和顺序治理；同一记录提交成果与剩余限制。
 
 ## Current Gate
-BLOCKED — 当前第3轮，已到MAX_ITERATIONS=3上限。目标29/29、真实Electron2/2、浏览器9/9、契约50/50及build／lint／typecheck通过；完整unit为1385通过／18失败／9既定跳过、2条runner RPC超时（1412项／195文件，1202.41秒），本项新增22项在完整集中均通过。失败三个既有变更／受保护执行测试文件不在本任务修复范围，不追加重跑、改断言或放宽超时。独立审查问题已按真实反例修正，但全量验收仍受本地失败阻断。顺序治理429文档／217Pack／99REQ／五Schema／10文件／34段冻结历史／Python69项及空白检查通过；f810实际CI治理／PG16通过但Windows首项原生90秒超时，后续静态／unit／contract未执行；最后第3轮仅用测试侧受控回包取代中间渲染假设，实际桌面2/2和受影响静态通过，生产及Vitest输入不变，原完整失败不重跑或清除。新提交实际CI尚待；仅在独立分支codex/phase-007-home-capability提交可审查成果，不提升正式候选或main。TASK-871保持独立分支a99b451、REQUEST_CHANGES及已耗尽的第3轮，原WIP保全。真实结果见同一[DEV-872](../development-log.md#记录-dev-872)。
+BLOCKED — 当前第3轮，已到MAX_ITERATIONS=3上限。目标29/29、真实Electron2/2、浏览器9/9、契约50/50及build／lint／typecheck通过；完整unit为1385通过／18失败／9既定跳过、2条runner RPC超时（1412项／195文件，1202.41秒），本项新增22项在完整集中均通过。失败三个既有变更／受保护执行测试文件不在本任务修复范围，不追加重跑、改断言或放宽超时。独立审查问题已按真实反例修正，但全量验收仍受本地失败阻断。顺序治理429文档／217Pack／99REQ／五Schema／10文件／34段冻结历史／Python69项及空白检查通过；f810实际CI治理／PG16通过但Windows首项原生90秒超时，后续静态／unit／contract未执行；最后第3轮仅用测试侧受控回包取代中间渲染假设，实际桌面2/2和受影响静态通过，生产及Vitest输入不变，原完整失败不重跑或清除。最后代码10ce9dc7be7ee666f468021a76185b163bf990d2的[治理](https://github.com/ziyange/SuperAssistant/actions/runs/46360315763)及[应用／PG16](https://github.com/ziyange/SuperAssistant/actions/runs/46360315636)实际CI均成功，核对headSha；unit1403通过／9既定跳过、契约50/50、真实桌面2/2、PG16为13/13。但本地完整18项失败／2条runner错误继续阻断验收，禁止以远端成功擦除；仅在独立分支codex/phase-007-home-capability提交可审查成果，不提升正式候选或main。TASK-871保持独立分支a99b451、REQUEST_CHANGES及已耗尽的第3轮，原WIP保全。真实结果见同一[DEV-872](../development-log.md#记录-dev-872)。
