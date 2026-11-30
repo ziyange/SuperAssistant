@@ -103,7 +103,7 @@ Protected标题使用包含Task ID的明确占位文本，标示目标未读取�
 - [x] 已执行但未通过：真实桌面／浏览器、性能与完整应用及顺序治理，精确提交及实际CI，保留旧阻断。
 
 ## Current Gate
-第3轮本地应用验证完成，治理与当前SHA实际CI待执行，当前BLOCKED（MAX_ITERATIONS=3不变）。固定100项分页和按需进度已经实现；完整unit为197文件、1481通过／9既定跳过，contract50/50，build／lint／typecheck／非零Adapter覆盖、真实Electron4/4、浏览器12/12及原生合成检查均通过。独占10000任务遍历目录p95为134.7104ms、详情20.2291ms，读取字节不变。独立审查的四项Important在同轮一次集中修正后RED→GREEN，无再审查或新轮次；具体证据归并同一[DEV-875](../development-log.md#记录-dev-875)。原第2轮及TASK-871／872／873阻断均保留，当前不合并main。
+第3轮独立功能PASS（MAX_ITERATIONS=3不变），已验收候选为f59c0dd340ecc239927a0a4748353f3cf12a21b9。完整unit1481通过／9既定跳过、contract50/50、生产build／lint／typecheck／Adapter非零覆盖、真实Electron4/4、浏览器12/12、合成原生检查及完整顺序治理通过；参考规模目录p95为134.7104ms、详情20.2291ms。该SHA两套实际CI的治理／Windows／PG16均success，PG16为13/13零跳过；实际证据、首轮字段格式失败及修正归并同一[DEV-875](../development-log.md#记录-dev-875)。本次只回填结果，不追加实现修复或重置原轮次。TASK-871／872／873及原失败均保留，正式内部闭环尚未完成，不合并main；后续回填提交的CI不冒充当前已核对SHA的结果。
 
 ## 第3轮当前契约与精确执行计划
 
