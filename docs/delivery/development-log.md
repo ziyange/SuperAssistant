@@ -286,3 +286,15 @@ Function 错配夹具首次把两个相同名／版本目录放到同一 Agent�
 
 - 第3轮当前证据：项目忽略目录.superpowers/task875-evidence/round3保留build、初始lint失败、最后lint／typecheck、完整unit／contract及严格汇总、真实桌面／浏览器、Adapter非零文件列表、三个原生检查和最终benchmark；round3-red、round3-review-red及round3-review-green保留首次失败和集中修正结果。精确范围及当前契约仍见同一TASK-875；冻结输入、旧WIP、根八份资料和锁文件不变。
 - 遗留：最终f59c0dd候选已独立验收本项功能。本轮最初d1ba498应用CI成功而治理因必需“遗留”字段名被误改而失败，历史／Python步骤未运行；只恢复规范字段名后，完整本地治理和f59c0dd实际CI成功。原失败保留，不改门禁或追加源码修复轮次；本项仍为第3轮、MAX_ITERATIONS=3。此次仅回填已发生结果，本回填提交自己的CI在推送前仍为planned，不能冒充f59c0dd的运行。TASK-871／872第3轮耗尽、TASK-873历史失败及其阻断不变，未合并main。正式可信执行、整树取消、原Attempt恢复、Decision与同Task验收修复及H2／Team等内部闭环仍未验收；DSH与其他真实外部连通继续暂缓，集中UI/UX阶段保留在内部功能之后。
+
+## 记录 DEV-876
+
+- 任务：TASK-876
+- 日期：2026-11-30
+- 类型：阶段成果
+- 结论：BLOCKED
+- 说明：正式Decision内容原直接从无范围仓库返回，App跳过Protected不是IPC授权；原生审阅也遗漏不可变来源否决。现由主进程在一致只读事务先验证本地Owner、Task原Proposal／Grant来源、Decision父关联与Agent／Function目录，再读取问题，原生审阅复用同一边界。Protected及合法Legacy重关联矛盾不读取问题、不提示或写答案。合法Legacy多WorkItem／历史记录与完整问题保持。
+- 验证状态：BLOCKED
+- 验证：当前第2轮，MAX_ITERATIONS=3不重置；实现基线5392610只有TASK-875的两文件实际CI结果回填，应用字节与f59c0dd一致，本项不修改其实现或上限。首轮有效SQLite反例17失败／5对照通过；非法状态和直接改绑定被既有数据库约束拒绝，保留约束及原输出，再以注册表先于生产行的合法保留身份布局验证否决。目标44/44、旧正式Electron构建的跨Owner get／list反例实际失败；首次事务返回字面量类型推断编译失败，补明确返回类型后通过。唯一独立只读审查无可操作发现；首轮完整unit为198文件、1509通过／9既定skip（583.84秒），contract50/50，桌面5/5。随后自查用实际domain createDecision发现多行、长问题及组合emoji误套原生限制，三项真实RED后归入同项一次集中修正，不重派审查。只读保留完整合法问题，原生确认原1000字符／控制符规则不变。最终目标47/47，完整unit198文件1521项为1512通过／9既定skip、零失败（598.07秒），contract50/50、零skip，严格逐项JSON汇总通过；生产build、lint、全部typecheck及Codex15源／16测试、DSH9源／12测试实际文件覆盖通过。最终真实Electron5/5（39.6秒）、浏览器12/12，正式preload完整长篇中文／换行／组合字符、外部拒绝、两次重启与读前后数据库字节一致；最终截图已复核。合成WinCred、自有进程树／假App Server及阻塞I/O压力检查通过。当前顺序治理与新SHA实际CI尚待执行，不计最终验收或合并。
+- 证据：[精确范围与验收](tasks/TASK-876.md)、[正式内容守卫](../../apps/desktop/src/main/decision-ipc.ts)、[原生审阅复用](../../apps/desktop/src/main/native-decision-resolution.ts)、[SQLite反例与兼容性](../../apps/desktop/tests/main/decision-scope.test.ts)、[正式Electron流程](../../apps/desktop/tests/real-desktop/decision-scope.spec.ts)。项目忽略目录.superpowers/task876-evidence保留red／red-valid、数据库约束拒绝、首轮目标与完整unit／contract、旧构建Electron RED、唯一审查及实际domain兼容性探针；round2保留三项兼容性RED、47项目标和最终build／lint／typecheck、完整报告与严格汇总、桌面／浏览器截图、Adapter文件列表及原生结果。首轮通过不冒充修正后最终源码结果，源码修改后才运行第二次完整门禁，未提高超时／删除断言／增加skip。
+- 遗留：当前候选尚待完整顺序治理、精确提交及实际CI；后续只回填该候选真实结果，不重新执行已耗尽旧任务。TASK-871／872第3轮耗尽、TASK-873原失败及阻断保留，TASK-875已验收f59c0dd且保持其第3轮。正式可信执行／整树取消／原Attempt恢复、结构化上游Decision恢复与同Task验收修复、H2／Team等内部闭环尚未完成；本项不是全局RBAC或H1–H3验收。DSH和其他真实外部连通继续暂缓，集中UI/UX阶段保留，main未合并。八份用户资料、旧工作树、锁文件和三份冻结输入保持，不自动暂存。

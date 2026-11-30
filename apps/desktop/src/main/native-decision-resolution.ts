@@ -3,9 +3,11 @@ import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import type { SqliteDecisionRepository } from '@super-assistant/persistence';
 import { findLocalWorkspace } from './local-workspace.js';
+import { LocalDecisionCatalog } from './decision-ipc.js';
 
 export type NativeDecisionContext = Readonly<{ decisionId: string; taskId: string; project: string; goal: string; question: string; level: 'L3' | 'L4' }>;
 export type DecisionReviewStatus = 'RECORDED' | 'DISMISSED' | 'UNAVAILABLE';
+type DecisionSnapshot={view:NativeDecisionContext;binding:readonly unknown[]};
 
 function safeText(value: unknown, limit: number): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= limit && value.trim() === value
@@ -37,7 +39,10 @@ export class NativeDecisionResolution {
     } catch { return 'UNAVAILABLE'; } finally { activePrompt = false; }
   }
 
-  private snapshot(decisionId: string): { view: NativeDecisionContext; binding: readonly unknown[] } | null {
+  private snapshot(decisionId: string): DecisionSnapshot | null {
+    return this.db.transaction(():DecisionSnapshot|null=>{
+    const decision=new LocalDecisionCatalog(this.db).get(decisionId);
+    if(!decision||decision.status!=='OPEN')return null;
     const workspace = findLocalWorkspace(this.db);
     if (!workspace) return null;
     const rows = this.db.prepare(`
@@ -57,5 +62,6 @@ export class NativeDecisionResolution {
     return { view: { decisionId: row.decision_id, taskId: row.task_id, project: row.project, goal: row.goal, question: row.question, level: row.level },
       binding: [row.fingerprint, row.workspace_id, row.project_id, row.work_item_id, row.attempt_id, row.request_id, row.idempotency_key,
         row.authorization_grant_id, row.proposal_version_id, row.digest, row.agent_id, row.function_id] };
+    })();
   }
 }

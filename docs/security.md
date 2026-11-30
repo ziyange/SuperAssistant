@@ -653,4 +653,6 @@ TASK-873 正式acceptance:list主进程派生本地Workspace，不信任Renderer
 
 TASK-875 正式 Task 目录仅返回主进程派生的本地 Owner Workspace，Renderer 不能传 Actor／Workspace／SQL。原不可变 Protected 身份即使改关联合法 Legacy Proposal／Grant 仍否决，另一绑定占用原 Grant／WorkItem／Attempt 亦拒绝。受保护卡片是只读元数据，App 不自动拉取其 Decision，隐藏排队撤回；这些展示规则不构成新的执行权限或全局 Team RBAC 验收。
 
+TASK-876 对正式 decision:get／list 及原生审阅复用本地Owner与不可变Task来源守卫，不能依赖App过滤。先验证Decision的Workspace／Project／Task／WorkItem及Agent／Function归属，再读取问题；坏行使整批拒绝，未知或外部身份不返回内容。Protected及原绑定矛盾不能改关联Legacy后获得内容或原生提示。原生答案仍须经原有对话重读、Grant／Lease及原Attempt事务，不新增上游恢复或执行许可。
+
 TASK-875 第3轮仅放行规范afterTaskId作为目录续读锚点，页长固定100，Renderer不能抬高limit或指定范围。每页仍验证全部本地Task及原不可变身份；坏的未展示记录也整页拒绝。跨范围／未知／失效锚点拒绝，get仍重新验证当前Scope；分页、加载进度均不写Grant／Lease／回执，不提供执行或取消许可。

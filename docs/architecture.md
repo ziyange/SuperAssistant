@@ -279,3 +279,6 @@ TASK-875 正式桌面 task:get／task:list 使用 LocalTaskCatalog，在同一 S
 TASK-875 第3轮按用户批准采用固定100项目录页与按需进度：LocalTaskCatalog先验证全部本地身份，再用readPage投影选中ID，附总数与nextTaskId。既有task:get仍提供最近100条安全活动；目录activitiesLoaded=false，详情为true。复用原IPC通道与事务，不新增持久状态或授权源，外部真实连通继续后置。
 
 同页的decisionTaskIds为全部本地Legacy目录中已验证Decision归属的Task ID集合，不受展示页限制，只传ID，不读取问题内容；App据此保持首页待决事项可发现。Protected及其他Workspace均不参与自动内容读取。孤立或错配的本地Decision归属使整页拒绝，不能冒充无待决。
+
+TASK-876 将正式 Decision 内容读取接入主进程 LocalDecisionCatalog。它在一致只读事务中先验证本地Owner、Task原来源及Decision父关联，再读取问题；原生审阅复用同一内容边界。低层Decision仓库仍服务内部事务，不作为正式IPC读取授权。Protected内容不经此Legacy端口解密或投影，答复记录仍不是执行恢复。
+只读端口保留合法Legacy问题的完整长文本、换行与正常Unicode组合字符，不将原生确认的文本上限当作读取权限；原生确认原有1000字符和控制符规则继续独立执行，内容可读不等于答案可批准。

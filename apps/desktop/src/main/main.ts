@@ -1,4 +1,5 @@
 import { LocalTaskCatalog } from './task-ipc.js';
+import { LocalDecisionCatalog } from './decision-ipc.js';
 import { LocalTaskAcceptance } from './acceptance-ipc.js';
 import { LocalDisplaySettings } from './display-settings-ipc.js';
 import { LocalAuditExports } from './audit-export-ipc.js';
@@ -61,7 +62,7 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
   const onboardingPort = new SqliteOnboardingRepository(database);
   const taskPort = new LocalTaskCatalog(database);
   const artifactPort = new LocalTaskArtifacts(database);
-  const decisionPort = new SqliteDecisionRepository(database);
+  const decisionPort = new LocalDecisionCatalog(database);
   const decisionReview = new NativeDecisionResolution(database, new SqliteDecisionRepository(database, () => 'local-owner'), async context => {
     const parent = applicationWindow;
     if (!parent || parent.isDestroyed()) return null;
