@@ -270,3 +270,15 @@ Function 错配夹具首次把两个相同名／版本目录放到同一 Agent�
 - 验证：当前第1轮。旧目录42个残留子目录、65301个普通文件（1313964626字节）、7275个目录、192个重解析点已完整清点；普通文件全部进入435703360字节ZIP，ZIP每项SHA256及删除前现场完整二次比对通过，零普通文件排除。归档SHA256为b84f6ed730b4130d0db17ed0cb87c5c14a2edf5f166df065ed860c9340313514。原绝对目标及父目录无重解析，确认无已登记Git工作树占用；先用自建junction验证仅unlink而目标sentinel保留，再移除192个链接本身，最终原目录不存在。原61份资料SHA、三处旧工作树内容与指针、空暂存区及根八份用户资料保全通过。12个验证副本分支尖端均可从主项目.git分支到达，三个未合并成果分别保持a99b451／f54e525／f675747。干净验证副本已依序通过430文档、218份Pack、99REQ、五Schema、精确3文件、34段冻结历史及Python69/69（60.458秒）；规范化后受影响文档／范围／空白检查再次复核。产品、测试和全部冻结输入与f675747相同，本地main及已核对远程main均为8b9f710。
 - 证据：[精确范围与操作边界](tasks/TASK-874.md)、[既有应用阻断](tasks/TASK-873.md)、[开发规则](../../AGENTS.md)。项目忽略目录.superpowers/git-cleanup-20261130保留external-worktrees.zip、external-manifest.json、archive-verification.json、deletion-result.json、git-ref-preservation.json、完整治理及末行CR原输出、最终复核和61份资料保全依据；完整校验完成后仅结束本次自建的冗余只读校验进程，未终止未知进程。
 - 遗留：未满足当前应用合并门禁，未合并或推送main；TASK-716／720脏工作树、TASK-789原WIP和根八份用户资料保留，后者仍未跟踪且未暂存。已有验证环境只用于核验，不作为后续开发主目录。本次没有产品或测试变更，没有重跑旧应用失败，也没有本次维护提交的远程CI或新H1–H3证据；正式用户闭环、真实可信安装、H2／H3与集中UI/UX仍待完成。
+
+## 记录 DEV-875
+
+- 任务：TASK-875
+- 日期：2026-11-30
+- 类型：阶段成果
+- 结论：BLOCKED
+- 说明：正式Task目录原本跨Owner且漏掉Protected任务。现从唯一local-owner Workspace派生范围，同一只读事务批量验证原Proposal／Grant／WorkItem／Attempt关联，再显示完整Legacy目录与Protected原Attempt元数据。受保护内容未读取，登记取消保持对账，登记成功不代表验收；页面不自动读取Protected Decision或提供排队撤回。
+- 验证状态：BLOCKED
+- 验证：从d207bed主目录分支开始，当前第2轮。基线9/9；有效SQLite夹具首轮22项真实失败、3项对照通过，正式App撤回入口反例失败。目标及共享守卫回归114项通过后，独立审查发现非法状态透传、已登记Attempt的NULL身份及平局断言盲点；新增3项失败／3项对照通过后修正，完整目标121/121、零跳过。第2轮只读复核未见新的权限、状态或排序问题。最新最终生产build、lint和所有工作区typecheck通过；完整unit／contract仍在执行，最后活动SQL范围映射需以该完整结果为准。正式Electron4/4、浏览器11/11通过，最终main查询变动后桌面仍需复核。10k Task／100k Activity完整目录的初测p95为6008ms，消除最新Attempt逐行相关子查询后约0.4–0.75秒，仍未达200ms，明确失败；最后独占测量及完整门禁待收尾。参考数据为100 Project／100 Agent、Task登记QUEUED而Attempt为SUCCEEDED，不代表大量COMPLETED验收证据分布、完整REQ-091或参考机整体验收。
+- 证据：[精确范围与方案](tasks/TASK-875.md)。忽略目录.superpowers/task875-evidence保留基线、red／review-red、目标回归、review.json、各次SQL计时／规模失败、真实桌面／浏览器截图、最终构建／静态检查及完整unit／contract实际输出；当前提交实际远端CI为PLANNED。继承f675747两套实际CI已再次核对完整SHA与success，仅为旧基线证据，不能替代本次验证。
+- 遗留：200ms目录性能未达，未完成的完整门禁不报绿；TASK-871／872第3轮耗尽、TASK-873第2轮BLOCKED及其原失败保留，不修改旧比较／超时或重跑原失败来解锁。未合并main，正式执行／取消、完整验收修复、Team／DSH、H2／H3与集中UI/UX仍待完成。八份用户资料、原脏工作树、锁文件和三份冻结输入保持不变。

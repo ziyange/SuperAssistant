@@ -544,3 +544,5 @@ Proposal-digest uniqueness makes quorum issuance single-shot. No table accepts
 a credential value or bearer token.
 
 TASK-873 验收历史通过本地Owner一致读范围及既有不可变来源守卫，只返回最近100条登记元数据与截断标志；先验证101条候选的Evidence／WorkItem／Attempt／Artifact、Project／Grant及生产Agent／Function关联，Legacy另与不可变Proposal固定的原Agent／Function逐项核对，矛盾或缺失关联整份拒绝。Protected原绑定否决合法Legacy重关联；不读凭据、不认证Protected envelope或产物内容／当前基线，不生成当前Task验收状态或任何写入。
+
+TASK-875 Task 目录沿用 tasks、proposal_authority_refs、protected_proposal_bindings 与 protected_execution_bindings；不存在新增授权缓存或并行状态表。批量守卫保留原 Task／Grant／WorkItem／Attempt 绑定否决，Workspace WHERE 与 LEFT JOIN 保证坏本地身份不会被筛掉。Protected 元数据只接受原 WorkItem／Attempt 和注册头，既不读取 protected_payloads 内容，也不认证 envelope、回执或终止。

@@ -302,8 +302,8 @@
       "kind": "build"
     },
     {
-      "from": "apps/desktop/dist/renderer/assets/index-BkKWFfqz.js",
-      "to": "dist/renderer/assets/index-BkKWFfqz.js",
+      "from": "apps/desktop/dist/renderer/assets/index-DJ8Za-Bh.js",
+      "to": "dist/renderer/assets/index-DJ8Za-Bh.js",
       "kind": "build"
     },
     {

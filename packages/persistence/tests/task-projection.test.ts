@@ -69,3 +69,22 @@ test('never-started sibling does not mask failure; activity is read from the mat
     expect(read.list()).toEqual([read.get('task-1')]);
   } finally {db.close();}
 });
+
+test('scoped projection restricts both Task and activity while preserving the legacy query',()=>{
+ const db=createFoundationDatabase(':memory:');try{
+  seedTask(db,'UNKNOWN');const query=new SqliteTaskProjectionQuery(db);
+  db.prepare('INSERT INTO activity_history VALUES(?,?,?,?,?,?,?,?)').run('own','workspace-1','project-1','task-1','attempt-1',1,'EXECUTION_STARTED','2026-08-13');
+  const before=db.serialize();expect(query.readScoped('foreign')).toEqual([]);expect(query.readScoped('workspace-1','unknown')).toEqual([]);
+  expect(query.readScoped('workspace-1','task-1')).toEqual([query.get('task-1')]);expect(query.readScoped('workspace-1')[0]?.activity).toEqual(['Execution started']);
+  expect(query.list()).toEqual(query.readScoped('workspace-1'));expect(db.serialize().equals(before)).toBe(true);
+ }finally{db.close();}
+});
+
+test('scoped activity aggregation keeps the latest 100 safe labels in chronological order',()=>{
+ const db=createFoundationDatabase(':memory:');try{
+  seedTask(db,'UNKNOWN');const save=db.prepare('INSERT INTO activity_history VALUES(?,?,?,?,?,?,?,?)');
+  for(let n=1;n<=101;n++)save.run('event-'+n,'workspace-1','project-1','task-1','attempt-1',n,n%2?'EXECUTION_STARTED':'EXECUTION_COMPLETED','2026-08-13');
+  const labels=new SqliteTaskProjectionQuery(db).readScoped('workspace-1')[0]?.activity;
+  expect(labels).toEqual(Array.from({length:100},(_,n)=>(n+2)%2?'Execution started':'Execution completed'));
+ }finally{db.close();}
+});

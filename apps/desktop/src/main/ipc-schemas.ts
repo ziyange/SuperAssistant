@@ -62,7 +62,7 @@ export function validateRequest(value: unknown): IpcRequest {
   if (value.channel === 'proposal:preflight' && hasOnlyKeys(value.payload, ['approved', 'current']) && isRecord(value.payload.approved) && isRecord(value.payload.current)) {
     return { channel: 'proposal:preflight', payload: { approved: value.payload.approved, current: value.payload.current } };
   }
-  if (value.channel === 'task:get' && hasOnlyKeys(value.payload, ['taskId']) && typeof value.payload.taskId === 'string' && value.payload.taskId.length > 0 && value.payload.taskId.length <= 128) {
+  if (value.channel === 'task:get' && hasOnlyKeys(value.payload, ['taskId']) && typeof value.payload.taskId === 'string' && /^[a-z0-9_-]{1,128}$/i.test(value.payload.taskId)) {
     return { channel: 'task:get', payload: { taskId: value.payload.taskId } };
   }
   if (value.channel === 'task:list' && Object.keys(value.payload).length === 0) {

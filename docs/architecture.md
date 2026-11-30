@@ -273,3 +273,5 @@ Breaking changes require additive-read/dual-read migration, explicit deprecation
 The desktop main-process lease supervisor is a separately constructed component
 over a lease port and ownership predicate. It is not yet connected to a live
 worker or application startup; its timer alone provides no process fencing.
+
+TASK-875 正式桌面 task:get／task:list 使用 LocalTaskCatalog，在同一 SQLite 只读事务中从 local-owner 唯一活动 Workspace 派生范围、批量验证现有来源与不可变 Protected 身份，再调用 readScoped 投影。低层 SqliteTaskProjectionQuery 的原 get／list 不是授权边界，保留旧内部语义。无本地 Workspace 返回空；锁定／歧义或坏本地关联整批拒绝。历史暂停／归档不影响合法元数据读取。

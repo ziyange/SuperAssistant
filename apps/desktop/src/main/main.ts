@@ -1,3 +1,4 @@
+import { LocalTaskCatalog } from './task-ipc.js';
 import { LocalTaskAcceptance } from './acceptance-ipc.js';
 import { LocalDisplaySettings } from './display-settings-ipc.js';
 import { LocalAuditExports } from './audit-export-ipc.js';
@@ -12,7 +13,7 @@ import { createReadStream } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import type Database from 'better-sqlite3';
-import { createFoundationDatabaseAsync, SqliteDecisionRepository,  SqliteMonitoringStatusRepository, SqliteOnboardingRepository, SqliteTaskProjectionQuery } from '@super-assistant/persistence';
+import { createFoundationDatabaseAsync, SqliteDecisionRepository,  SqliteMonitoringStatusRepository, SqliteOnboardingRepository } from '@super-assistant/persistence';
 import { codexDiscoveryEnvironment, createAppServerDiscoverySupervisor, createReadOnlyCodexLaunch, terminateProcessTree } from '@super-assistant/codex-adapter';
 import { routeIpc } from './ipc-router.js';
 import { createWindowOptions, isAllowedNavigation, isTrustedIpcSender } from './window-policy.js';
@@ -58,7 +59,7 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
   const localDatabase = database;
   recoverLocalStartup(localDatabase);
   const onboardingPort = new SqliteOnboardingRepository(database);
-  const taskPort = new SqliteTaskProjectionQuery(database);
+  const taskPort = new LocalTaskCatalog(database);
   const artifactPort = new LocalTaskArtifacts(database);
   const decisionPort = new SqliteDecisionRepository(database);
   const decisionReview = new NativeDecisionResolution(database, new SqliteDecisionRepository(database, () => 'local-owner'), async context => {

@@ -4,7 +4,7 @@ import { projectTask, type TaskProjection } from '@super-assistant/domain';
 
 // Read-only guard: recovery and display have no authority to accept work.
 // Only inspect evidence for a Task that was actually finalized.
-const completedWithEvidence = `CASE WHEN t.state = 'COMPLETED' AND ea.state = 'SUCCEEDED' THEN
+const completedWithEvidence = `CASE WHEN pv.proposal_version_id IS NOT NULL AND t.state = 'COMPLETED' AND ea.state = 'SUCCEEDED' THEN
   NOT EXISTS (SELECT 1 FROM decisions d WHERE d.task_id=t.task_id AND d.status='OPEN')
   AND NOT EXISTS (
     SELECT 1 FROM work_items item WHERE item.task_id=t.task_id
@@ -31,20 +31,30 @@ export class SqliteTaskProjectionQuery {
   get(taskId: string): TaskProjection | null { return this.read(taskId)[0] ?? null; }
   list(): readonly TaskProjection[] { return this.read(); }
 
+  // Workspace filtering is a query facility, not an authorization decision.
+  readScoped(workspaceId: string, taskId?: string): readonly TaskProjection[] {
+    return this.database.transaction(() => this.snapshot(taskId, workspaceId))();
+  }
+
   private read(taskId?: string): TaskProjection[] {
     return this.database.transaction(() => this.snapshot(taskId))();
   }
 
-  private snapshot(taskId?: string): TaskProjection[] {
-    const rows = this.database.prepare(`SELECT t.task_id, wi.work_item_id, p.name AS project_name, a.name AS agent_name, pv.objective,
+  private snapshot(taskId?: string, workspaceId?: string): TaskProjection[] {
+    const predicates=[...(taskId===undefined?[]:['t.task_id=?']),...(workspaceId===undefined?[]:['t.workspace_id=?'])];
+    const parameters=[...(taskId===undefined?[]:[taskId]),...(workspaceId===undefined?[]:[workspaceId])];
+    const filter=predicates.length?predicates.join(' AND ')+' AND ':'';
+    const rows = this.database.prepare(`WITH latest_attempts AS (
+      SELECT ea.*,max(ea.created_at) OVER(PARTITION BY ea.work_item_id) AS latest_at
+      FROM execution_attempts ea JOIN work_items selected_item ON selected_item.work_item_id=ea.work_item_id
+      JOIN tasks t ON t.task_id=selected_item.task_id ${predicates.length?'WHERE '+predicates.join(' AND '):''}
+    ) SELECT t.task_id, wi.work_item_id, p.name AS project_name, a.name AS agent_name, pv.objective,
       ea.state AS attempt_state, t.created_at, ${completedWithEvidence} AS completed_with_evidence
-      FROM tasks t JOIN proposal_versions pv ON pv.proposal_version_id=t.proposal_version_id
+      FROM tasks t ${workspaceId===undefined?'JOIN':'LEFT JOIN'} proposal_versions pv ON pv.proposal_version_id=t.proposal_version_id
       JOIN projects p ON p.project_id=t.project_id AND p.workspace_id=t.workspace_id
       JOIN work_items wi ON wi.task_id=t.task_id JOIN agents a ON a.agent_id=wi.agent_id AND a.workspace_id=t.workspace_id
-      LEFT JOIN execution_attempts ea ON ea.work_item_id=wi.work_item_id
-      WHERE ${taskId===undefined?'':'t.task_id=? AND '}(ea.attempt_id IS NULL OR NOT EXISTS (
-        SELECT 1 FROM execution_attempts newer WHERE newer.work_item_id=wi.work_item_id AND newer.created_at>ea.created_at
-      )) ORDER BY t.created_at DESC,t.task_id,wi.work_item_id,ea.attempt_id`).all(...(taskId===undefined?[]:[taskId])) as Record<string,unknown>[];
+      LEFT JOIN latest_attempts ea ON ea.work_item_id=wi.work_item_id
+      WHERE ${filter}(ea.attempt_id IS NULL OR ea.created_at=ea.latest_at) ORDER BY t.created_at DESC,t.task_id,wi.work_item_id,ea.attempt_id`).all(...parameters,...parameters) as Record<string,unknown>[];
     const groups=new Map<string,Record<string,unknown>[]>();
     for (const row of rows) {
       const id=String(row.task_id), group=groups.get(id);
@@ -53,17 +63,20 @@ export class SqliteTaskProjectionQuery {
     if (!groups.size) return [];
     const activity=new Map<string,string[]>();
     // Only expose product event labels; never project raw provider output.
-    const recent=this.database.prepare(`SELECT task_id,label FROM (
+    const recent=this.database.prepare(`WITH valid_attempts AS MATERIALIZED (
+      SELECT a.attempt_id,wi.task_id,t.workspace_id,t.project_id FROM execution_attempts a
+      JOIN work_items wi ON wi.work_item_id=a.work_item_id JOIN tasks t ON t.task_id=wi.task_id
+      ${predicates.length?'WHERE '+predicates.join(' AND '):''}
+    ) SELECT task_id,json_group_array(label ORDER BY seq DESC) AS labels FROM (
       SELECT h.task_id,CASE h.event_type WHEN 'EXECUTION_STARTED' THEN 'Execution started'
         WHEN 'EXECUTION_COMPLETED' THEN 'Execution completed' WHEN 'EXECUTION_FAILED' THEN 'Execution failed'
         ELSE 'Activity recorded' END AS label,
         row_number() OVER(PARTITION BY h.task_id ORDER BY h.occurred_at DESC,h.sequence DESC,h.activity_id DESC) AS seq
-      FROM activity_history h JOIN tasks t ON t.task_id=h.task_id AND t.workspace_id=h.workspace_id AND t.project_id=h.project_id
-      JOIN execution_attempts a ON a.attempt_id=h.attempt_id JOIN work_items wi ON wi.work_item_id=a.work_item_id AND wi.task_id=t.task_id
-      ${taskId===undefined?'':'WHERE t.task_id=?'}
-    ) WHERE seq<=100 ORDER BY task_id,seq DESC`).iterate(...(taskId===undefined?[]:[taskId])) as Iterable<{task_id:string;label:string}>;
+      FROM activity_history h JOIN valid_attempts a ON a.attempt_id=h.attempt_id AND a.task_id=h.task_id
+        AND a.workspace_id=h.workspace_id AND a.project_id=h.project_id
+    ) WHERE seq<=100 GROUP BY task_id`).iterate(...parameters) as Iterable<{task_id:string;labels:string}>;
     for (const event of recent) {
-      const labels=activity.get(event.task_id); if (labels) labels.push(event.label); else activity.set(event.task_id,[event.label]);
+      activity.set(event.task_id,JSON.parse(event.labels) as string[]);
     }
     return Array.from(groups.entries(), ([id,group])=>{
       const views=group.map(row=>({...this.toProjection(row),activity:activity.get(id)??[]}));
@@ -83,6 +96,6 @@ export class SqliteTaskProjectionQuery {
   }
 
   private toProjection(row: Record<string, unknown>): TaskProjection {
-    return projectTask({ taskId: String(row.task_id), goal: String(row.objective), projectName: String(row.project_name), agentName: String(row.agent_name), updatedAt: String(row.created_at), attemptState: row.attempt_state ? String(row.attempt_state) : 'CREATED', completedWithEvidence: row.completed_with_evidence === 1, cancellation: 'NONE', activity: [] });
+    return projectTask({ taskId: String(row.task_id), goal: row.objective===null?'':String(row.objective), projectName: String(row.project_name), agentName: String(row.agent_name), updatedAt: String(row.created_at), attemptState: row.attempt_state ? String(row.attempt_state) : 'CREATED', completedWithEvidence: row.completed_with_evidence === 1, cancellation: 'NONE', activity: [] });
   }
 }

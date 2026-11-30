@@ -7,7 +7,7 @@ import { useState } from 'react';
 import type { IpcResponse } from '../shared/ipc-contract.js';
 import { TaskDetail, type TaskDetailModel } from './task-detail.js';
 
-export interface TaskCard extends TaskDetailModel { taskId: string; updatedAt: string; }
+export interface TaskCard extends TaskDetailModel { protectedMetadataOnly?: true; recordedAttemptState?: string; taskId: string; updatedAt: string; }
 
 export function TaskCenter({ tasks, onQueuedCancelled, cancelQueuedTask, readHistory, readArtifacts, readAcceptance }: Readonly<{ tasks: readonly TaskCard[]; readAcceptance?: ((taskId: string) => Promise<IpcResponse>) | undefined; readArtifacts?: ((input: { taskId: string }) => Promise<IpcResponse>) | undefined; readHistory?: ((input: { taskId: string }) => Promise<IpcResponse>) | undefined; onQueuedCancelled?: (taskId: string) => void; cancelQueuedTask?: ((taskId: string) => Promise<IpcResponse>) | undefined }>) {
   const [pending, setPending] = useState<string | null>(null);
@@ -31,7 +31,7 @@ export function TaskCenter({ tasks, onQueuedCancelled, cancelQueuedTask, readHis
   }
   return <section aria-label="Task Center"><h2>Task Center</h2>{notice && <p role="status">{notice}</p>}{tasks.length === 0
     ? <p>No Tasks yet.</p>
-    : tasks.map(task => <article key={task.taskId}><p><DisplayTimestamp value={task.updatedAt}/></p><TaskDetail task={task} artifacts={<TaskArtifactsReader key={task.taskId} taskId={task.taskId} readArtifacts={readArtifacts} />} /><TaskHistoryReader key={task.taskId} taskId={task.taskId} readHistory={readHistory} /><TaskAcceptanceReader taskId={task.taskId} readAcceptance={readAcceptance} />
-        {task.state === 'QUEUED' && cancel && <button type="button" disabled={pending !== null} onClick={() => void cancelQueued(task.taskId)}>Cancel queued task</button>}
+    : tasks.map(task => <article key={task.taskId}><p><DisplayTimestamp value={task.updatedAt}/></p>{task.protectedMetadataOnly && <><p>仅显示受保护任务的只读元数据；目标未读取，运行权限、终止与验收尚未验证。</p><p>记录状态：{task.recordedAttemptState}</p></>}<TaskDetail task={task} artifacts={<TaskArtifactsReader key={task.taskId} taskId={task.taskId} readArtifacts={readArtifacts} />} /><TaskHistoryReader key={task.taskId} taskId={task.taskId} readHistory={readHistory} /><TaskAcceptanceReader taskId={task.taskId} readAcceptance={readAcceptance} />
+        {!task.protectedMetadataOnly && task.state === 'QUEUED' && cancel && <button type="button" disabled={pending !== null} onClick={() => void cancelQueued(task.taskId)}>Cancel queued task</button>}
       </article>)}</section>;
 }

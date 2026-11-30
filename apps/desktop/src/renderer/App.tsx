@@ -136,6 +136,7 @@ export function App() {
       setTaskRead('READY');
       try {
         const groups = await Promise.all(cards.map(async task => {
+          if (task.protectedMetadataOnly === true) return [];
           const result = await api.listDecisions(task.taskId);
           if (!('decisions' in result)) throw new Error('DECISION_READ_UNAVAILABLE');
           return result.decisions;
