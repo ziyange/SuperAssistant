@@ -2,7 +2,7 @@
 import type Database from 'better-sqlite3';
 import { SqliteResourceLeaseRepository } from '@super-assistant/persistence';
 import type { QueuedCancellationStatus } from '../shared/ipc-contract.js';
-import { findLocalWorkspace } from './local-workspace.js';
+import { findLocalWorkspace, requireLocalTaskAuthority } from './local-workspace.js';
 
 interface Snapshot {
   task_id: string; work_item_id: string; attempt_id: string; message_id: string; lease_id: string; fencing_token: number;
@@ -55,6 +55,10 @@ export class QueuedTaskCancellation {
   private snapshot(taskId: string): Snapshot | undefined {
     const workspace = findLocalWorkspace(this.db);
     if (!workspace) return undefined;
+    // Both reads must veto immutable production identities before prompting,
+    // returning a recorded terminal result, or attempting generic updates.
+    const authority=requireLocalTaskAuthority(this.db,workspace,taskId,'QUEUED_CANCELLATION_AUTHORITY_CONFLICT');
+    if(authority.source_kind!=='LEGACY')return undefined;
     const row = this.db.prepare(`
       SELECT t.task_id, w.work_item_id, a.attempt_id, o.message_id, l.lease_id, l.fencing_token, o.payload_json,
         t.state AS task_state, w.state AS work_state, a.state AS attempt_state, o.state AS outbox_state, l.state AS lease_state
@@ -64,6 +68,8 @@ export class QueuedTaskCancellation {
       JOIN authorization_grants g ON g.grant_id = t.authorization_grant_id AND g.proposal_version_id = p.proposal_version_id
         AND g.proposal_digest = p.digest AND g.actor_id = 'local-owner' AND g.status = 'CONSUMED'
       JOIN work_items w ON w.task_id = t.task_id AND w.agent_id = p.agent_id AND w.function_id = p.function_id
+      JOIN agents producer ON producer.agent_id=w.agent_id AND producer.workspace_id=t.workspace_id
+      JOIN functions function ON function.function_id=w.function_id AND function.agent_id=producer.agent_id
       JOIN execution_attempts a ON a.work_item_id = w.work_item_id
       JOIN outbox o ON o.attempt_id = a.attempt_id AND o.message_id = 'outbox:' || a.attempt_id
         AND o.message_type = 'start' AND o.idempotency_key = a.idempotency_key AND o.request_id = a.request_id AND o.claim_token IS NULL
@@ -73,12 +79,14 @@ export class QueuedTaskCancellation {
         AND NOT EXISTS (SELECT 1 FROM execution_attempts AS other WHERE other.work_item_id = w.work_item_id AND other.attempt_id <> a.attempt_id)
         AND NOT EXISTS (SELECT 1 FROM outbox AS other WHERE other.attempt_id = a.attempt_id AND other.message_id <> o.message_id)
         AND NOT EXISTS (SELECT 1 FROM resource_leases AS other WHERE other.attempt_id = a.attempt_id AND other.lease_id <> l.lease_id)
+        AND NOT EXISTS (SELECT 1 FROM protected_execution_bindings AS binding WHERE binding.lease_id = l.lease_id)
         AND (l.state = 'RELEASED' OR NOT EXISTS (
           SELECT 1 FROM resource_leases AS history
           WHERE history.resource_key IN (l.resource_key, 'worktree:' || t.project_id) AND history.lease_id <> l.lease_id
             AND (history.state <> 'RELEASED' OR history.fencing_token >= l.fencing_token)
         ))
         AND NOT EXISTS (SELECT 1 FROM codex_start_receipts AS receipt WHERE receipt.attempt_id = a.attempt_id)
+        AND NOT EXISTS (SELECT 1 FROM protected_start_receipts AS receipt WHERE receipt.attempt_id = a.attempt_id)
         AND NOT EXISTS (SELECT 1 FROM fixture_attempt_correlations AS evidence WHERE evidence.attempt_id = a.attempt_id)
     `).get(taskId, workspace) as Snapshot | undefined;
     if (!row || !Number.isSafeInteger(row.fencing_token) || row.fencing_token <= 0) return undefined;

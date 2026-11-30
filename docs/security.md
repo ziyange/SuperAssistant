@@ -656,3 +656,6 @@ TASK-875 正式 Task 目录仅返回主进程派生的本地 Owner Workspace，R
 TASK-876 对正式 decision:get／list 及原生审阅复用本地Owner与不可变Task来源守卫，不能依赖App过滤。先验证Decision的Workspace／Project／Task／WorkItem及Agent／Function归属，再读取问题；坏行使整批拒绝，未知或外部身份不返回内容。Protected及原绑定矛盾不能改关联Legacy后获得内容或原生提示。原生答案仍须经原有对话重读、Grant／Lease及原Attempt事务，不新增上游恢复或执行许可。
 
 TASK-875 第3轮仅放行规范afterTaskId作为目录续读锚点，页长固定100，Renderer不能抬高limit或指定范围。每页仍验证全部本地Task及原不可变身份；坏的未展示记录也整页拒绝。跨范围／未知／失效锚点拒绝，get仍重新验证当前Scope；分页、加载进度均不写Grant／Lease／回执，不提供执行或取消许可。
+
+TASK-877 的通用task:cancel-queued必须由主进程在初读和确认后的即时事务中验证本地Owner与不可变Task来源，仅处理合法Legacy。原Protected合法改关联Legacy仍拒绝；另一原绑定占用Grant／WorkItem／Attempt、缺注册表或跨Workspace Agent／错配Function均不能提示或更新。任何Protected／Codex回执或fixture开始关联否决通用撤回，不以PENDING、零序列或简单Task-ID确认推断未执行。未知终止不能写CANCELLED或释放Lease；合法未发送Legacy的原幂等、栅栏与回滚规则保持。
+释放前还须按Lease ID否决任意不可变Protected绑定占用，即使其Task／WorkItem／Attempt及回执与当前Legacy队列完全独立。仅检查当前Attempt回执不足以证明该Lease可释放；不相关Lease的历史证据不构成全局禁用Legacy撤回。
