@@ -1,3 +1,4 @@
+/* global document, MutationObserver */
 import { createAuditExport } from '@super-assistant/domain';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -18,8 +19,15 @@ test('registers a disposable Project through real IPC and reloads it after resta
   gitEnv.GIT_CONFIG_GLOBAL = process.platform === 'win32' ? 'NUL' : '/dev/null';
   execFileSync('git', ['init', '--quiet', project], { windowsHide: true, env: gitEnv });
   const bootstrap = info.outputPath('test-bootstrap.cjs');
-  writeFileSync(bootstrap, `const { app } = require('electron');
+  writeFileSync(bootstrap, `const { app, ipcMain } = require('electron');
 const { pathToFileURL } = require('node:url');
+globalThis.saHomeReads = {};
+const originalHandle = ipcMain.handle.bind(ipcMain);
+ipcMain.handle = (channel, handler) => originalHandle(channel, async (...args) => {
+  const result = await handler(...args);
+  if (['task:list', 'decision:list', 'codex:registration'].includes(channel)) globalThis.saHomeReads[channel] = (globalThis.saHomeReads[channel] || 0) + 1;
+  return result;
+});
 app.setPath('userData', process.env.SA_TEST_PROFILE);
 import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n`);
   const env: Record<string, string> = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
@@ -69,6 +77,7 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
       fixture.prepare('INSERT INTO tasks VALUES (?,?,?,?,?,?,?)').run('history-task',projectRow.workspace_id,projectRow.project_id,'history-proposal','history-grant','QUEUED',stamp);
       fixture.prepare('INSERT INTO work_items VALUES (?,?,?,?,?)').run('history-work','history-task','history-agent','history-function','WAITING');
       fixture.prepare('INSERT INTO execution_attempts VALUES (?,?,?,?,?,?,?)').run('history-attempt','history-work','history-request','history-key','UNKNOWN',1,stamp);
+      fixture.prepare('INSERT INTO resource_leases (lease_id,resource_key,attempt_id,fencing_token,state,created_at) VALUES (?,?,?,?,?,?)').run('home-lease','worktree:'+projectRow.project_id,'history-attempt',1,'ACTIVE',stamp);
       fixture.prepare('INSERT INTO activity_history VALUES (?,?,?,?,?,?,?,?)').run('history-activity',projectRow.workspace_id,projectRow.project_id,'history-task','history-attempt',1,'EXECUTION_STARTED',stamp);
       fixture.prepare('INSERT INTO human_history VALUES (?,?,?,?,?,?,?,?,?)').run('history-human',projectRow.workspace_id,projectRow.project_id,'history-task',null,'local-owner','PROPOSAL_CONFIRMED','history-proposal',stamp);
       for(const version of ['artifact-one','artifact-two']) fixture.prepare('INSERT INTO artifact_versions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(version,'history-output','history-task','history-work','history-attempt',projectRow.project_id,'a'.repeat(40),'history-grant','<script>fixture-output</script>','text/html',7,'sha256:'+'d'.repeat(64),'private://'+version,stamp);
@@ -78,6 +87,41 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
       fixture.prepare('INSERT INTO audit_exports VALUES (?,?,?,?,?,?,?)').run('audit:'+audit.manifest.checksum,projectRow.workspace_id,projectRow.project_id,stamp,audit.manifest.checksum,1,JSON.stringify(audit.records));
     } finally { fixture.close(); }
     const second = await launch();
+    const home = second.window.getByRole('region', { name: '能力与恢复概况' });
+    await expect(home.getByText('本次任务投影：1 项待对账，0 项取消中。')).toBeVisible();
+    const homeDatabase = new Database(resolve(profile, 'super-assistant.sqlite'), { readonly: true });
+    try {
+      const before = homeDatabase.serialize();
+      const readCounts = () => second.app.evaluate(() => (globalThis as typeof globalThis & { saHomeReads: Record<string, number> }).saHomeReads);
+      await expect.poll(async () => (await readCounts())['decision:list'] ?? 0).toBe(1);
+      const previousReads = await readCounts();
+      await second.window.evaluate(() => {
+        const scope = globalThis as typeof globalThis & { saHomeRefresh?: Promise<void> };
+        const region = document.querySelector('[aria-label="能力与恢复概况"]');
+        if (!region) throw Error('Missing home status');
+        scope.saHomeRefresh = new Promise<void>(resolve => {
+          let loading = false;
+          const observer = new MutationObserver(() => {
+            const text = region.textContent ?? '';
+            if (text.includes('正在读取任务状态')) loading = true;
+            if (loading && text.includes('本次任务投影：1 项待对账，0 项取消中。')) { observer.disconnect(); resolve(); }
+          });
+          observer.observe(region, { subtree: true, characterData: true, childList: true });
+        });
+      });
+      await home.getByRole('button', { name: '刷新只读状态' }).click();
+      await expect.poll(readCounts).toEqual(Object.fromEntries(['task:list','decision:list','codex:registration'].map(channel => [channel, (previousReads[channel] ?? 0) + 1])));
+      await second.window.evaluate(async () => { await (globalThis as typeof globalThis & { saHomeRefresh: Promise<void> }).saHomeRefresh; });
+      await expect(home.getByRole('button', { name: '刷新只读状态' })).toBeEnabled();
+      await expect(home.getByText('本次任务投影：1 项待对账，0 项取消中。')).toBeVisible();
+      expect(homeDatabase.serialize().equals(before)).toBe(true);
+      await second.window.screenshot({ path: info.outputPath('home-recovery.png') });
+      expect(homeDatabase.prepare('SELECT state FROM execution_attempts').get()).toEqual({ state: 'UNKNOWN' });
+      expect(homeDatabase.prepare('SELECT state, released_at FROM resource_leases').get()).toEqual({ state: 'ACTIVE', released_at: null });
+      await expect(home.getByText(/正式授权执行尚未接通/)).toBeVisible();
+      await expect(home.getByRole('button', { name: /重派|重试执行/ })).toHaveCount(0);
+    } finally { homeDatabase.close(); }
+
     await second.window.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(second.window.getByRole('combobox', { name: '显示时区' })).toHaveValue('Asia/Shanghai');
     await expect(second.window.getByText('已保存版本 1，显示时区 Asia/Shanghai。')).toBeVisible();
@@ -168,6 +212,7 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
     } finally { check.close(); }
     await second.app.close();application=undefined;
     const third=await launch();
+    await expect(third.window.getByRole('region',{name:'能力与恢复概况'}).getByText('本次任务投影：1 项待对账，0 项取消中。')).toBeVisible();
     await third.window.getByRole('button',{name:'Project Center'}).click();
     await third.window.getByRole('button',{name:'加载活动快照'}).click();
     await expect(third.window.getByText('已附本地 Owner 原生确认记录。')).toBeVisible();
@@ -216,6 +261,11 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
     await window.getByRole('button', { name: 'Check Codex' }).click();
     await expect(window.getByRole('region', { name: 'Agent Center' }).getByText('AVAILABLE', { exact: true })).toBeVisible({ timeout: 20_000 });
     await expect(window.getByRole('region', { name: 'Agent Center' }).getByText('Codex built-in development · v1', { exact: true })).toBeVisible();
+    await window.getByRole('button', { name: 'Super Assistant', exact: true }).click();
+    await expect(window.getByRole('region', { name: '能力与恢复概况' }).getByText('最近检查：连接检查通过；当时执行可用性：可用。')).toBeVisible();
+    await expect(window.getByRole('region', { name: '能力与恢复概况' }).locator('time')).toHaveCount(1);
+    await window.screenshot({ path: info.outputPath('home-checked.png') });
+
     await window.getByRole('button', { name: 'Project Center' }).click();
     await window.getByRole('button', { name: 'Assign Codex to disposable-project' }).click();
     await expect(window.getByText('Codex configured for Project.')).toBeVisible();
@@ -228,12 +278,20 @@ import(pathToFileURL(process.env.SA_TEST_MAIN).href).catch(() => app.exit(1));\n
     const review = await reviewPromise;
     await expect(review.locator('pre')).toContainText('Update the disposable documentation');
     await expect(review.locator('pre')).toContainText('The documentation includes a concise summary');
-    await review.getByRole('link', { name: 'I reviewed these fields' }).click();
+    const reviewClosed = review.waitForEvent('close');
+    try {
+      await review.getByRole('link', { name: 'I reviewed these fields' }).click();
+    } catch (error) {
+      if (!(error instanceof Error) || !review.isClosed() || !error.message.includes('Target page, context or browser has been closed')) throw error;
+    }
+    await reviewClosed;
     await expect(window.getByText('Reviewed only: no execution has been authorized or started.')).toBeVisible();
   } finally { await app.close(); }
   const restarted = await electron.launch({ args: [bootstrap], env, timeout: 30_000 });
   try {
     const window = await restarted.firstWindow({ timeout: 30_000 });
+    await expect(window.getByRole('region',{name:'能力与恢复概况'}).getByText('已有 Codex 登记；本次启动后仍需重新检查。')).toBeVisible();
+    await expect(window.getByRole('region',{name:'能力与恢复概况'}).getByText(/最近检查：连接检查通过/)).toHaveCount(0);
     await window.getByRole('button', { name: 'Agent Center' }).click();
     const agent = window.getByRole('region', { name: 'Agent Center' });
     await expect(agent.getByText('Codex built-in development · v1', { exact: true })).toBeVisible();
