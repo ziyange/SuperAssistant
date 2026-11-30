@@ -78,7 +78,7 @@ QueuedTaskCancellation.snapshot只JOIN当前Legacy Proposal／Grant，漏不可�
 ## Execution Plan
 - [x] 在当前正式实现上观察原Protected重关联后的真实取消／Lease释放RED，保留合法Legacy对照。
 - [x] 复用原绑定守卫及回执／目录否决，目标GREEN；完成真实Electron及一次最终审查。
-- [ ] 固定源码完整验证、顺序治理、精确提交／实际CI并回填同一DEV-877；保全旧资料和停止边界。
+- [x] 固定源码完整验证、顺序治理、精确提交／实际CI并回填同一DEV-877；保全旧资料和停止边界。
 
 ## Current Gate
-第2轮本地应用门禁通过，当前整体BLOCKED，待顺序治理、精确提交及实际CI。唯一独立审查的Lease ID占用问题已在同项一次集中修正，两个SQLite及两个正式Electron反例实际RED后，目标24/24、最终真实Electron9/9（38.7秒）通过，不重派审查。完整unit199文件1527通过／9既定skip（509.48秒），contract50/50；build／lint／typecheck／非零Adapter覆盖、浏览器12/12及原生合成检查通过。MAX_ITERATIONS=3不变；原身份竞争与Lease竞争、首轮与最终源码结果均归并同一[DEV-877](../development-log.md#记录-dev-877)。未改旧任务源码／上限，不合并main。
+第2轮独立功能PASS，MAX_ITERATIONS=3不变，已验收代码候选为e8632a794e0b3fe349bae0380e8ac76ea94aa786。唯一审查的Lease ID占用问题已同项一次集中修正，SQLite及正式Electron反例实际RED后目标24/24、桌面9/9（本地38.7秒），不重派审查。最终unit199文件1527通过／9既定skip（509.48秒）、contract50/50，build／lint／typecheck／非零Adapter覆盖、浏览器12/12及原生合成检查通过。顺序治理433文档、221 Pack、99REQ、五Schema、7路径、34冻结范围与Python69/69通过。该SHA实际治理／Windows／PG16 CI均success，Windows1527通过／9既定skip、contract50/50、桌面9/9（26.6秒），PG16为13/13零skip。实际结果、原失败和一次集中修正归并同一[DEV-877](../development-log.md#记录-dev-877)；本次仅回填，不追加实现修复，回填提交的CI不冒充代码SHA证据。旧停止边界、外部延期及UI/UX顺序保留，main未合并。
