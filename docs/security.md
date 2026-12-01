@@ -663,3 +663,8 @@ TASK-877 的通用task:cancel-queued必须由主进程在初读和确认后的�
 ## 当前桌面监测读取边界
 
 TASK-878的monitoring:status只收规范Project ID，主进程事务内推导本地Owner范围；锁定、歧义、跨范围、Raw或lineage矛盾均拒绝且不返回零。三计数不包含payload，不授予采集、follow-up或执行权限。旧TASK-871／872失败与已耗尽第3轮保留，本次仅按用户新批准有界集成。
+
+## 历史直读的来源与生产身份资格
+
+TASK-879正式history:list与目录使用相同本地Owner／不可变来源／生产目录资格。原Protected合法改关联Legacy、另一绑定预留Grant／WorkItem／Attempt、缺注册表、错误Agent／Function或Protected绑定／额外生产身份均在任何历史SQL前拒绝，统一TASK_HISTORY_UNAVAILABLE；旧Renderer卡片不授予资格。合法历史仍只读，保持原过滤及100／101窗口，不解密Protected目标或凭据，不将原Attempt历史当作已对账／终止／验收证明。
+共享SQL只压缩身份关系的返回字段，不压缩校验范围。严格text／数值类型与BINARY规则排除SQLite的BLOB、类型转换及NULL比较歧义，JavaScript保留原authority Map及原Attempt精确匹配和状态集合；所有未展示Task仍参与目录资格验证。关系位是同一SQL的临时结果，不是持久状态、授权缓存或新的信任来源。

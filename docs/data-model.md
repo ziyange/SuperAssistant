@@ -552,3 +552,5 @@ TASK-875 第3轮分页锚点仅为当前本地Workspace中真实Task的ID；按c
 ## 当前本地 Project 监测一致读
 
 TASK-878保留内部get兼容入口，正式桌面仅用readScoped：主进程唯一未锁定local-owner Workspace内的登记Project、Raw归属及聚合已登记lineage须一致，关联键及预算用字面Project冒号前缀；无lineage旧组仅表示登记元数据。未知或矛盾整份拒绝，采集器仍UNAVAILABLE，读取不写入。
+
+TASK-879新增035迁移的两条非唯一覆盖索引：work_items(task_id,work_item_id,agent_id,function_id)、execution_attempts(work_item_id,attempt_id,state)。它们替代身份一致读反复构建的临时连接索引，不改变业务行、表、约束、触发器或001–034迁移。沿现有启动备份与迁移事务安装，任一索引失败整份035回滚；读取入口没有DDL。035为向前升级，回退旧程序须恢复保留的034备份，不能让旧程序直接忽略035历史。

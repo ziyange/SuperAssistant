@@ -2430,6 +2430,11 @@
       "from": "packages/persistence/dist/sqlite/migrations/034-display-settings.sql",
       "to": "node_modules/@super-assistant/persistence/dist/sqlite/migrations/034-display-settings.sql",
       "kind": "build"
+    },
+    {
+      "from": "packages/persistence/dist/sqlite/migrations/035-task-identity-indexes.sql",
+      "to": "node_modules/@super-assistant/persistence/dist/sqlite/migrations/035-task-identity-indexes.sql",
+      "kind": "build"
     }
   ]
 }

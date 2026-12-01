@@ -2,17 +2,17 @@
 import type { Activity, HumanHistory, ProjectChange } from '@super-assistant/domain';
 import type Database from 'better-sqlite3';
 import type { HistoryRendererProjection, ProjectChangeRendererProjection } from '../shared/ipc-contract.js';
-import { findLocalWorkspace, requireLocalTaskAuthority } from './local-workspace.js';
+import { findLocalWorkspace, requireLocalTaskAuthority, validateLocalTaskMetadata } from './local-workspace.js';
 
 export class LocalTaskHistory {
   constructor(private readonly database: Database.Database) {}
   read(taskId: string): HistoryRendererProjection {
+    try {
     return this.database.transaction(() => {
       const workspace = findLocalWorkspace(this.database);
-      const task = this.database.prepare(`SELECT t.project_id FROM tasks t JOIN projects p
-        ON p.project_id=t.project_id AND p.workspace_id=t.workspace_id
-        WHERE t.task_id=? AND t.workspace_id=?`).get(taskId, workspace ?? '') as { project_id: string } | undefined;
-      if (!workspace || !task) throw new Error('TASK_HISTORY_UNAVAILABLE');
+      if (!workspace) throw new Error('TASK_HISTORY_UNAVAILABLE');
+      const task=requireLocalTaskAuthority(this.database,workspace,taskId,'TASK_HISTORY_UNAVAILABLE');
+      validateLocalTaskMetadata(this.database,workspace,new Map([[taskId,task]]),'TASK_HISTORY_UNAVAILABLE',taskId);
       const activity = this.database.prepare(`SELECT h.activity_id AS activityId,h.attempt_id AS attemptId,
         h.sequence,CASE h.event_type WHEN 'EXECUTION_STARTED' THEN 'Execution started'
         WHEN 'EXECUTION_COMPLETED' THEN 'Execution completed' WHEN 'EXECUTION_FAILED' THEN 'Execution failed'
@@ -30,6 +30,7 @@ export class LocalTaskHistory {
         ORDER BY h.occurred_at DESC,h.history_id DESC LIMIT 101`).all(workspace,task.project_id,taskId) as HistoryRendererProjection['human'];
       return { activity: activity.slice(0,100), human: human.slice(0,100).map(({ decisionId, ...fields }) => ({ ...fields, ...(decisionId ? { decisionId } : {}) })), truncated: activity.length>100 || human.length>100 };
     })();
+    } catch { throw new Error('TASK_HISTORY_UNAVAILABLE'); }
   }
 }
 

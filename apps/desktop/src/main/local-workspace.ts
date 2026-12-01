@@ -63,3 +63,56 @@ export function requireLocalTaskAuthority(database: Database.Database, workspace
   if (!task) throw new Error(unavailable);
   return task;
 }
+
+
+// Identity-only metadata: callers own the read snapshot; no goals or history are loaded.
+export function validateLocalTaskMetadata(database: Database.Database, workspace: string,
+  authorities: ReadonlyMap<string,ReturnType<typeof requireLocalTaskAuthority>>,
+  unavailable: string, taskId?: string) {
+  const filter=`t.workspace_id=$workspace${taskId===undefined?'':' AND t.task_id=$taskId'}`;
+  // Transfer identities and relation flags instead of repeating directory and
+  // binding headers for every row. Bits: producer=1, Legacy=2, Protected=4,
+  // Attempt present=8. Explicit types preserve JS strict equality for BLOBs,
+  // numeric values and NULLs; SQLite's coercive equality is insufficient.
+  const rows=database.prepare(`SELECT t.task_id,wi.work_item_id,ea.attempt_id,ea.state,
+    (CASE WHEN typeof($workspace)='text' AND typeof(ag.workspace_id)='text'
+      AND ag.workspace_id=$workspace COLLATE BINARY
+      AND typeof(f.agent_id)='text' AND typeof(wi.agent_id)='text'
+      AND f.agent_id=wi.agent_id COLLATE BINARY THEN 1 ELSE 0 END
+    + CASE WHEN pb.source_kind IS NULL AND typeof(root_ag.workspace_id)='text'
+      AND root_ag.workspace_id=$workspace COLLATE BINARY
+      AND typeof(root_fn.agent_id)='text' AND typeof(root.agent_id)='text'
+      AND root_fn.agent_id=root.agent_id COLLATE BINARY THEN 2 ELSE 0 END
+    + CASE WHEN pb.source_kind='PROTECTED' COLLATE BINARY
+      AND typeof(pb.workspace_id)='text' AND pb.workspace_id=$workspace COLLATE BINARY
+      AND typeof(pb.project_id)='text' AND typeof(t.project_id)='text'
+      AND pb.project_id=t.project_id COLLATE BINARY AND pb.content_kind='PROPOSAL' COLLATE BINARY
+      AND typeof(pb.binding_version) IN ('integer','real') AND pb.binding_version=1
+      AND pb.digest_profile='SAI_PROPOSAL_SHA256_V1' COLLATE BINARY THEN 4 ELSE 0 END
+    + CASE WHEN ea.work_item_id IS NOT NULL THEN 8 ELSE 0 END) AS identity_flags
+    FROM tasks t LEFT JOIN proposal_authority_refs r ON r.proposal_version_id=t.proposal_version_id
+    LEFT JOIN work_items wi ON wi.task_id=t.task_id LEFT JOIN agents ag ON ag.agent_id=wi.agent_id
+    LEFT JOIN functions f ON f.function_id=wi.function_id LEFT JOIN execution_attempts ea ON ea.work_item_id=wi.work_item_id
+    LEFT JOIN proposal_versions root ON root.proposal_version_id=t.proposal_version_id
+    LEFT JOIN agents root_ag ON root_ag.agent_id=root.agent_id LEFT JOIN functions root_fn ON root_fn.function_id=root.function_id
+    LEFT JOIN protected_proposal_bindings pb ON pb.proposal_version_id=t.proposal_version_id
+    WHERE ${filter}`).all({workspace,...(taskId===undefined?{}:{taskId})}) as Record<string,unknown>[];
+  const protectedStates=new Map<string,string>();
+  const states=new Set(['CREATED','DISPATCH_PENDING','DISPATCHED','RUNNING','CANCELLING','CANCELLED','SUCCEEDED','FAILED','UNKNOWN','RECONCILING','NOT_STARTED','WAITING_USER','WAITING_INPUT']);
+  for (const row of rows) {
+    const id=String(row.task_id),authority=authorities.get(id),flags=Number(row.identity_flags);
+    if (!/^[a-z0-9_-]{1,128}$/i.test(id) || !authority || !row.work_item_id
+      || !(flags&1)
+      || ((flags&8)!==0 && (typeof row.attempt_id!=='string' || !row.attempt_id.length || !states.has(String(row.state)))))
+      throw new Error(unavailable);
+    if (authority.source_kind==='LEGACY') {
+      if (!(flags&2))
+        throw new Error(unavailable);
+    } else {
+      if (!(flags&4) || row.work_item_id!==authority.protected_work || row.attempt_id!==authority.protected_attempt)
+        throw new Error(unavailable);
+      protectedStates.set(id,String(row.state));
+    }
+  }
+  return protectedStates;
+}

@@ -284,3 +284,7 @@ TASK-876 将正式 Decision 内容读取接入主进程 LocalDecisionCatalog。�
 只读端口保留合法Legacy问题的完整长文本、换行与正常Unicode组合字符，不将原生确认的文本上限当作读取权限；原生确认原有1000字符和控制符规则继续独立执行，内容可读不等于答案可批准。
 
 TASK-877 将通用排队撤回的两次snapshot接入同一不可变来源守卫，只允许合法Legacy；原绑定、目录错配和任意开始回执均否决。初读不合格时无提示，确认后变化在原即时事务更新前拒绝；原终态幂等与Lease释放事务保留。Protected及运行中取消另需认证与进程树终止证据，不经此通用路径完成。
+
+## 正式历史与目录共用身份元数据校验
+
+TASK-879将Task目录及history:list的生产身份规则集中在local-workspace的validateLocalTaskMetadata。共享SQL仍扫描范围内全部Task，计算生产目录／Legacy根／Protected绑定头关系位，仅返回Task、WorkItem、Attempt、state及关系位五字段；显式类型及BINARY比较保持严格身份语义。JavaScript继续验证Task规范、authority Map、Attempt类型／状态和Protected原WI／Attempt，返回原状态Map；不把SQL NULL当作成功。目录分页／投影保持。history:list在同一只读事务内先requireLocalTaskAuthority、再调用共享校验，之后才准备活动及人工历史SQL；不通过Task目标投影加载额外内容，不增加第二个状态源。

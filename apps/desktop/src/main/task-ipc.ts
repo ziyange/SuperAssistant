@@ -2,7 +2,7 @@
 import type Database from 'better-sqlite3';
 import { SqliteTaskProjectionQuery } from '@super-assistant/persistence';
 import type { TaskRendererProjection } from '../shared/ipc-contract.js';
-import { findLocalWorkspace, readLocalTaskAuthorities } from './local-workspace.js';
+import { findLocalWorkspace, readLocalTaskAuthorities, validateLocalTaskMetadata } from './local-workspace.js';
 import type { TaskProjection } from '@super-assistant/domain';
 
 type Page = {tasks: readonly (TaskProjection & TaskRendererProjection)[]; total:number; nextTaskId?:string; decisionTaskIds?:readonly string[]};
@@ -35,38 +35,7 @@ export class LocalTaskCatalog implements TaskReadPort {
           return {tasks:[],total:0};
         }
         const authorities=readLocalTaskAuthorities(this.database,workspace,'TASK_CATALOG_UNAVAILABLE',taskId);
-        const filter=`t.workspace_id=?${taskId===undefined?'':' AND t.task_id=?'}`;
-        const rows=this.database.prepare(`SELECT t.task_id,r.source_kind,wi.work_item_id,wi.agent_id,
-          ag.workspace_id AS agent_workspace,f.agent_id AS function_agent,ea.attempt_id,ea.work_item_id AS attempt_work,ea.state,
-          root.agent_id AS root_agent,root_ag.workspace_id AS root_workspace,root_fn.agent_id AS root_function_agent,
-          pb.workspace_id AS binding_workspace,pb.project_id AS binding_project,pb.source_kind AS binding_source,
-          pb.content_kind,pb.binding_version,pb.digest_profile,t.project_id
-          FROM tasks t LEFT JOIN proposal_authority_refs r ON r.proposal_version_id=t.proposal_version_id
-          LEFT JOIN work_items wi ON wi.task_id=t.task_id LEFT JOIN agents ag ON ag.agent_id=wi.agent_id
-          LEFT JOIN functions f ON f.function_id=wi.function_id LEFT JOIN execution_attempts ea ON ea.work_item_id=wi.work_item_id
-          LEFT JOIN proposal_versions root ON root.proposal_version_id=t.proposal_version_id
-          LEFT JOIN agents root_ag ON root_ag.agent_id=root.agent_id LEFT JOIN functions root_fn ON root_fn.function_id=root.function_id
-          LEFT JOIN protected_proposal_bindings pb ON pb.proposal_version_id=t.proposal_version_id
-          WHERE ${filter}`).all(...(taskId===undefined?[workspace]:[workspace,taskId])) as Record<string,unknown>[];
-        const protectedStates=new Map<string,string>();
-        const states=new Set(['CREATED','DISPATCH_PENDING','DISPATCHED','RUNNING','CANCELLING','CANCELLED','SUCCEEDED','FAILED','UNKNOWN','RECONCILING','NOT_STARTED','WAITING_USER','WAITING_INPUT']);
-        for (const row of rows) {
-          const id=String(row.task_id),authority=authorities.get(id);
-          if (!/^[a-z0-9_-]{1,128}$/i.test(id) || !authority || !row.work_item_id
-            || row.agent_workspace!==workspace || row.function_agent!==row.agent_id
-            || (row.attempt_work!==null && (typeof row.attempt_id!=='string' || !row.attempt_id.length || !states.has(String(row.state)))))
-            throw new Error('TASK_CATALOG_UNAVAILABLE');
-          if (authority.source_kind==='LEGACY') {
-            if (row.binding_source!==null || row.root_workspace!==workspace || row.root_function_agent!==row.root_agent)
-              throw new Error('TASK_CATALOG_UNAVAILABLE');
-          } else {
-            if (row.binding_source!=='PROTECTED' || row.binding_workspace!==workspace || row.binding_project!==row.project_id
-              || row.content_kind!=='PROPOSAL' || row.binding_version!==1 || row.digest_profile!=='SAI_PROPOSAL_SHA256_V1'
-              || row.work_item_id!==authority.protected_work || row.attempt_id!==authority.protected_attempt)
-              throw new Error('TASK_CATALOG_UNAVAILABLE');
-            protectedStates.set(id,String(row.state));
-          }
-        }
+        const protectedStates=validateLocalTaskMetadata(this.database,workspace,authorities,'TASK_CATALOG_UNAVAILABLE',taskId);
         const ordered=taskId===undefined?this.database.prepare('SELECT task_id FROM tasks WHERE workspace_id=? ORDER BY created_at DESC,task_id COLLATE BINARY').all(workspace) as {task_id:string}[]:[];
         const anchor=afterTaskId===undefined?-1:ordered.findIndex(row=>row.task_id===afterTaskId);
         if (afterTaskId!==undefined && anchor<0) throw new Error('TASK_CATALOG_UNAVAILABLE');
