@@ -97,7 +97,7 @@ Project必须存在并属于唯一未锁定本地Owner Workspace；暂停／归�
 ## Execution Plan
 - [x] 新增反例并观察RED，集成当前基线两项只读功能。
 - [x] 新增浏览器／正式Electron证据，一次独立审查及至多一次集中修正。
-- [ ] 固定源码完整门禁；失败停止，成功后顺序治理、精确提交及实际CI回填。
+- [x] 固定源码完整门禁；失败停止，成功后顺序治理、精确提交及实际CI回填。
 
 ## Preserved Round 2 Failure
 BLOCKED — 第2轮已到MAX_ITERATIONS=2，完整门禁失败即停条件已触发，不再自主修复或重跑。生产build／lint／全部typecheck、完整unit1554通过／9既定skip、contract50/50、非零Adapter覆盖及真实Electron10/10通过；完整浏览器12通过／1失败，既有monitoring-bounds仍期待无Project目录时自动出现全局监测区域，与本次真实Project卡片按需读取不兼容。属于本次重新规划遗漏，不归因于网络／旧夹具，不导入旧修复或恢复default-project。后续原生／顺序治理／当前CI未执行；不得报绿。新增目标27/27及新增专属桌面／浏览器成功不替代完整门禁。失败、实现及限制归并同一[DEV-878](../development-log.md#记录-dev-878)。当前根分支工作区保留18路径未提交，HEAD仍6e1212c；未推送／未合并main。原TASK-871／872状态、原失败和第3轮上限保持。
@@ -106,4 +106,4 @@ BLOCKED — 第2轮已到MAX_ITERATIONS=2，完整门禁失败即停条件已触
 BLOCKED — 第3轮已到本次明确修订后的MAX_ITERATIONS=3，完整门禁再次失败即停条件已触发。监测浏览器用例契约已协调，全部原断言／超时保留并新增实际Project ID和零自动查询检查，专属1/1通过；生产build／lint／全部typecheck通过。完整unit1551通过／3失败／9既定skip，另1条runner错误，201文件／1563项／914.01秒；失败均为未改动project-change-ipc.test.ts的原5000ms超时（foreign Workspace身份、self／deep祖先、100／101边界），runner为onTaskUpdate超时。仅日志确认超时，尚未完成耗时归因；不移入旧Buffer／loader／registerHooks修复，不改断言／超时／skip，不重跑刷绿。后续unit严格汇总、contract／Adapter复核／Electron／完整浏览器／原生／治理／本轮CI未执行，不能沿用第2轮或基线通过。固定源码537路径SHA未变，新增27项unit均通过仍不构成全量验收。第2轮原失败和当时停止事实按上节与同一[DEV-878](../development-log.md#记录-dev-878)完整保留。本次19路径留在根分支未提交，HEAD仍6e1212c；未推送／未合并main。原TASK-871／872失败、阻断和第3轮上限不变；后续内部功能等待本轮条件，不另开任务绕过停止边界。
 
 ## Current Gate
-第4轮已完成当前证据驱动的根因修复及本地完整应用门禁，整体暂BLOCKED，待顺序治理、精确提交与当前SHA实际CI。原生产查询为毫秒级，通用Buffer深比较累计56.678秒并阻塞事件循环58.520秒；九处完整映像断言改用Node严格深比较，五种真实快照字节／长度篡改对照均拒绝，业务断言／数据／超时／RPC门限／skip不变。根因独立审查无阻断，原与修后同工况证据完整保留。本轮完整unit1559通过／9既定skip、零失败及零runner错误，原Project Change32/32；contract50/50、真实Electron10/10、浏览器13/13、build／lint／typecheck／非零Adapter／三项原生检查通过。只陈述原RPC错误本轮未再现，不宣称唯一RPC原因已独立证明。历史第2／3轮失败和TASK-871／872停止边界保留；同一[DEV-878](../development-log.md#记录-dev-878)收尾，尚未合并main。
+PASS — 第4轮代码候选1cfecd54c073a9768b997ad134cef0236c6cfebf已独立验收。当前实测定位通用Buffer深比较累计56.678秒、事件循环停顿58.520秒；同一原业务断言改Node完整Buffer严格比较后累计5.613ms，新增五种首／中／末字节及长度变异对照均拒绝，未改业务断言／数据／超时／RPC门限／skip或导入旧夹具。完整unit1559通过／9既定skip、零失败及零runner错误，原失败Project Change32/32；contract50/50、Electron10/10、浏览器13/13、生产build／lint／typecheck／非零Adapter／原生检查通过。顺序治理434文档、222Pack、99REQ、五Schema、20路径、34冻结范围和Python69/69通过。上述SHA两套实际CI核对headSha，治理／Windows／PG16全部success：Windows1559通过／9既定skip、contract50/50、Electron10/10，PG16为13/13零skip。只陈述原RPC错误在完整本地及CI复核未再现，不宣称其唯一原因已独立证明。本次仅回填实际结果，回填提交CI另作证据，不冒充代码SHA验证。原第2／3轮失败、停止行为及TASK-871／872原阻断／上限完整保留，同一[DEV-878](../development-log.md#记录-dev-878)收尾，不提升H1–H3，不合并main。

@@ -551,6 +551,4 @@ TASK-875 第3轮分页锚点仅为当前本地Workspace中真实Task的ID；按c
 
 ## 当前本地 Project 监测一致读
 
-本节为TASK-878待验收实现：原第2／3轮失败保留；用户要求的根因修复及第4轮本地应用门禁通过，顺序治理和实际CI尚待完成，未合并main。
-
 TASK-878保留内部get兼容入口，正式桌面仅用readScoped：主进程唯一未锁定local-owner Workspace内的登记Project、Raw归属及聚合已登记lineage须一致，关联键及预算用字面Project冒号前缀；无lineage旧组仅表示登记元数据。未知或矛盾整份拒绝，采集器仍UNAVAILABLE，读取不写入。
