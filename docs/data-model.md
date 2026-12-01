@@ -548,3 +548,9 @@ TASK-873 验收历史通过本地Owner一致读范围及既有不可变来源守
 TASK-875 Task 目录沿用 tasks、proposal_authority_refs、protected_proposal_bindings 与 protected_execution_bindings；不存在新增授权缓存或并行状态表。批量守卫保留原 Task／Grant／WorkItem／Attempt 绑定否决，Workspace WHERE 与 LEFT JOIN 保证坏本地身份不会被筛掉。Protected 元数据只接受原 WorkItem／Attempt 和注册头，既不读取 protected_payloads 内容，也不认证 envelope、回执或终止。
 
 TASK-875 第3轮分页锚点仅为当前本地Workspace中真实Task的ID；按created_at降序、task_id二进制升序续读最多100项。游标不是授权，不存入数据库；所有未展示Task的原身份也在同一事务校验。活动仅在详情请求读取，未加载不代表数据库无记录；无表／索引／迁移变化。
+
+## 当前本地 Project 监测一致读
+
+本节为TASK-878待验收实现：原第2／3轮失败保留；用户要求的根因修复及第4轮本地应用门禁通过，顺序治理和实际CI尚待完成，未合并main。
+
+TASK-878保留内部get兼容入口，正式桌面仅用readScoped：主进程唯一未锁定local-owner Workspace内的登记Project、Raw归属及聚合已登记lineage须一致，关联键及预算用字面Project冒号前缀；无lineage旧组仅表示登记元数据。未知或矛盾整份拒绝，采集器仍UNAVAILABLE，读取不写入。

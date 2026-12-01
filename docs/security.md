@@ -659,3 +659,9 @@ TASK-875 第3轮仅放行规范afterTaskId作为目录续读锚点，页长固�
 
 TASK-877 的通用task:cancel-queued必须由主进程在初读和确认后的即时事务中验证本地Owner与不可变Task来源，仅处理合法Legacy。原Protected合法改关联Legacy仍拒绝；另一原绑定占用Grant／WorkItem／Attempt、缺注册表或跨Workspace Agent／错配Function均不能提示或更新。任何Protected／Codex回执或fixture开始关联否决通用撤回，不以PENDING、零序列或简单Task-ID确认推断未执行。未知终止不能写CANCELLED或释放Lease；合法未发送Legacy的原幂等、栅栏与回滚规则保持。
 释放前还须按Lease ID否决任意不可变Protected绑定占用，即使其Task／WorkItem／Attempt及回执与当前Legacy队列完全独立。仅检查当前Attempt回执不足以证明该Lease可释放；不相关Lease的历史证据不构成全局禁用Legacy撤回。
+
+## 当前桌面监测读取边界
+
+本节为TASK-878待验收实现：原第2／3轮失败保留；用户要求的根因修复及第4轮本地应用门禁通过，顺序治理和实际CI尚待完成，未合并main。
+
+TASK-878的monitoring:status只收规范Project ID，主进程事务内推导本地Owner范围；锁定、歧义、跨范围、Raw或lineage矛盾均拒绝且不返回零。三计数不包含payload，不授予采集、follow-up或执行权限。旧TASK-871／872失败与已耗尽第3轮保留，本次仅按用户新批准有界集成。
