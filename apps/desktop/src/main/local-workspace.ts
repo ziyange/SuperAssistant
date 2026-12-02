@@ -6,6 +6,10 @@ export function findLocalWorkspace(database: Database.Database): FoundationId | 
   const rows = database.prepare("SELECT workspace_id, status FROM workspaces WHERE owner_id = ? AND status IN ('ACTIVE', 'LOCKED') ORDER BY workspace_id LIMIT 2").all('local-owner') as { workspace_id: string; status: string }[];
   if (rows.length > 1) throw new Error('Ambiguous local workspace.');
   if (rows[0]?.status === 'LOCKED') throw new Error('Local workspace is locked.');
+  if (rows[0] && (typeof rows[0].workspace_id !== 'string' || rows[0].workspace_id.length === 0
+    || !database.prepare(`SELECT 1 FROM workspaces WHERE workspace_id=? COLLATE BINARY
+      AND typeof(workspace_id)='text' AND owner_id='local-owner' AND status='ACTIVE'`).get(rows[0].workspace_id)))
+    throw new Error('Local workspace identity is invalid.');
   return rows[0] ? rows[0].workspace_id as FoundationId : null;
 }
 

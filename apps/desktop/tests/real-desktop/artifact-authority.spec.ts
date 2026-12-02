@@ -64,6 +64,14 @@ for(const scenario of ['foreign-owner','raw-owner','unavailable-registry','agent
     }
     expect(db.pragma('foreign_keys',{simple:true})).toBe(1);expect(db.pragma('foreign_key_check')).toEqual([]);
     const before=db.serialize();
+    if(scenario==='raw-owner'){
+     const catalog=await first.page.evaluate(async()=>{
+      const attempt=async(kind:'get'|'page')=>{try{return{ok:true,value:kind==='get'?await window.superAssistant!.getTask('foreign-task'):await window.superAssistant!.listTasks()};}catch(error){return{ok:false,error:String(error)};}};
+      return{get:await attempt('get'),page:await attempt('page')};
+     });
+     deepStrictEqual(db.serialize(),before,'Shared Owner rejection must precede Task projection writes');
+     expect(catalog).toMatchObject({get:{ok:false,error:expect.stringContaining('TASK_CATALOG_UNAVAILABLE')},page:{ok:false,error:expect.stringContaining('TASK_CATALOG_UNAVAILABLE')}});
+    }
     if(scenario==='valid-restart'){
      await first.page.getByRole('button',{name:'加载最近产物'}).click();await expect(first.page.getByRole('heading',{name:'Owner artifact',exact:true})).toBeVisible();
      await expect(first.page.getByText('仅显示元数据，内容完整性未验证。')).toBeVisible();

@@ -4,6 +4,8 @@ import {expect,test,vi} from 'vitest';
 import {createProposalVersion} from '@super-assistant/domain';
 import {createFoundationDatabase} from '@super-assistant/persistence';
 import {LocalTaskArtifacts,projectArtifactForRenderer} from '../../src/main/artifact-ipc.js';
+import {findLocalWorkspace} from '../../src/main/local-workspace.js';
+import {LocalTaskCatalog} from '../../src/main/task-ipc.js';
 
 const at='2026-12-02T00:00:00.000Z',expires='2027-01-01T00:00:00.000Z',checksum='sha256:'+'a'.repeat(64);
 function fixture(protectedOriginal=false,count=1){
@@ -195,4 +197,40 @@ test('valid Unicode Workspace identity keeps both original metadata projections'
   const before=f.db.serialize();expect(projectArtifactForRenderer(f.reader,{artifactVersionId:'raw-version',authorizationGrantId:f.grant,checksum})).toMatchObject({logicalName:'Raw identity private metadata'});
   expect(f.reader.listMetadata('task').items).toHaveLength(1);deepStrictEqual(f.db.serialize(),before);
  }finally{f.db.close();}
+});
+
+test('shared Workspace resolver refuses raw TEXT identity rebinding to another Owner',()=>{
+ const f=rawIdentityFixture('owner');try{
+  const before=f.db.serialize();expect(()=>findLocalWorkspace(f.db)).toThrow('Local workspace identity is invalid.');
+  deepStrictEqual(f.db.serialize(),before);expect(f.db.pragma('foreign_key_check')).toEqual([]);
+ }finally{f.db.close();}
+});
+test.each(['get','page'] as const)('formal Task catalog %s cannot inherit another Owner after Workspace decoding',method=>{
+ const f=rawIdentityFixture('owner');try{
+  const before=f.db.serialize(),catalog=new LocalTaskCatalog(f.db);
+  expect(()=>method==='get'?catalog.get('task'):catalog.page()).toThrow('TASK_CATALOG_UNAVAILABLE');
+  deepStrictEqual(f.db.serialize(),before);expect(f.db.pragma('foreign_key_check')).toEqual([]);
+ }finally{f.db.close();}
+});
+test('shared Workspace guard preserves legitimate Unicode Task catalog and existing uncertainty',()=>{
+ const f=rawIdentityFixture('unicode');try{
+  const before=f.db.serialize(),catalog=new LocalTaskCatalog(f.db);
+  expect(findLocalWorkspace(f.db)).toBe('本地');expect(catalog.get('task')).toMatchObject({goal:'Raw identity fixture',state:'RUNNING / RECONCILING'});
+  expect(catalog.page()).toMatchObject({total:1,tasks:[{taskId:'task',goal:'Raw identity fixture'}]});
+  deepStrictEqual(f.db.serialize(),before);
+ }finally{f.db.close();}
+});
+test.each([null,'',Buffer.from('blob-workspace')])('shared Workspace guard refuses an invalid Owner identity %j',identity=>{
+ const db=createFoundationDatabase(':memory:');try{
+  db.prepare('INSERT INTO workspaces VALUES(?,?,?,?,?,?,?)').run(identity,'local-owner','Invalid','ACTIVE',at,at,1);
+  const before=db.serialize();expect.soft(()=>findLocalWorkspace(db)).toThrow('Local workspace identity is invalid.');
+  expect(()=>new LocalTaskCatalog(db).page()).toThrow('TASK_CATALOG_UNAVAILABLE');
+  deepStrictEqual(db.serialize(),before);expect(db.pragma('foreign_keys',{simple:true})).toBe(1);expect(db.pragma('foreign_key_check')).toEqual([]);
+ }finally{db.close();}
+});
+test('missing local Owner still has no Workspace and an empty Task catalog without writes',()=>{
+ const db=createFoundationDatabase(':memory:');try{
+  const before=db.serialize(),catalog=new LocalTaskCatalog(db);expect(findLocalWorkspace(db)).toBeNull();
+  expect(catalog.get('task')).toBeNull();expect(catalog.page()).toMatchObject({tasks:[],total:0});deepStrictEqual(db.serialize(),before);
+ }finally{db.close();}
 });

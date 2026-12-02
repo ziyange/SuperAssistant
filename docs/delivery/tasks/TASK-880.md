@@ -11,6 +11,8 @@ user_confirmed: true
 
 同环境CI计时例外（上述本地诊断结束后另获用户明确批准）：将同一补丁提交到现有候选分支，只触发一次完整CI用于收集失败环境分段数据。此为对前述“不重跑CI”的单次精确例外；第2轮BLOCKED／MAX3及全部旧失败和TASK-871／872上限不变，不改产品逻辑、原数据／断言／外键或5000ms。即使CI通过也不能据此宣称已修复，必须先分析阶段数据，不自动重跑或新开修复轮次。
 
+第3轮共享Owner修复（上述计时例外耗尽后用户明确批准）：在8路径上仅增加local-workspace.ts为第9路径，应用已准备的最小守卫，复用本任务新增SQLite／Electron测试；一次针对审查及一次完整验证，再失败即停。MAX3不变，原第2轮WAL失败及原因未知、全部旧失败和TASK-871／872上限保持，不把诊断CI通过解释为WAL修复，不另开任务或扩大到Daybreak报告中的执行／恢复代码。
+
 ## Requirement IDs
 REQ-024, REQ-037, REQ-046, REQ-047, REQ-090, REQ-094, REQ-099
 
@@ -47,9 +49,10 @@ LocalTaskArtifacts当前继承SqliteArtifactRepository未限定范围的get；pr
 - apps/desktop/tests/main/artifact-authority.test.ts
 - apps/desktop/tests/real-desktop/artifact-authority.spec.ts
 - packages/persistence/tests/migration-runner.test.ts
+- apps/desktop/src/main/local-workspace.ts
 
 ## Forbidden Files
-清单外文件，除上述一次WAL分段计时例外外的既有测试／fixture／超时／依赖／迁移／manifest／其他IPC及Renderer，所有旧Task／上限／失败记录、冻结审计、八份用户文件及旧工作树。不得导入旧Buffer／loader／registerHooks／原生点击夹具修复，不放宽断言、扩大skip或重跑刷绿，不改执行／取消／恢复／Team策略，不以本项绕过旧阻断。不得改存储位置或打开／下载／执行文件、连接外部服务或凭据。
+清单外文件，除上述WAL分段计时例外及第3轮共享Owner守卫外的既有测试／fixture／超时／依赖／迁移／manifest／其他IPC及Renderer，所有旧Task／上限／失败记录、冻结审计、八份用户文件及旧工作树。不得导入旧Buffer／loader／registerHooks／原生点击夹具修复，不放宽断言、扩大skip或重跑刷绿，不改执行／取消／恢复／Team策略，不以本项绕过旧阻断。不得改存储位置或打开／下载／执行文件、连接外部服务或凭据。
 
 ## Interfaces / Contracts
 保留ArtifactReadPort、artifact:get三字段输入、现有返回形状及AVAILABLE／DOWNLOAD_ONLY的MIME分类；它们仍不是文件内容／完整性或执行授权。正式主进程覆盖LocalTaskArtifacts.get；先查询当前本地Workspace内所选ID的最小Task身份，再在同一事务验证该Task与Artifact血缘后读取并投影描述符。未知及外部身份不返回描述符，所有错误统一ARTIFACT_ACCESS_DENIED；列表保持100／101窗口，错误统一原ARTIFACT_METADATA_UNAVAILABLE。单条不借列表分页查找，不改变底层内部SqliteArtifactRepository。
@@ -84,6 +87,10 @@ LocalTaskArtifacts当前继承SqliteArtifactRepository未限定范围的get；pr
 - [x] 唯一最终审查、一次集中修正、完整门禁与顺序治理、精确提交和实际代码CI。
 
 ## Current Gate
-BLOCKED — 第2轮收尾候选c677b443ca330a2f7678dccaf9a44d558befc060的Windows实际CI在完整unit失败：WAL迁移测试5024ms超过原5000ms，1706通过／1失败／9既定skip，后续contract未执行。代码c5e58cb的完整本地及实际CI成功保留，但不能覆盖本次失败；收尾本地治理、远程治理及PG16成功。543应用输入不变，尚无失败CI分段时序证明具体慢点；停止实现和main合并，不重跑刷绿、不改夹具或门限。MAX3及原轮次保留，当前仅记录失败；见同一[DEV-880](../development-log.md#记录-dev-880)。Daybreak对c677b44的独立静态扫描已完成，报告1项high／1项medium，可信发现执行及独立恢复证明仍有缺口，不能报安全通过或合并main。
+BLOCKED（原WAL未知与独立安全项保留） — 当前第3轮已按明确批准实施共享Owner守卫，允许9路径；有效unit及正式旧构建双入口RED后，新48+旧13共61/61，初修六组回归255/255、完整生产build及lint／桌面types和Native5通过，补充空串后的最新主进程Native2/2通过。一次针对审查代码通过，唯一Important为当前交付状态仍写成未授权／未应用，现已集中纠正，不改产品、不重审。
 
-获准一次本地定向诊断已执行并耗尽该例外：仅1项549.2113ms通过、20项未选，阶段总533ms、备份升级359ms；CI超时未复现。原测试逐字节恢复，543输入相同，不清除BLOCKED。后续仅允许Status中另获授权的单次同环境CI计时诊断，不启动新修复或额外重跑。
+第3轮唯一完整应用门禁已通过：生产build／lint／全部typecheck，unit204文件1724项为1715通过／9既定skip及严格汇总；contract50/50零skip；Codex15源／16测试及DSH9源／12测试非零扫描；真实Electron18/18、浏览器13/13；443文件临时包完整性／启动／篡改拒绝／清理，合成WinCred及自有进程树／假App Server／有界I/O原生检查。543应用输入SHA前后一致；1万任务全部可达、数据库不变，目录p95=110.4342ms、详情p95=2.7806ms，原200ms预算不变。WAL阶段203ms未复现原失败，不算根因修复。忽略目录round3/full保留全部原始输出和PASS.json。下一步为精确提交、依序治理与本轮完整代码SHA实际CI，当前均未完成；MAX3不变，后续失败即停，main未合并。
+
+必须保留的旧证据：第2轮c677b443ca330a2f7678dccaf9a44d558befc060实际CI在WAL测试5024ms>5000ms失败；源码c5e58cb完整本地及实际CI成功，不能覆盖该失败。用户随后批准的本地一次计时（用例549.2113ms，阶段533ms）与同环境一次完整CI诊断（0ca75e07e68c66f5f3eb31172c2743814a6199ad，阶段209ms）均未复现，例外已耗尽，根因未证明。计时测试保留原数据／断言／5000ms，不将偶然通过当修复。
+
+Daybreak对c677b44的medium独立静态扫描已完成，报告1 high未可信EXE发现执行、1 medium同进程自证恢复终态，未作恶意Runtime复现、未修复或关闭。第3轮只补共享Owner，不扩大到这些执行／恢复代码；Task-871／872原失败及第3轮上限不变。见同一[DEV-880](../development-log.md#记录-dev-880)。
