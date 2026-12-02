@@ -1,5 +1,17 @@
 # 开发记录与历史总览
 
+## 记录 DEV-880
+
+- 任务：TASK-880
+- 日期：2026-12-02
+- 类型：问题
+- 结论：PLANNED
+- 说明：正式Artifact列表已限定Task来源，但单条get继承内部仓库的无范围查询，只比较调用方声明的Grant和checksum，其他Owner有效登记版本可绕过。第1轮在原模块覆盖正式get：一致读内先解析本地Task最小身份，复用来源及生产身份资格，再复用原产物血缘和字段规则；列表同源资格，保留分页窗口及单条旧版本可达性。未改公共接口、低层仓库、旧夹具或执行状态。
+- 验证状态：PLANNED
+- 验证：外键及不可变约束开启的有效单元反例为27项拒绝失败、9项对照通过；旧生产构建真实Electron三种直读绕过失败、合法重启对照通过。最初14项夹具更新被不可变触发器拒绝，已改追加独立版本；非支持MIME夹具改为受支持PDF，原始输出均保留，未将夹具错误算作行为反例。修后新36及原13项合计49/49零skip，生产build、桌面typecheck、精确lint及新构建Electron4/4通过。完整门禁、顺序治理及实际CI仍待验证，不作本项验收结论。
+- 证据：[本次范围](tasks/TASK-880.md)、[正式读取边界](../../apps/desktop/src/main/artifact-ipc.ts)、[有效SQLite反例](../../apps/desktop/tests/main/artifact-authority.test.ts)、[真实桌面及重启](../../apps/desktop/tests/real-desktop/artifact-authority.spec.ts)。忽略目录.superpowers/task880-evidence保留原RED分类、有效RED JSON、旧／新构建Electron日志及截图、49项目标结果与保全校验。
+- 遗留：本项仅产物登记元数据读取资格，不是文件内容完整性、可信安装／效果约束或同Task验收修复。正式执行、原Attempt恢复／整树取消、Decision继续及H2／Team等内部闭环另待完成；DSH及外部连通暂缓，UI/UX集中阶段后置，main未合并。TASK-871／872原阻断和第3轮上限、TASK-879旧失败及第4轮证据保留；八份用户资料、旧工作树及冻结审计保持。
+
 这是人工开发记录的唯一入口。只写有意义的问题和可独立验收的阶段成果；同一问题持续更新原条目，不按命令、文件修改或重复重试新增流水。说明、验证和遗留项使用中文；命令、状态码、任务编号和原始机器输出保留原文。
 
 开工、权限范围变化和收尾仍更新 Task Pack；工程事实变化更新所属事实源。索引、报告和归档引用本页或原始证据，不重复复制结论。阶段成果的 PASS 只代表明确列出的范围，不代表整项目通过。详细规则见 [ADR-009](../decisions/ADR-009-development-records.md) 和 [质量门禁](../verification/quality-gate.md)。
