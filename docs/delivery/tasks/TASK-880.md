@@ -87,9 +87,9 @@ LocalTaskArtifacts当前继承SqliteArtifactRepository未限定范围的get；pr
 - [x] 唯一最终审查、一次集中修正、完整门禁与顺序治理、精确提交和实际代码CI。
 
 ## Current Gate
-BLOCKED（原WAL未知与独立安全项保留） — 当前第3轮已按明确批准实施共享Owner守卫，允许9路径；有效unit及正式旧构建双入口RED后，新48+旧13共61/61，初修六组回归255/255、完整生产build及lint／桌面types和Native5通过，补充空串后的最新主进程Native2/2通过。一次针对审查代码通过，唯一Important为当前交付状态仍写成未授权／未应用，现已集中纠正，不改产品、不重审。
+BLOCKED（原WAL未知与独立安全项保留） — 第3轮9路径共享Owner守卫已完成有效双入口RED、定向GREEN、一次针对审查／文档集中修正、唯一完整本地门禁、顺序治理及实际代码SHA CI；Owner读取范围已有完整验证。代码18b42bdb4b18ae5d69aa237d360d7d727e3dc1d5的治理／Windows／PG16三个job首次运行全部success；整项BLOCKED与MAX3不清除，原WAL具体根因及Daybreak执行／恢复风险未修复，main未合并。
 
-第3轮唯一完整应用门禁已通过：生产build／lint／全部typecheck，unit204文件1724项为1715通过／9既定skip及严格汇总；contract50/50零skip；Codex15源／16测试及DSH9源／12测试非零扫描；真实Electron18/18、浏览器13/13；443文件临时包完整性／启动／篡改拒绝／清理，合成WinCred及自有进程树／假App Server／有界I/O原生检查。543应用输入SHA前后一致；1万任务全部可达、数据库不变，目录p95=110.4342ms、详情p95=2.7806ms，原200ms预算不变。WAL阶段203ms未复现原失败，不算根因修复。忽略目录round3/full保留全部原始输出和PASS.json。下一步为精确提交、依序治理与本轮完整代码SHA实际CI，当前均未完成；MAX3不变，后续失败即停，main未合并。
+第3轮唯一完整应用门禁已通过：生产build／lint／全部typecheck，unit204文件1724项为1715通过／9既定skip及严格汇总；contract50/50零skip；Codex15源／16测试及DSH9源／12测试非零扫描；真实Electron18/18、浏览器13/13；443文件临时包完整性／启动／篡改拒绝／清理，合成WinCred及自有进程树／假App Server／有界I/O原生检查。543应用输入SHA前后一致；1万任务全部可达、数据库不变，目录p95=110.4342ms、详情p95=2.7806ms，原200ms预算不变。WAL阶段203ms未复现原失败，不算根因修复。忽略目录round3/full保留全部原始输出和PASS.json。精确7路径代码提交18b42bd后的顺序治理亦通过436文档、224份Pack、99REQ、5份Schema、7路径、34段冻结历史、Python69/69及空白／范围检查；实际代码CI结果见同一DEV-880。本次只回填两份结果文档，回填提交自身CI须另核对；不重复本地应用测试、不追加轮次，后续失败即停，main未合并。
 
 必须保留的旧证据：第2轮c677b443ca330a2f7678dccaf9a44d558befc060实际CI在WAL测试5024ms>5000ms失败；源码c5e58cb完整本地及实际CI成功，不能覆盖该失败。用户随后批准的本地一次计时（用例549.2113ms，阶段533ms）与同环境一次完整CI诊断（0ca75e07e68c66f5f3eb31172c2743814a6199ad，阶段209ms）均未复现，例外已耗尽，根因未证明。计时测试保留原数据／断言／5000ms，不将偶然通过当修复。
 
