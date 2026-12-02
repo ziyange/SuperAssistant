@@ -145,18 +145,22 @@
 ## 记录 DEV-863
 
 - 任务：TASK-863
-- 日期：2026-11-29
+- 日期：2026-12-02
 - 类型：问题
-- 结论：PASS
-- 说明：通用 Attempt 更新最初未筛选来源；首轮过滤仍仅看 Task 当前关联，不能阻止原 Protected Task 改挂合法 Legacy Proposal／Grant。最新 claimed／acknowledged 两例已复现未抛 RECOVERY_AUTHORITY_CONFLICT。第 2 轮在同一 immediate 事务、两段通用恢复前核对不可变绑定与当前身份，矛盾时整批拒绝；不加载 vault、不新增状态源，不放宽外键和历史约束。
-- 验证状态：PASS
-- 验证：Windows／Node 22.23.2／npm 10.9.8／Python 3.9.12，基线 52b8fbe 加七文件补丁。原始两例 RED 后，当前完整目标集 184/184、零跳过；加入同批合法 Legacy claim／运行中 Attempt 并比较整库快照，Grant／Lease／加密回执不变。独立只读安全审查及独立目标集 184/184 无 Critical／Important 发现。生产 build、lint、typecheck 返回 0，Codex／DSH 编译扫描分别含 15／9 个源码和 16／12 个测试文件。完整 unit 为 190 文件、1261 通过及既定 9 项跳过（470.39 秒），严格 JSON 汇总通过；contract 50/50，真实 Electron 功能 2/2、浏览器投影 9/9。合成 WinCred 精确清理、受控进程树和阻塞 I/O 通过；unsigned 打包 440 文件、启动、篡改拒绝及清理通过。治理依序通过 422 文档、210 Pack、99 REQ、五份 Schema、七路径范围、34 个冻结历史范围、Python 69/69（52.980 秒）及空白检查。不沿用新增两例前的 182 项结论；9 项既定跳过不是本地通过；6d1915b9c913f50405bf7fd8ac0d728dc20e2792 两套实际 CI 的 headSha 已核对，治理、Windows 和 PG16 三项 job 均 success。
+- 结论：PLANNED
+- 说明：第3轮沿原7路径继续修复启动Owner边界：8921d5d有效FK内存库证明驱动将坏字节Workspace键解码后重绑到另一Owner，两个外部Attempt被改为UNKNOWN且旧claim被清除；共享解析器已拒绝，但启动重复查询未复用。现于两段更新前复用原共享解析器，保留无Owner／锁定／歧义零操作策略。本轮MAX3不变，不改TASK-880／871／872，不新开任务绕过。历史第2轮问题及修复：通用 Attempt 更新最初未筛选来源；首轮过滤仍仅看 Task 当前关联，不能阻止原 Protected Task 改挂合法 Legacy Proposal／Grant。最新 claimed／acknowledged 两例已复现未抛 RECOVERY_AUTHORITY_CONFLICT。第 2 轮在同一 immediate 事务、两段通用恢复前核对不可变绑定与当前身份，矛盾时整批拒绝；不加载 vault、不新增状态源，不放宽外键和历史约束。
+- 验证状态：PLANNED
+- 验证：当前原文件新增8项对照，RED为4拒绝失败／12通过，外键和触发器保持；修复后目标192/192零skip，真实Electron启动坏身份／合法Unicode两项通过，整库或Grant／Lease按各场景不变。一次独立只读审查0 Critical／0 Important／0 Minor通过，无集中修正；两种真实场景各补二次启动，第二次全库字节不变。唯一完整本地应用门禁已通过：生产build／lint／全部typecheck，unit204文件1723通过／9既定skip共1732项及严格汇总、contract50/50零skip，Codex15源／16测试和DSH9源／12测试非零扫描，真实Electron18/18、浏览器13/13，443文件临时包完整性／启动／篡改拒绝／清理及合成WinCred、自有进程树／假App Server／有界I/O原生检查。543应用输入SHA一致；1万任务全部可达且数据库不变，目录p95=72.1303ms、详情p95=1.1068ms，原200ms预算不变。当前精确提交、顺序治理及实际代码SHA CI仍待完成，不沿用旧结果。以下保留原第2轮验证：Windows／Node 22.23.2／npm 10.9.8／Python 3.9.12，基线 52b8fbe 加七文件补丁。原始两例 RED 后，当前完整目标集 184/184、零跳过；加入同批合法 Legacy claim／运行中 Attempt 并比较整库快照，Grant／Lease／加密回执不变。独立只读安全审查及独立目标集 184/184 无 Critical／Important 发现。生产 build、lint、typecheck 返回 0，Codex／DSH 编译扫描分别含 15／9 个源码和 16／12 个测试文件。完整 unit 为 190 文件、1261 通过及既定 9 项跳过（470.39 秒），严格 JSON 汇总通过；contract 50/50，真实 Electron 功能 2/2、浏览器投影 9/9。合成 WinCred 精确清理、受控进程树和阻塞 I/O 通过；unsigned 打包 440 文件、启动、篡改拒绝及清理通过。治理依序通过 422 文档、210 Pack、99 REQ、五份 Schema、七路径范围、34 个冻结历史范围、Python 69/69（52.980 秒）及空白检查。不沿用新增两例前的 182 项结论；9 项既定跳过不是本地通过；6d1915b9c913f50405bf7fd8ac0d728dc20e2792 两套实际 CI 的 headSha 已核对，治理、Windows 和 PG16 三项 job 均 success。
 - 证据：[批准范围](tasks/TASK-863.md)、[启动恢复](../../apps/desktop/src/main/recovery-service.ts)、[原 Protected 降级反例](../../apps/desktop/tests/main/protected-proposal-authority.test.ts)、[来源与回滚回归](../../apps/desktop/tests/main/recovery-service.test.ts)。原始 JSON 在本机临时目录 sa-task863-target.json、sa-task863-unit.json、sa-task863-contract.json；Python 输出为 sa-task863-python.log。代码提交 6d1915b 的实际 CI：[治理](https://github.com/ziyange/SuperAssistant/actions/runs/46225682846)、[应用与 PG16](https://github.com/ziyange/SuperAssistant/actions/runs/46225682891)。干净验证副本整树 d1da782d01f82d59234ff57ca23d427caa53c820 与精确七文件提交一致，SHA 范围门禁通过。
-- 遗留：正式确认／取消接线、可信安装、效果约束及终态租约事务未由本任务证明；真实 Codex 和 Electron 沙箱继续延期，原 WIP 保留。MAX_ITERATIONS=3，保持第 2 轮，不重置迭代。
+- 遗留：当前第3轮／MAX3，完整门禁失败即停，不追加轮次；原第2轮失败及成功证据保留。可信安装、独立终态及TASK-880原WAL未知仍未解决，main未合并。以下为历史遗留：正式确认／取消接线、可信安装、效果约束及终态租约事务未由本任务证明；真实 Codex 和 Electron 沙箱继续延期，原 WIP 保留。MAX_ITERATIONS=3，保持第 2 轮，不重置迭代。
 
 补强批次夹具首次复用 Task 唯一 Grant，因 UNIQUE 约束失败；使用独立合法 Grant 后目标集通过，未改生产约束或减弱断言。默认 npm 启动脚本解析到全局 12.2.0，后续显式采用本机已有 10.9.8 CLI，依赖与锁文件不变。失败运行不作为通过证据。
 
 额外打包检查首次使用非规范临时目录名，被既有 UNSAFE_OUTPUT_PATH 规则拒绝；确认尚未打包后，按现有 sa-package-output 前缀重新建立独占目录，实际检查通过，未放宽校验。
+
+第3轮当前证据：忽略目录.superpowers/task863-owner-evidence/diagnosis.json记录有效FK内存库的跨Owner实际写入，red.json／red.log保存4失败／12通过的行为反例；green.json／green.log证明192/192；native-startup.json／native-startup-valid.log证明真实main的两项启动结果。首次native-startup.log因测试脚本漏建临时profile父目录，在SQLite打开前失败且Electron未启动；补建自身目录后原断言通过，不算产品修复或放宽门限。只更新本条，不追加操作流水。原7路径与原轮次不重置，TASK-880／871／872不改；未导入旧Buffer／loader／registerHooks／原生点击夹具修改。
+
+第3轮本地完整证据：.superpowers/task863-owner-evidence/full保留源输入SHA、严格unit／contract汇总、全部原始日志和PASS.json；review.json为唯一独立审查0/0/0；native-startup.json及native-restart.log为两种真实启动／二次启动对照。原WAL失败原因仍未知，不用本轮测试成功清除TASK-880及Daybreak阻断。尚未完成本轮实际代码SHA CI，main未合并。
 
 ## 记录 DEV-865
 

@@ -1,4 +1,5 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import { deepStrictEqual } from 'node:assert';
 import Database from 'better-sqlite3';
 import { createProposalVersion } from '@super-assistant/domain';
 import { SqliteOutboxRepository, SqliteProposalRepository, createFoundationDatabase } from '@super-assistant/persistence';
@@ -24,6 +25,84 @@ test('reports normal read-only diagnostics after a durable terminal result', asy
 });
 
 const created = '2026-08-13T00:00:00.000Z';
+
+function ownerIdentityFixture(kind: 'raw' | 'null' | 'blob' | 'empty' | 'unicode'): Database.Database {
+  const db = createFoundationDatabase(':memory:');
+  const workspace = kind === 'unicode' ? '本地工作区' : '\ufffd';
+  const actor = kind === 'unicode' ? 'local-owner' : 'other-owner';
+  db.prepare('INSERT INTO workspaces VALUES (?,?,?,?,?,?,?)').run(workspace, actor, 'Scope', 'ACTIVE', created, created, 1);
+  if (kind === 'raw') {
+    db.prepare("INSERT INTO workspaces VALUES (CAST(x'80' AS TEXT),?,?,?,?,?,?)").run('local-owner', 'Bad identity', 'ACTIVE', created, created, 1);
+  } else if (kind !== 'unicode') {
+    const key = kind === 'null' ? null : kind === 'blob' ? new Uint8Array([0x6c]) : '';
+    db.prepare('INSERT INTO workspaces VALUES (?,?,?,?,?,?,?)').run(key, 'local-owner', 'Bad identity', 'ACTIVE', created, created, 1);
+  }
+  db.prepare('INSERT INTO agents VALUES (?,?,?,?,?,?,?,?)').run('owner-agent', workspace, 'Codex', '1', 'UNAVAILABLE', 'PAUSED', null, 1);
+  db.prepare('INSERT INTO projects VALUES (?,?,?,?,?,?,?,?,?,?,?)').run('owner-project', workspace, 'Project', 'E:/owner-fixture', 'e:/owner-fixture', 'ACTIVE', 'owner-agent', 1, created, created, 1);
+  db.prepare('INSERT INTO functions VALUES (?,?,?,?,?)').run('owner-function', 'owner-agent', 'Develop', '1', 'ACTIVE');
+  for (const [id, state, delivery] of [['owner-claimed', 'DISPATCH_PENDING', 'DISPATCHING'], ['owner-running', 'RUNNING', 'ACKNOWLEDGED']]) {
+    const proposal = createProposalVersion({
+      proposalVersionId: 'proposal-' + id, workspaceId: workspace, projectId: 'owner-project', agentId: 'owner-agent', functionId: 'owner-function',
+      objective: 'Owner recovery fixture', actions: ['COMMAND'], projectSnapshotVersion: '1', agentVersion: '1', functionVersion: '1',
+      capabilityVersion: '1', baselineCommit: '0'.repeat(40), expiresAt: '2026-08-14T00:00:00.000Z', createdAt: created
+    });
+    new SqliteProposalRepository(db).save(proposal);
+    db.prepare('INSERT INTO authorization_grants VALUES (?,?,?,?,?,?,?,?,?)').run('grant-' + id, proposal.proposalVersionId, proposal.digest, actor, 'grant-key-' + id, '["COMMAND"]', 'CONSUMED', created, proposal.expiresAt);
+    db.prepare('INSERT INTO tasks VALUES (?,?,?,?,?,?,?)').run('task-' + id, workspace, 'owner-project', proposal.proposalVersionId, 'grant-' + id, 'QUEUED', created);
+    db.prepare('INSERT INTO work_items VALUES (?,?,?,?,?)').run('work-' + id, 'task-' + id, 'owner-agent', 'owner-function', 'WAITING');
+    db.prepare('INSERT INTO execution_attempts VALUES (?,?,?,?,?,?,?)').run(id, 'work-' + id, 'request-' + id, 'key-' + id, state, 4, created);
+    db.prepare('INSERT INTO outbox(message_id,attempt_id,request_id,idempotency_key,message_type,payload_json,state,created_at,claim_token) VALUES (?,?,?,?,?,?,?,?,?)')
+      .run('message-' + id, id, 'request-' + id, 'outbox-key-' + id, 'start', '{}', delivery, created, delivery === 'DISPATCHING' ? 'old-claim' : null);
+    db.prepare('INSERT INTO resource_leases(lease_id,resource_key,attempt_id,fencing_token,state,created_at) VALUES (?,?,?,?,?,?)').run('lease-' + id, 'project:' + id, id, 1, 'ACTIVE', created);
+  }
+  return db;
+}
+
+test.each(['raw', 'null', 'blob', 'empty'] as const)('startup refuses %s local Owner identity before either generic recovery update', kind => {
+  const db = ownerIdentityFixture(kind);
+  const recovery = vi.spyOn(SqliteOutboxRepository.prototype, 'recoverInterrupted');
+  try {
+    expect(db.pragma('foreign_keys', { simple: true })).toBe(1);
+    expect(db.pragma('foreign_key_check')).toEqual([]);
+    const before = db.serialize();
+    expect.soft(() => recoveryService.recoverLocalStartup(db)).toThrow('Local workspace identity is invalid.');
+    expect.soft(recovery).not.toHaveBeenCalled();
+    deepStrictEqual(db.serialize(), before);
+    expect(db.pragma('foreign_key_check')).toEqual([]);
+    expect(db.inTransaction).toBe(false);
+  } finally { recovery.mockRestore(); db.close(); }
+});
+
+test('startup preserves legitimate Unicode Owner recovery and idempotency', () => {
+  const db = ownerIdentityFixture('unicode');
+  try {
+    const retained = () => ['authorization_grants', 'resource_leases'].map(table => db.prepare('SELECT * FROM ' + table).all());
+    const before = retained();
+    expect(recoveryService.recoverLocalStartup(db)).toEqual({ orphanedClaims: 1, inFlightAttempts: 1 });
+    expect(db.prepare('SELECT state FROM execution_attempts').pluck().all()).toEqual(['UNKNOWN', 'UNKNOWN']);
+    expect(db.prepare('SELECT state,claim_token FROM outbox ORDER BY attempt_id').all()).toEqual([
+      { state: 'RECONCILING', claim_token: null }, { state: 'ACKNOWLEDGED', claim_token: null }
+    ]);
+    deepStrictEqual(retained(), before);
+    const after = db.serialize();
+    expect(recoveryService.recoverLocalStartup(db)).toEqual({ orphanedClaims: 0, inFlightAttempts: 0 });
+    deepStrictEqual(db.serialize(), after);
+    expect(db.pragma('foreign_key_check')).toEqual([]);
+  } finally { db.close(); }
+});
+
+test.each(['missing', 'locked', 'ambiguous'] as const)('startup keeps the existing no-op policy for %s local Owner', kind => {
+  const db = startupFixture();
+  try {
+    if (kind === 'missing') db.prepare("UPDATE workspaces SET owner_id='other-owner' WHERE workspace_id='local'").run();
+    if (kind === 'locked') db.prepare("UPDATE workspaces SET status='LOCKED' WHERE workspace_id='local'").run();
+    if (kind === 'ambiguous') db.prepare('INSERT INTO workspaces VALUES (?,?,?,?,?,?,?)').run('second-local', 'local-owner', 'Second', 'ACTIVE', created, created, 1);
+    const before = db.serialize();
+    expect(recoveryService.recoverLocalStartup(db)).toEqual({ orphanedClaims: 0, inFlightAttempts: 0 });
+    deepStrictEqual(db.serialize(), before);
+    expect(db.pragma('foreign_key_check')).toEqual([]);
+  } finally { db.close(); }
+});
 
 function seedAttempt(db: Database.Database, workspace: string, id: string, attemptState: string, outboxState: string): void {
   const proposal = `proposal-${id}`;

@@ -8,6 +8,8 @@ user_confirmed: true
 授权依据：用户持续授权独立修复剩余合并阻断、普通实现选择无需再次确认。本任务基于已验证并推送的 52b8fbe7e749998d91f27d0f042c1b2b57be917c；TASK-862 的外部 CI 单独核对，不预设通过。
 执行进度：保留既有第 2 轮审查修复，MAX_ITERATIONS 不重置。最新 claimed／acknowledged 两例已复现失败；修复在两段通用恢复前检查原不可变绑定，目标集 184/184、独立复核、本地完整门禁及 6d1915b 两套实际 CI 均通过。最终结论只见同一 DEV-863，不代表正式执行或 H1–H3 验收。
 
+2026-12-02 第3轮：用户“继续，修复已有bug”继续授权原7路径内的普通修复，基线为8921d5ddc4141b7a8a2454f748a72a747fb8a9d5。开启外键的内存反例已证明，启动仍自行解码Workspace键，绕过共享Owner守卫，错误隔离其他Owner的claimed／running Attempt并清除旧claim。本轮复用现有findLocalWorkspace，在两段更新之前验证精确身份；保留无Owner／锁定／歧义的既有无操作结果、合法Legacy及Unicode行为。沿原任务第3轮／MAX3，不新开任务、不增加路径，不修改TASK-880或TASK-871／872的失败、阻断及上限。完整门禁失败即停，不自动追加轮次。
+
 ## Requirement IDs
 REQ-025, REQ-049, REQ-092, REQ-094, REQ-095, REQ-097, REQ-099
 SCN-RECOVERY-RECONCILE、SCN-PERSISTENCE-DURABILITY 的启动来源分流子集。
@@ -50,6 +52,8 @@ SCN-RECOVERY-RECONCILE、SCN-PERSISTENCE-DURABILITY 的启动来源分流子集�
 ## Data Constraints
 只用可抛弃 SQLite 和既有合成 Proposal fixture。拒绝路径验证 Attempt、Outbox、Grant、Lease 和加密回执不变；不读取真实凭据或改变密钥。旧记录缺失身份不能被猜测归为 LEGACY。
 
+第3轮仅恢复原有本地Owner限定：在原immediate事务内沿原选择策略拒绝无效身份，不能把驱动解码后的字符串直接重绑为另一Owner的数据库键。复用现有共享解析器，不复制新的字节规则或创建状态源；无Owner／锁定／歧义仍返回原零计数，坏键及查询故障在任何更新前失败。测试保持外键和触发器开启，整库字节不变，并保留正常Unicode、原Protected冲突及事务故障回滚。
+
 ## UI Constraints
 无 UI 修改。不将未验证的受保护启动记录显示为已恢复、已完成或已取消，不启用正式执行按钮。
 
@@ -70,3 +74,12 @@ DEV-863 是唯一中文问题与成果记录；TASK-862 仅在其实际 CI 成�
 
 ## Output Required
 来源限定的启动恢复实现、授权拒绝／原子性回归、事实同步及同一 [DEV-863](../development-log.md#记录-dev-863) 记录。无新重复报告。
+
+## Execution Plan
+- [x] 当前正式构建与有效FK内存库证明两段跨Owner恢复绕过；原输出保留。
+- [x] 原测试文件新增拒绝／合法对照并观察RED；原夹具及断言不改。
+- [x] 在原事务复用共享身份守卫，定向GREEN及真实Electron启动／合法Unicode对照证明。
+- [ ] 一次独立针对审查、至多一次集中修正；一次完整应用门禁、顺序治理、精确提交及实际SHA CI。
+
+## Current Gate
+PLANNED — 当前第3轮／MAX3，原第2轮184项目标和6d1915b实际CI成功记录保留为历史。8921d5d的有效FK诊断及4项拒绝RED后，原事务已复用共享Owner解析；目标192/192零skip通过。真实Electron完整main在坏键下窗口前停止、整库字节不变，合法Unicode创建窗口并隔离原Attempt／旧claim，Grant／Lease不变，两项均通过。初次Native准备脚本漏建profile父目录，SQLite打开前失败且Electron未启动；补齐独占目录后按原断言通过，原失败日志保留。一次独立审查0 Critical／0 Important／0 Minor，通过且不需集中修正；两种Native场景各补同一profile二次启动、第二次全库字节不变。唯一完整本地应用门禁已通过：生产build／lint／全部typecheck，unit204文件1723通过／9既定skip共1732项及严格汇总、contract50/50零skip，Codex15源／16测试和DSH9源／12测试非零扫描，真实Electron18/18、浏览器13/13，443文件临时包完整性／启动／篡改拒绝／清理及合成WinCred、自有进程树／假App Server／有界I/O原生检查。543应用输入SHA一致；1万任务全部可达且数据库不变，目录p95=72.1303ms、详情p95=1.1068ms，原200ms预算不变。完整原始证据在忽略目录full；精确提交、顺序治理和实际代码SHA CI仍待完成，尚无本轮验收结论。只用现有7路径，不改旧夹具、超时／skip或系统信任；可信安装及独立终态证据、原WAL未知和TASK-880／871／872阻断不由本轮清除。当前不具备main合并条件。

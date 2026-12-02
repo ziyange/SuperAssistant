@@ -2,12 +2,15 @@
 import { reconcileAttempt, type RecoveryObservation, type RecoveryOutcome, type RecoveryState } from '@super-assistant/domain';
 import type Database from 'better-sqlite3';
 import { SqliteOutboxRepository } from '@super-assistant/persistence';
+import { findLocalWorkspace } from './local-workspace.js';
 
 export function recoverLocalStartup(database: Database.Database): { orphanedClaims: number; inFlightAttempts: number } {
   return database.transaction(() => {
     const workspaces = database.prepare("SELECT workspace_id, status FROM workspaces WHERE owner_id = 'local-owner' AND status IN ('ACTIVE', 'LOCKED') ORDER BY workspace_id LIMIT 2").all() as { workspace_id: string; status: string }[];
     const workspace = workspaces[0];
     if (workspaces.length !== 1 || !workspace || workspace.status !== 'ACTIVE') return { orphanedClaims: 0, inFlightAttempts: 0 };
+    const workspaceId = findLocalWorkspace(database);
+    if (workspaceId === null) return { orphanedClaims: 0, inFlightAttempts: 0 };
     // A mutable Task parent cannot downgrade the original Attempt's immutable authority.
     // Check before either generic recovery pass, under the same writer transaction.
     const conflict = database.prepare(`
@@ -23,9 +26,9 @@ export function recoverLocalStartup(database: Database.Database): { orphanedClai
         OR t.proposal_version_id IS NOT b.proposal_version_id OR t.authorization_grant_id IS NOT b.grant_id
         OR p.source_kind IS NOT 'PROTECTED' OR p.workspace_id IS NOT b.workspace_id OR p.project_id IS NOT b.project_id
       ) LIMIT 1
-    `).get(workspace.workspace_id, workspace.workspace_id);
+    `).get(workspaceId, workspaceId);
     if (conflict) throw new Error('RECOVERY_AUTHORITY_CONFLICT');
-    const orphanedClaims = new SqliteOutboxRepository(database).recoverInterrupted(workspace.workspace_id);
+    const orphanedClaims = new SqliteOutboxRepository(database).recoverInterrupted(workspaceId);
     const inFlightAttempts = database.prepare(`
       UPDATE execution_attempts SET state = 'UNKNOWN'
       WHERE state IN ('DISPATCHED', 'RUNNING', 'CANCELLING', 'WAITING_USER', 'WAITING_INPUT')
@@ -35,7 +38,7 @@ export function recoverLocalStartup(database: Database.Database): { orphanedClai
             AND p.workspace_id=t.workspace_id AND p.project_id=t.project_id AND p.source_kind='LEGACY'
           WHERE t.workspace_id = ?
         )
-    `).run(workspace.workspace_id).changes;
+    `).run(workspaceId).changes;
     return { orphanedClaims, inFlightAttempts };
   }).immediate();
 }
