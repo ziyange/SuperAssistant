@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { info } from 'node:console';
 import { copyFileSync, linkSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import * as fs from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -264,22 +265,35 @@ describe('migration runner', () => {
   });
 
   test('an existing WAL database migrates with a consistent backup', () => {
-    const file = pathFor('wal.sqlite');
-    const original = new Database(file);
-    original.pragma('journal_mode = WAL');
-    applyMigrations(original, foundationMigrations.filter(migration => migration.version <= 18));
-    original.prepare("INSERT INTO workspaces VALUES ('w', 'owner', 'WAL', 'ACTIVE', '2026', '2026', 1)").run();
-    original.close();
-    const upgraded = createFoundationDatabase(file);
+    const startedAt = Date.now();
+    const phases: { phase: string; elapsedMs: number }[] = [];
+    const timed = <T>(phase: string, operation: () => T): T => {
+      const started = Date.now();
+      try { return operation(); }
+      finally { phases.push({ phase, elapsedMs: Date.now() - started }); }
+    };
     try {
-      expect(upgraded.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 35 });
-      expect(upgraded.prepare("SELECT name FROM workspaces WHERE workspace_id = 'w'").get()).toEqual({ name: 'WAL' });
-      const backups = readdirSync(dirname(file)).filter(name => name.startsWith('wal.sqlite.pre-migration-') && name.endsWith('.sqlite'));
-      expect(backups).toHaveLength(1);
-      const backup = new Database(join(dirname(file), backups[0]!), { readonly: true, fileMustExist: true });
-      try { expect(backup.prepare("SELECT name FROM workspaces WHERE workspace_id = 'w'").get()).toEqual({ name: 'WAL' }); }
-      finally { backup.close(); }
-    } finally { upgraded.close(); }
+      const file = timed('temporary path', () => pathFor('wal.sqlite'));
+      const original = timed('open source', () => new Database(file));
+      timed('enable source WAL', () => original.pragma('journal_mode = WAL'));
+      timed('seed versions 1-18', () => applyMigrations(original, foundationMigrations.filter(migration => migration.version <= 18)));
+      timed('seed original row', () => original.prepare("INSERT INTO workspaces VALUES ('w', 'owner', 'WAL', 'ACTIVE', '2026', '2026', 1)").run());
+      timed('close original', () => original.close());
+      const upgraded = timed('backup and upgrade', () => createFoundationDatabase(file));
+      try {
+        timed('verify upgraded version and row', () => {
+          expect(upgraded.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 35 });
+          expect(upgraded.prepare("SELECT name FROM workspaces WHERE workspace_id = 'w'").get()).toEqual({ name: 'WAL' });
+        });
+        const backups = timed('find backup', () => readdirSync(dirname(file)).filter(name => name.startsWith('wal.sqlite.pre-migration-') && name.endsWith('.sqlite')));
+        expect(backups).toHaveLength(1);
+        const backup = timed('open backup', () => new Database(join(dirname(file), backups[0]!), { readonly: true, fileMustExist: true }));
+        try { timed('verify backup row', () => expect(backup.prepare("SELECT name FROM workspaces WHERE workspace_id = 'w'").get()).toEqual({ name: 'WAL' })); }
+        finally { timed('close backup', () => backup.close()); }
+      } finally { timed('close upgraded', () => upgraded.close()); }
+    } finally {
+      info('WAL_MIGRATION_PHASES ' + JSON.stringify({ totalMs: Date.now() - startedAt, phases }));
+    }
   });
 
   test('an intervening commit after backup prevents migration and preserves newer data', () => {
