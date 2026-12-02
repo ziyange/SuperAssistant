@@ -76,7 +76,7 @@ LocalTaskArtifacts当前继承SqliteArtifactRepository未限定范围的get；pr
 ## Execution Plan
 - [x] 有效数据库及旧正式入口RED，保留合法／列表拒绝对照。
 - [x] 共享既有资格与行规则、目标及新构建正式桌面GREEN。
-- [ ] 唯一最终审查、完整门禁与顺序治理、精确提交和实际CI。
+- [x] 唯一最终审查、一次集中修正、完整门禁与顺序治理、精确提交和实际代码CI。
 
 ## Current Gate
-PLANNED — 第1轮有效RED为27失败／9对照通过；初修新旧单元49/49，新构建正式Electron4/4及类型／lint通过。唯一独立审查发现原始TEXT身份碰撞；第2轮为唯一集中修正，新增三项有效RED及Unicode合法对照，修后53/53，另在旧桌面构建复现raw-owner绕过。两入口复核重绑Owner及SQL原列TEXT／BINARY血缘；共享状态规则保持TASK-879已批准差分语义。MAX3不变，完整门禁已启动，尚未验收；唯一结果见[DEV-880](../development-log.md#记录-dev-880)。旧停止边界及外部延期保持，main未合并。
+PASS — 已验收代码候选c5e58cb401269b9a72f8f48b04b8f808bbc939bc：第2轮唯一集中修正、完整本地应用门禁、干净副本依序治理及代码实际SHA的治理／Windows／PG16 CI均成功；第1轮反例及唯一审查发现／裁定保留。MAX3不重置，见同一[DEV-880](../development-log.md#记录-dev-880)。本次只回填真实结果，回填提交自己的CI另核对；main未合并，不等同内容验证或H1–H3验收。

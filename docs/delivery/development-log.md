@@ -1,17 +1,5 @@
 # 开发记录与历史总览
 
-## 记录 DEV-880
-
-- 任务：TASK-880
-- 日期：2026-12-02
-- 类型：问题
-- 结论：PLANNED
-- 说明：正式Artifact列表已限定Task来源，但单条get继承内部仓库的无范围查询，只比较调用方声明的Grant和checksum，其他Owner有效登记版本可绕过。第1轮在原模块覆盖正式get：一致读内先解析本地Task最小身份，复用来源及生产身份资格，再复用原产物血缘和字段规则；列表同源资格，保留分页窗口及单条旧版本可达性。未改公共接口、低层仓库、旧夹具或执行状态。
-- 验证状态：PLANNED
-- 验证：外键及不可变约束开启的有效单元反例为27项拒绝失败、9项对照通过；旧生产构建真实Electron三种直读绕过失败、合法重启对照通过。最初14项夹具更新被不可变触发器拒绝，已改追加独立版本；非支持MIME夹具改为受支持PDF，原始输出均保留，未将夹具错误算作行为反例。修后新36及原13项合计49/49零skip，生产build、桌面typecheck、精确lint及新构建Electron4/4通过。完整门禁、顺序治理及实际CI仍待验证，不作本项验收结论。
-- 证据：[本次范围](tasks/TASK-880.md)、[正式读取边界](../../apps/desktop/src/main/artifact-ipc.ts)、[有效SQLite反例](../../apps/desktop/tests/main/artifact-authority.test.ts)、[真实桌面及重启](../../apps/desktop/tests/real-desktop/artifact-authority.spec.ts)。忽略目录.superpowers/task880-evidence保留原RED分类、有效RED JSON、旧／新构建Electron日志及截图、49项目标结果与保全校验。
-- 遗留：本项仅产物登记元数据读取资格，不是文件内容完整性、可信安装／效果约束或同Task验收修复。正式执行、原Attempt恢复／整树取消、Decision继续及H2／Team等内部闭环另待完成；DSH及外部连通暂缓，UI/UX集中阶段后置，main未合并。TASK-871／872原阻断和第3轮上限、TASK-879旧失败及第4轮证据保留；八份用户资料、旧工作树及冻结审计保持。
-
 这是人工开发记录的唯一入口。只写有意义的问题和可独立验收的阶段成果；同一问题持续更新原条目，不按命令、文件修改或重复重试新增流水。说明、验证和遗留项使用中文；命令、状态码、任务编号和原始机器输出保留原文。
 
 开工、权限范围变化和收尾仍更新 Task Pack；工程事实变化更新所属事实源。索引、报告和归档引用本页或原始证据，不重复复制结论。阶段成果的 PASS 只代表明确列出的范围，不代表整项目通过。详细规则见 [ADR-009](../decisions/ADR-009-development-records.md) 和 [质量门禁](../verification/quality-gate.md)。
@@ -376,3 +364,15 @@ Function 错配夹具首次把两个相同名／版本目录放到同一 Agent�
 - 第4轮调用中止：执行器新增的临时包门禁调用错误地传runtime/package-fixture，未创建输出目录且名称不符合既有打包器约束，被UNSAFE_OUTPUT_PATH在0.141秒内拒绝，流水线立即停止；包制作／完整性冒烟／独立原生三项／治理及实际CI尚未执行。package-fixture.mjs的输出目录校验先于任何复制／制作，未生成包，也未修改守卫／产品源码。541固定输入SHA仍相同，原full/progress.json及STOPPED.json保留；不把此调用拒绝描述为产品测试失败或已打包成功。
 - 原第4轮中止遗留：当前TASK-879第4轮BLOCKED，MAX_ITERATIONS=4保留，未暂存／提交／推送／合并main，HEAD仍6d25ae6。只在同一Pack准备尚未授权的调用更正：规范临时根下唯一sa-package-output-<UUID十六进制>既存空目录，随后只补齐尚未开始的打包／原生及顺序治理；不重跑已通过的完整测试、不改18路径源码、不第5轮修复，任一后续失败即停。此方案尚不能执行，须明确解除当前“再失败即停”边界。前三轮失败及旧TASK-871／872上限和阻断保留，八份用户资料与旧WIP保全。Artifact独立读取缺口及正式执行／恢复／Team等仍待后续，不以本项已执行测试代替main合并条件。
 - 第4轮证据：忽略目录.superpowers/task879-evidence/round4保留input-change.json、Settings9项、full的541输入SHA／生产构建／83.0919ms原基准／lint／typecheck／unit.json及严格汇总／contract／非零Adapter文件列表／Electron13项及真实截图／浏览器13项、package-fixture.log与STOPPED.json。只准备了有显式授权标记保护的package-resume.py，尚未执行；之前各轮原始证据未覆盖。
+
+## 记录 DEV-880
+
+- 任务：TASK-880
+- 日期：2026-12-02
+- 类型：阶段成果
+- 结论：PASS
+- 说明：正式Artifact单条get此前继承内部仓库的无范围查询，只比较调用方声明的Grant和checksum，其他Owner有效登记版本可绕过。现于原模块的一致读事务中先复核本地Owner、解析Task最小身份、复用不可变来源及生产身份资格，再校验所选版本血缘；列表同源资格，保留100／101窗口及旧版本单条可达。独立审查还发现不同原始TEXT键经驱动解码后混同，第2轮唯一集中修正在SQLite内复核重绑Owner，并按原列TEXT／BINARY比较Project／Grant。无公共接口、依赖、迁移、低层仓库或旧夹具修改。
+- 验证状态：PASS
+- 验证：第1轮有效单元RED为27拒绝失败／9对照通过，旧生产构建真实Electron为三种绕过失败／合法重启通过；最初14项不可变更新夹具拒绝和非支持MIME夹具错误另行分类保留，不算行为反例。初修49/49及正式桌面4/4。唯一独立审查原报告0 Critical／3 Important／1 Minor；原始TEXT的Owner／Project／Grant三项新增有效RED及Unicode对照通过，集中修正后新40及旧13合计53/53；旧构建正式raw-owner反例亦返回外部描述符并失败。第2轮唯一完整应用门禁全部通过：生产build／lint／全部typecheck；unit204文件1716项为1707通过／9既定skip、零失败及严格汇总；contract50/50零skip；非零Codex15源／16测试、DSH9源／12测试扫描；真实Electron18/18、浏览器13/13；临时包制作／完整性／启动／篡改拒绝／清理和合成WinCred／自有进程树／假App Server／有界I/O原生检查。543应用输入SHA前后一致；1万任务全部可达且数据库不变，目录p95=122.6548ms、详情p95=1.1901ms，满足原200ms预算，仅属已批准分页范围。完整顺序治理在干净副本按第2轮通过436文档、224份Pack、99REQ、五Schema、精确7路径、34段冻结历史及Python69/69和空白检查。代码c5e58cb401269b9a72f8f48b04b8f808bbc939bc独立提交并推送，两套实际CI已核对完整SHA及首次运行，治理／Windows／PG16三个job均success；实际Windows严格汇总1707通过／9既定skip、contract50/50、真实Electron18/18及443文件临时包和原生检查通过，PG16为13/13零skip。本项登记元数据读取资格独立验收PASS。
+- 证据：[本次范围](tasks/TASK-880.md)、[正式读取边界](../../apps/desktop/src/main/artifact-ipc.ts)、[有效SQLite反例](../../apps/desktop/tests/main/artifact-authority.test.ts)、[真实桌面及重启](../../apps/desktop/tests/real-desktop/artifact-authority.spec.ts)。忽略目录.superpowers/task880-evidence保留原RED／夹具分类、review.json与裁定、review-red／green、旧／新构建Electron及raw-owner反例、完整full原始报告及PASS.json、543输入SHA、Adapter清单与保全校验。 [代码实际治理CI](https://github.com/ziyange/SuperAssistant/actions/runs/46848951152)、[代码实际应用及PG16 CI](https://github.com/ziyange/SuperAssistant/actions/runs/46848951247)，均绑定完整代码SHA；原报告及逐项证据分别保存。
+- 遗留：审查建议将已知状态BLOB改为拒绝，与TASK-879明确批准并差分验证的String(state)语义冲突，保留原共享只读规则；未知状态继续拒绝，不授予执行或恢复许可。审查Minor为旧SQL探针不覆盖所有显式描述符列、错误断言只匹配码子串，暂缓强化，不将其描述为已覆盖；生产失败仍统一为无数据常量。文件内容／摘要真实性、可信安装及效果约束、执行／取消／恢复和通用IPC语法各有独立门禁，本项只证明登记元数据资格；若边界裁定错误，元数据可见仍不能作为内容访问或执行许可。正式执行、原Attempt恢复／整树取消、Decision继续、同Task验收修复及H2／Team等内部闭环另待完成；DSH和外部连通暂缓，UI/UX集中阶段后置，main未合并。MAX3及第1／2轮记录、TASK-871／872阻断和第3轮上限、TASK-879旧失败保留；八份用户资料、旧工作树、锁文件及冻结审计保持。 本次仅两份结果文档回填，回填提交自己的CI另核对，不以代码SHA结果冒充；生产输入保持。
