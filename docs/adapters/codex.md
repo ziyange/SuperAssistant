@@ -278,13 +278,26 @@ check, recovery may read an original Turn on the same registered executable
 path, binary SHA-256 and pinned authenticated runtime. Migration 025 has no
 backfill: a private start receipt and Outbox acknowledgement must commit
 together for the original Attempt. Only an exact Thread, Turn and worktree
-match can establish its upstream terminal outcome. Migration 026 also pins the
+match can establish its upstream terminal observation. Migration 026 also pins the
 observed personal ChatGPT identity and plan by opaque SHA-256. Raw email
 does not enter SQLite, IPC or logs. Key-only accounts, organizational plans
 without an upstream Workspace identifier and old receipts lacking the pin
 remain unresolved; no credential file is read. Recovery does not complete the
 Task, release the Lease, or interrupt or restart execution. Missing receipts
 (including fixture-only history) remain unresolved. See [TASK-790](../delivery/tasks/TASK-790.md).
+
+[TASK-881](../delivery/tasks/TASK-881.md) makes the generic desktop reconnect
+observation-only, matching the existing protected observer principle. The
+main-only result contains the original Attempt ID and `OBSERVED_COMPLETED` or
+`OBSERVED_FAILED`; it never promotes `UNKNOWN` or `RECONCILING` to a terminal
+state. Runtime identity is captured before awaiting the server, and current
+authority, state and sequence are checked again afterward and for all returned
+candidates in one synchronous transaction after the last upstream wait. A matching binary,
+account and upstream status are still declarations from the same source;
+independent process, effect and acceptance evidence remain required for a
+terminal transaction. No persistent observation cache or new state source is
+introduced. This correction does not prove trusted executable installation or
+the complete execution/cancellation loop.
 
 H1 requires a fake App Server contract suite for initialization, compatible/incompatible versions, start, resume, input, interrupt, cancellation, duplicate commands, duplicate/out-of-order events, malformed frames, process exit, result collection, and reconciliation. Test-only fixture watchdogs bound one fake process operation to five seconds and aggregate lifecycle tests to twenty seconds under concurrent Windows process scheduling; these watchdogs do not alter the frozen production discovery timeout. Worktree tests cover dirty source trees, symlink/path escapes, stale fencing tokens, crash quarantine, and cleanup. A real-Codex smoke test is opt-in and reports the exact installed version; it is not a substitute for the fake contract suite.
 

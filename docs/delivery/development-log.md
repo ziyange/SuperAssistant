@@ -399,3 +399,15 @@ Function 错配夹具首次把两个相同名／版本目录放到同一 Agent�
 - 第3轮完整本地结果：同一冻结输入唯一运行，build／lint／全部typecheck成功，unit204文件1715通过／9既定skip共1724项、严格汇总成功，contract50/50零skip；Codex15源／16测试、DSH9源／12测试全部进入扫描；真实Electron18/18、浏览器13/13；443文件临时包完整性／启动／篡改拒绝／清理，合成WinCred／自有进程树／假App Server／有界I/O原生检查成功。543应用输入SHA一致；1万任务全部可达、数据库未改，目录p95=110.4342ms、详情p95=2.7806ms，满足原200ms预算。WAL阶段203ms，其中备份升级158ms，仍未复现原5024ms，不能推导原根因或宣称修复。忽略目录.superpowers/task880-evidence/round3/full保留原始报告、严格汇总、输入哈希及PASS.json；本轮顺序治理／实际代码SHA CI尚未完成，原BLOCKED、MAX3和两项Daybreak安全发现仍保留，main未合并。
 
 - 第3轮代码CI与收尾：精确7路径提交18b42bdb4b18ae5d69aa237d360d7d727e3dc1d5已推送现有候选。干净现有验证副本依序通过436文档、224份Pack、99REQ、5份Schema、精确7路径／9路径允许范围、第3轮检查、34段冻结历史、Python69/69及空白检查。两套实际CI已核对完整SHA及首次运行，治理143433477718／Windows143433478246／PG16 143433478046三个job全部success；Windows严格汇总204文件1715通过／9既定skip共1724项、contract50/50零skip、真实Electron18/18、443文件临时包及原生检查，PG16严格汇总13/13零skip。WAL分段仅1条、总167ms，备份升级74ms，未复现原5024ms，根因仍未知，不能称已修复。Owner范围已有完整验证，TASK-880整体BLOCKED、第3轮／MAX3和TASK-871／872阻断及上限保留；Daybreak两项发现未修复或关闭。此提交只回填两份结果文档，应用543输入不改，回填自己的实际CI另核对；不再运行本地应用全量、不追加轮次或导入旧夹具，main未合并。 [第3轮实际应用及PG16 CI](https://github.com/ziyange/SuperAssistant/actions/runs/46873475661)、[第3轮实际治理CI](https://github.com/ziyange/SuperAssistant/actions/runs/46873475645)；忽略目录round3/ci-source-evidence.json保留精确job、严格计数及WAL原行，round3/governance保留全部原始顺序结果。
+
+## 记录 DEV-881
+
+- 任务：TASK-881
+- 日期：2026-12-03
+- 类型：问题
+- 结论：BLOCKED
+- 说明：正式Codex重连把同一上游认证后的COMPLETED／FAILED直接写为原Attempt终态，不能由路径／哈希／账户自证独立结果。第1轮在原模块收敛为只读原Attempt观察，保持UNKNOWN／RECONCILING和原Lease；这不是完整终态／取消交付，不清除旧阻断。
+- 验证状态：BLOCKED
+- 验证：有效FK及原触发器开启时，四种原状态／上游结果反例均复现错误终态；正式旧构建两项也在实际thread/read后错误写为SUCCEEDED／FAILED。新夹具最初因历史Agent未置可用，被EXECUTION_SNAPSHOT_STALE正确拒绝；只补齐本任务合成历史可用状态，原输出保留，旧夹具／生产守卫不变。一次独立审查发现1 Important批量等待导致早先观察过期及1 Minor锁定结果未断言；双回执三项有效RED后，在唯一集中修正中增加最终同步事务复核及空结果断言。首次修正的最终锁定异常未被归一为拒绝，30通过／1失败保留；按原失败关闭契约补回catch后，自身31/31零skip及严格汇总通过。正式Electron修正后两项均通过（每项重复检查及重启，真实preload／IPC／自有假App Server，回执／Grant／Lease／Outbox等八表不变，无start／resume）。主进程编译、桌面typecheck和受影响lint通过。
+- 证据：[精确范围](tasks/TASK-881.md)、[原恢复入口](../../apps/desktop/src/main/codex-attempt-recovery.ts)、[观察反例](../../apps/desktop/tests/main/codex-attempt-recovery.test.ts)、[正式桌面入口](../../apps/desktop/tests/real-desktop/codex-recovery-observation.spec.ts)。原始输出在本机忽略目录.superpowers/task881-evidence，red.json及native-red.log保留真实失败，不能作通过证据。
+- 遗留：扩大回归误用受限上下文导致10项原生失败，保留现场与输出；正常上下文55项54通过／1旧protected-process-recovery ack失败，生产者就绪前报FIXTURE_OUTCOME_UNKNOWN。只读现场无开始回执、原Attempt UNKNOWN、Outbox RECONCILING、Lease ACTIVE且integrity ok；精确TestAddon合成键已不存在，仓库自有假进程无残留。该类ack已有TASK-871第3轮耗尽记录，根因未证明，不借本项修旧夹具或重跑刷绿；完整应用门禁／本提交实际CI未运行，尚未验收。TASK-880的WAL未知／BLOCKED／第3轮MAX3及TASK-871／872原失败、状态和上限保持；可信安装、完整效果边界、独立终态／Lease释放及正式用户闭环仍未由本项证明。真实Codex／Electron沙箱延期，DSH外部连通暂缓，main未合并。仅保全独立checkpoint，必要治理成功也不能替代缺失的应用门禁。

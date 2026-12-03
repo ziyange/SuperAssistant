@@ -674,3 +674,5 @@ TASK-880的artifact:get不将调用方给出的Artifact ID／Grant ID／checksum
 TASK-880第3轮共享Owner解析在返回Workspace前复核解码／重绑后的精确数据库键及活动local-owner，NULL／空串／BLOB身份拒绝而非冒充无Owner；锁定／歧义及正常无Owner／Unicode语义保留。正式Task单条及目录不能因此返回其他Owner目标，拒绝不写原Attempt或Lease。本项不提供可信安装／效果约束或独立终态证明；Daybreak定位的发现执行及恢复证据缺口继续作为未修复阻断。
 
 TASK-863第3轮将同一Owner解析接入正式启动恢复，在原immediate事务内、Outbox和Attempt两段更新之前复核精确Workspace键，拒绝解码／重绑造成的跨Owner更新。无Owner／锁定／歧义仍按原策略零操作，合法Unicode可恢复；坏身份及查询故障不能清除旧claim或留下部分隔离。该修复不更改TASK-880／871／872的阻断或轮次，不证明可信安装、终态或Lease释放。
+
+TASK-881禁止通用Codex发现／重连把同一App Server的COMPLETED／FAILED直接写为原Attempt终态。路径、二进制哈希、账户及原Thread／Turn／cwd全部匹配时，仍只能返回main-only的原Attempt观察；原UNKNOWN／RECONCILING、Lease、Grant、回执和Outbox不因观察改变。等待前捕获runtime身份，等待后复核原授权、状态和序列；全部等待完成后，在最终同步事务内复核整批候选，避免另一条等待让先前观察过期；过期或矛盾观察不返回为当前证据。此修复沿用受保护观察器的原则，不新增权限、缓存或终态状态源，不代表取消完成或安全发现整体关闭；生产可信安装、完整每Attempt效果约束及独立终态／Lease事务仍须验证。TASK-880原WAL失败／BLOCKED及TASK-871／872耗尽上限保留。

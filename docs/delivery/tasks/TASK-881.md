@@ -1,0 +1,87 @@
+# TASK-881: 上游终态回报仅作原 Attempt 的只读观察
+
+## Status
+APPROVED
+PHASE: PHASE-007
+MAX_ITERATIONS: 3
+user_confirmed: true
+授权依据：用户持续要求修复内部bug直至满足main合并条件，普通已授权修复无需再次确认；2026-12-03继续要求修复。已批准的安全方案明确上游Turn只能提供观察，独立控制平面证据齐备后才处理终态。本任务落实该已有原则，不启动新权限或真实Codex。基线91ac47b231d5ef5459b52de0d464c6c95df0eb48，主目录现有codex分支，第1轮；真实OS探针第4轮通过只证明自有隔离样例，不能替代本任务应用证据。
+
+TASK-880仅Artifact读取及Owner守卫，其WAL未知／BLOCKED／第3轮MAX3保持；TASK-871／872阻断及耗尽上限保持，TASK-863原第3轮验收不追加。本项是Daybreak已定位的独立通用Codex恢复终态信任缺口，不导入旧夹具修复、不改旧Task或把它们转为成功。完整门禁失败即停，不借新任务继续同一问题。
+
+## Requirement IDs
+REQ-030, REQ-037, REQ-049, REQ-092, REQ-095, REQ-097, REQ-099
+SCN-RECOVERY-RECONCILE及SCN-ATTEMPT-IDENTITY的上游观察非终态证明子集。
+
+## Objective
+阻止正式发现／重连路径仅凭同一App Server的COMPLETED／FAILED回报，把UNKNOWN／RECONCILING的原Attempt改为SUCCEEDED／FAILED。保留合法认证观察，返回原Attempt的main-only只读观察；缺少独立终止及效果／验收证据时保持隔离，不释放Lease、不重派。
+
+## Context Pack
+main.ts正式codex:check在二进制一致时调用CodexAttemptRecovery.reconcile；目前后者在认证上游回报后直接更新终态，路径、哈希及账户声明不构成独立证明。ProtectedAttemptObserver已有OBSERVED_COMPLETED／OBSERVED_FAILED且不写终态的原则。本项在原模块复用此语义，不迁移数据库或增加状态源。DSH／外部连通及集中UI/UX保持暂缓／后续。
+
+## Must Read
+- AGENTS.md
+- docs/README.md
+- docs/product.md
+- docs/requirements.md
+- docs/requirement-traceability-matrix.md
+- docs/architecture.md
+- docs/data-model.md
+- docs/security.md
+- docs/api/sai.md
+- docs/adapters/codex.md
+- docs/delivery/phase-007-integration-recovery.md
+- docs/delivery/tasks/TASK-880.md
+- docs/verification/quality-gate.md
+- docs/verification/test-strategy.md
+- docs/verification/scenarios.md
+- docs/decisions/ADR-009-development-records.md
+
+## Allowed Files
+- docs/delivery/tasks/TASK-881.md
+- docs/delivery/development-log.md
+- docs/data-model.md
+- docs/security.md
+- docs/adapters/codex.md
+- apps/desktop/src/main/codex-attempt-recovery.ts
+- apps/desktop/tests/main/codex-attempt-recovery.test.ts
+- apps/desktop/tests/real-desktop/codex-recovery-observation.spec.ts
+
+## Forbidden Files
+清单外应用／测试／迁移／依赖／配置／旧Task、冻结审计、用户八份资料及旧工作树。不得导入旧Buffer／loader／registerHooks／原生点击夹具修复，不增加skip、超时或放宽身份检查；不改生产发现执行、启动恢复、recordStart／markUnknown及取消事务，不调用真实Codex／凭据、DSH或新AppContainer探针，不更改系统设置。未通过完整门禁不得合并main。
+
+## Interfaces / Contracts
+reconcile保持原runtime及observe输入，新增只读返回数组；每项只有原attemptId及OBSERVED_COMPLETED／OBSERVED_FAILED。主进程现有await调用兼容，结果不进入Renderer、持久化或终态事务。输入runtime在入口捕获不可变值；原身份／回执资格和等待后状态／序列复核保留。未知、错配、锁定、额外resume、回执缺失或故障不产生终态／新Attempt。
+
+## Data Constraints
+数据库继续唯一权威。合法观察前后整库字节相同，原Attempt／Outbox／Grant／Lease／回执保留；UNKNOWN／RECONCILING均不重派。重复认证观察允许返回相同原Attempt结果，但不建立缓存、持久观察表或平行状态。并发变化不能让旧观察返回为当前证据；终态及额外投递历史不被覆盖。
+
+## UI Constraints
+不修改导航、组件、文案或preload；使用正式Electron／现有codex:check IPC与自有假EXE证明实际入口收到终态声明后仍保留原隔离Attempt。观察不是完整取消、结果验收或可执行的用户闭环，不以隐藏按钮或全部禁用能力通过。
+
+## Implementation Requirements
+先新增COMPLETED／FAILED及UNKNOWN／RECONCILING有效FK反例并观察RED。只在原reconcile移除观察直接写终态，保留原事务内新鲜资格复核及其他守卫。现有旧测试中将上游声明等同数据库终态的期望随安全契约修订为UNKNOWN及明确观察，原场景、身份、步骤和Lease断言保留，不删除测试。同步三份发生变化的工程事实，同一DEV-881归并问题与成果。
+
+## Test Requirements
+合法两种原状态／两种上游回报、重复观察、不可变runtime、观察期间锁定／序列／状态变化、未知／抛错观察、旧回执／错配二进制／账户、fixture及额外resume拒绝保持。增加全部表字节不变、Grant／Lease／回执不变及只返回原Attempt的断言。真实Electron启动正式主进程、实际preload IPC、自有合成假App Server验证COMPLETED／FAILED，断言真正thread/read已发生、没有start／resume、隔离和原回执不变；假EXE仅本用例输出目录，不接真实服务或凭据。
+
+一次独立最终审查，至多一次集中修正；一次完整build／lint／typecheck、非零Codex及DSH文件扫描、完整unit及严格九项既定skip核对、contract零skip、真实Electron／浏览器、临时打包／原生凭据及自有进程树检查。依quality-gate顺序治理、精确提交及实际SHA CI。完整门禁任何失败停止，先保留真实失败，不原样重复刷绿。
+
+## Acceptance Criteria
+同一上游、路径、哈希和账户都吻合时，也只能产生非权威观察，原UNKNOWN／RECONCILING及全部数据库字节不因观察改变。正式IPC证明确实读取原Turn，原Attempt不被终态声明升级、Lease不释放、不重派。不得据本项声称独立终态／可信安装／H1–H3或main合并条件已经满足。
+
+## Done Definition
+有效RED、定向GREEN、一次审查、一次完整应用门禁及顺序治理和实际CI后，才验收本窄范围缺口。保留旧失败和上限，当前MAX3不重置；本任务不关闭TASK-880的WAL、生产可信安装或原Attempt完整终态事务。
+
+## Risks
+认证上游只能证明同一主体的声明，不能独立证明整树已停或效果已验收。只改展示或单测会保留正式路径绕过。反过来，保留UNKNOWN是安全隔离而非完整功能完成；不得借本项取消后续控制平面证据与用户闭环交付。
+
+## Output Required
+原模块只读观察、有效反例及真实Electron正式IPC证据、完整门禁／实际CI与同一中文成果记录；旧WIP和用户资料保全。
+
+## Current Gate
+BLOCKED — 第1轮，窄范围修复已实现并通过31项自身unit（零skip）及正式Electron两项（重复检查／重启，实际thread/read），主进程编译、桌面typecheck及受影响lint通过。一次独立审查1 Important／1 Minor已按有效双回执RED三项完成唯一集中修正，最终同步事务复核整批候选，不再派发审查。首次修正暴露最终锁定异常未转换为空观察，保留30通过／1失败后，按同一根因补回失败关闭，最终31/31通过；没有改断言或门限。
+
+扩大回归最初误在受限上下文运行，10项原生能力失败保留；正常用户上下文55项为54通过／1失败，原受保护ack生产者在就绪前报FIXTURE_OUTCOME_UNKNOWN。已核对该类ack阻断见原TASK-871第3轮耗尽记录，不在本任务修复范围，禁止借本项导入旧Buffer／loader／registerHooks修复或原样重跑。只读现场无开始回执、原Attempt UNKNOWN、Outbox RECONCILING、Lease ACTIVE、数据库完整；精确TestAddon合成键已由原测试清理，未发现仓库自有假进程残留，失败非秘密现场保留。更底层原因尚未证明。
+
+完整应用／顺序治理／本提交CI尚未运行，局部验证不等于验收或可合并。后续仅完成窄范围可审查checkpoint及必要治理保全，不运行完整应用套件或旧ack；若要诊断旧阻断，须明确有界例外，原TASK-871／872及TASK-880状态／上限不变。main未合并。

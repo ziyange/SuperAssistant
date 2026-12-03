@@ -103,6 +103,8 @@ same transaction. It never changes a terminal Attempt or releases the lease.
 This supports original-Attempt recovery but is not proof of process termination
 or authorization to redispatch.
 
+TASK-881的通用Codex重连只返回原Attempt的main-only观察数组，每项为attemptId及OBSERVED_COMPLETED／OBSERVED_FAILED；该数组不持久化，也不是状态或授权来源。原回执、注册身份、Proposal／Grant关系及等待后的状态／序列仍需复核；全部等待结束、返回整批之前，再于同一同步事务统一复核候选，后续回执等待期间失效的先前观察也必须排除。仅上游终态声明不能更新execution_attempts，合法UNKNOWN／RECONCILING观察前后整库字节保持，Outbox／Grant／Lease／回执不变；重复读取不重派。独立进程树终止、效果及产物验收证据齐备后的终态／Lease事务仍是后续交付，不能以本只读修复声称完成。
+
 ## H1 Project catalog persistence contract
 
 TASK-731 makes the Project catalog list Workspace-scoped and makes registration

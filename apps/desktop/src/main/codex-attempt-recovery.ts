@@ -9,6 +9,7 @@ import { findLocalWorkspace } from './local-workspace.js';
 interface Runtime { executable: string; binaryHash: string; version: string; principalHash: string }
 interface Start { attemptId: string; claim: string; threadId: string; turnId: string; cwd: string }
 type Observer = (thread: string, turn: string, cwd: string) => Promise<'COMPLETED' | 'FAILED' | 'INDETERMINATE'>;
+export interface AttemptObservation { readonly attemptId: string; readonly observation: 'OBSERVED_COMPLETED' | 'OBSERVED_FAILED' }
 interface Receipt { attempt_id: string; thread_id: string; turn_id: string; worktree_path: string; proposal_digest: string }
 type Authority = { proposal_version_id: string; digest: string; last_sequence: number; claim_token: string | null; attempt_state: string; outbox_state: string };
 
@@ -109,27 +110,41 @@ export class CodexAttemptRecovery {
     }).immediate();
   }
 
-  async reconcile(runtime: Runtime, observe: Observer): Promise<void> {
+  /** Upstream claims are observations; independent terminal and Lease evidence is still required. */
+  async reconcile(runtime: Runtime, observe: Observer): Promise<readonly AttemptObservation[]> {
+    const pinned=Object.freeze({executable:runtime.executable,binaryHash:runtime.binaryHash,version:runtime.version,principalHash:runtime.principalHash});
+    const candidates: {receipt:Receipt;before:Authority;observation:AttemptObservation}[]=[];
     const workspace=findLocalWorkspace(this.db);
-    if (!workspace || !validRuntime(runtime)) return;
+    if (!workspace || !validRuntime(pinned)) return Object.freeze([]);
     const receipts=this.db.prepare(`SELECT r.attempt_id,r.thread_id,r.turn_id,r.worktree_path,r.proposal_digest FROM codex_start_receipts r
       JOIN execution_attempts a USING(attempt_id) JOIN work_items w USING(work_item_id) JOIN tasks t USING(task_id)
-      WHERE r.executable_path=? AND r.binary_hash=? AND r.principal_hash=? AND t.workspace_id=? AND a.state IN ('UNKNOWN','RECONCILING') ORDER BY r.attempt_id`).all(runtime.executable,runtime.binaryHash,runtime.principalHash,workspace) as Receipt[];
+      WHERE r.executable_path=? AND r.binary_hash=? AND r.principal_hash=? AND t.workspace_id=? AND a.state IN ('UNKNOWN','RECONCILING') ORDER BY r.attempt_id`).all(pinned.executable,pinned.binaryHash,pinned.principalHash,workspace) as Receipt[];
+    const eligible=(r:Receipt) => {
+      const a=this.authority(pinned,r.attempt_id);
+      return a && (a.attempt_state==='UNKNOWN'||a.attempt_state==='RECONCILING') && a.outbox_state==='ACKNOWLEDGED'
+        && a.claim_token===null && a.digest===r.proposal_digest ? a : undefined;
+    };
+    const unchanged=(r:Receipt,before:Authority) => {
+      const current=eligible(r);
+      return !!current&&current.last_sequence===before.last_sequence&&current.attempt_state===before.attempt_state;
+    };
     for (const r of receipts) {
       try {
-        const eligible=() => {
-          const a=this.authority(runtime,r.attempt_id);
-          return a && (a.attempt_state==='UNKNOWN'||a.attempt_state==='RECONCILING') && a.outbox_state==='ACKNOWLEDGED'
-            && a.claim_token===null && a.digest===r.proposal_digest ? a : undefined;
-        };
-        const before=eligible(); if (!before) continue;
+        const before=eligible(r); if (!before) continue;
         const outcome=await observe(r.thread_id,r.turn_id,r.worktree_path);
         if (outcome!=='COMPLETED' && outcome!=='FAILED') continue;
-        this.db.transaction(()=>{
-          const current=eligible(); if (!current || current.last_sequence!==before.last_sequence || current.attempt_state!==before.attempt_state) return;
-          this.db.prepare("UPDATE execution_attempts SET state=? WHERE attempt_id=? AND state=? AND last_sequence=?").run(outcome==='COMPLETED'?'SUCCEEDED':'FAILED',r.attempt_id,current.attempt_state,current.last_sequence);
+        const observation=this.db.transaction(()=>{
+          if(!unchanged(r,before))return;
+          return Object.freeze({attemptId:r.attempt_id,observation:outcome==='COMPLETED'?'OBSERVED_COMPLETED' as const:'OBSERVED_FAILED' as const});
         }).immediate();
+        if(observation)candidates.push({receipt:r,before,observation});
       } catch { /* No observation, malformed authority or concurrent change: retain uncertainty. */ }
     }
+    if(!candidates.length)return Object.freeze([]);
+    try {
+      return this.db.transaction(()=>Object.freeze(candidates
+        .filter(candidate=>unchanged(candidate.receipt,candidate.before))
+        .map(candidate=>candidate.observation))).immediate();
+    } catch { return Object.freeze([]); /* A failed final authority snapshot cannot publish earlier observations. */ }
   }
 }

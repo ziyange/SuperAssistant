@@ -2,6 +2,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { ChildProcess, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { deepStrictEqual } from 'node:assert';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
@@ -45,6 +46,86 @@ function setup() {
   db.exec("UPDATE outbox SET state='DISPATCHING',claim_token='owned-claim'");
   return { db, file, recovery:new CodexAttemptRecovery(db) };
 }
+
+test.each([
+  ['UNKNOWN','COMPLETED'],['UNKNOWN','FAILED'],['RECONCILING','COMPLETED'],['RECONCILING','FAILED']
+] as const)('untrusted upstream terminal observation cannot settle %s from %s', async (state,outcome) => {
+  const {db,recovery}=setup();recovery.recordStart(identity,receipt);recoverLocalStartup(db);
+  db.prepare('UPDATE execution_attempts SET state=? WHERE attempt_id=?').run(state,receipt.attemptId);
+  expect(db.pragma('foreign_keys',{simple:true})).toBe(1);expect(db.pragma('foreign_key_check')).toEqual([]);
+  const before=db.serialize();
+  const expected=[{attemptId:receipt.attemptId,observation:outcome==='COMPLETED'?'OBSERVED_COMPLETED':'OBSERVED_FAILED'}];
+  for(let repetition=0;repetition<2;repetition++){
+    const observations=await recovery.reconcile(identity,async()=>outcome);
+    expect(db.prepare('SELECT attempt_id,state FROM execution_attempts').all()).toEqual([{attempt_id:receipt.attemptId,state}]);
+    deepStrictEqual(db.serialize(),before,'An upstream terminal claim must not change any database byte');
+    expect(observations).toEqual(expected);expect(Object.isFrozen(observations)).toBe(true);
+    expect(db.prepare('SELECT state FROM resource_leases').pluck().get()).toBe('ACTIVE');
+    expect(db.prepare('SELECT state FROM outbox').pluck().get()).toBe('ACKNOWLEDGED');
+  }
+});
+
+test.each(['sequence','state'] as const)('a stale upstream observation returns no evidence after concurrent %s change',async change=>{
+  const {db,recovery}=setup();recovery.recordStart(identity,receipt);recoverLocalStartup(db);
+  let changedSnapshot: ReturnType<typeof db.serialize>|undefined;
+  const observations=await recovery.reconcile(identity,async()=>{
+    if(change==='sequence')db.exec("UPDATE execution_attempts SET last_sequence=last_sequence+1 WHERE attempt_id='original'");
+    else db.exec("UPDATE execution_attempts SET state='SUCCEEDED' WHERE attempt_id='original'");
+    changedSnapshot=db.serialize();return 'COMPLETED';
+  });
+  expect(changedSnapshot).toBeDefined();expect(observations).toEqual([]);
+  deepStrictEqual(db.serialize(),changedSnapshot,'Recovery must not overwrite the concurrent authoritative change');
+});
+
+test('recovery captures immutable runtime identity while awaiting an upstream observation',async()=>{
+  const {db,recovery}=setup();recovery.recordStart(identity,receipt);recoverLocalStartup(db);
+  const runtime={...identity},before=db.serialize();
+  const observations=await recovery.reconcile(runtime,async()=>{
+    runtime.executable=join(tmpdir(),'changed.exe');runtime.principalHash='f'.repeat(64);return 'COMPLETED';
+  });
+  expect(observations).toEqual([{attemptId:receipt.attemptId,observation:'OBSERVED_COMPLETED'}]);
+  deepStrictEqual(db.serialize(),before);
+});
+
+test.each(['indeterminate','throw'] as const)('an %s observation leaves the complete database unchanged',async mode=>{
+  const {db,recovery}=setup();recovery.recordStart(identity,receipt);recoverLocalStartup(db);const before=db.serialize();
+  expect(await recovery.reconcile(identity,async()=>{if(mode==='throw')throw new Error('controlled upstream failure');return 'INDETERMINATE';})).toEqual([]);
+  deepStrictEqual(db.serialize(),before);
+});
+
+test.each(['SUCCEEDED','FAILED'] as const)('existing terminal %s evidence is never observed or rewritten',async state=>{
+  const {db,recovery}=setup();recovery.recordStart(identity,receipt);
+  db.prepare('UPDATE execution_attempts SET state=?').run(state);const before=db.serialize();let calls=0;
+  expect(await recovery.reconcile(identity,async()=>{calls++;return 'COMPLETED';})).toEqual([]);
+  expect(calls).toBe(0);deepStrictEqual(db.serialize(),before);
+});
+
+test.each(['workspace','earlier-sequence','earlier-state'] as const)('a later receipt cannot return an earlier observation after %s changes',async change=>{
+  const {db,recovery}=setup();recovery.recordStart(identity,receipt);
+  db.prepare('INSERT INTO projects VALUES (?,?,?,?,?,?,?,?,?,?,?)').run('second-project','local','Second','second','second','ACTIVE','agent',1,now,now,1);
+  const original=new SqliteProposalRepository(db).get('approval')!.fullReview!;
+  const second=createH1ReviewedProposal('second-approval',{...original,projectId:'second-project',workItems:[{id:'second-work',projectId:'second-project',agentId:'agent',functionId:'func',objective:original.objective,required:true,dependencies:[]}],resources:[{key:'project:second-project',intent:'WRITE'}]});
+  new SqliteProposalRepository(db).save(second);
+  db.prepare('INSERT INTO authorization_grants VALUES (?,?,?,?,?,?,?,?,?)').run('second-grant','second-approval',second.digest,'local-owner','second-confirm','["FILE_WRITE"]','ISSUED',now,expires);
+  new SqliteExecutionRepository(db,()=>now).createAuthorizedExecution({taskId:'second-task',workItemId:'second-work',attemptId:'z-second',leaseId:'second-lease',requestId:'second-req',idempotencyKey:'second-approval',workspaceId:'local',projectId:'second-project',agentId:'agent',functionId:'func',proposalVersionId:'second-approval',authorizationGrantId:'second-grant',resourceKey:'project:second-project',fencingToken:1,createdAt:now});
+  db.prepare("UPDATE outbox SET state='DISPATCHING',claim_token='second-claim' WHERE attempt_id='z-second'").run();
+  recovery.recordStart(identity,{attemptId:'z-second',claim:'second-claim',threadId:'second-thread',turnId:'second-turn',cwd:join(tmpdir(),'second-worktree')});
+  recoverLocalStartup(db);expect(db.pragma('foreign_keys',{simple:true})).toBe(1);expect(db.pragma('foreign_key_check')).toEqual([]);
+  const seen:string[]=[];let changedSnapshot:ReturnType<typeof db.serialize>|undefined;
+  const observations=await recovery.reconcile(identity,async thread=>{
+    seen.push(thread);
+    if(thread==='second-thread'){
+      if(change==='workspace')db.exec("UPDATE workspaces SET status='LOCKED'");
+      else if(change==='earlier-sequence')db.exec("UPDATE execution_attempts SET last_sequence=last_sequence+1 WHERE attempt_id='original'");
+      else db.exec("UPDATE execution_attempts SET state='SUCCEEDED' WHERE attempt_id='original'");
+      changedSnapshot=db.serialize();
+    }
+    return 'COMPLETED';
+  });
+  expect(seen).toEqual(['thread','second-thread']);expect(changedSnapshot).toBeDefined();
+  expect(observations).toEqual(change==='workspace'?[]:[{attemptId:'z-second',observation:'OBSERVED_COMPLETED'}]);
+  deepStrictEqual(db.serialize(),changedSnapshot,'Final batch revalidation must not change authoritative data');
+});
 
 test('persists UNKNOWN for an owned start claim without releasing the lease or permitting redispatch', () => {
   const { db, file, recovery } = setup();
@@ -114,9 +195,12 @@ test('a Turn receipt followed immediately by completion is persisted before UNKN
     db.close();
     const reopened = createFoundationDatabase(file); opened.add(reopened);
     const restored = new CodexAttemptRecovery(reopened);
-    await restored.reconcile(runtime, async (thread, turn, cwd) =>
+    const before=reopened.serialize();
+    const observations=await restored.reconcile(runtime, async (thread, turn, cwd) =>
       thread === 'thread-1' && turn === 'turn-1' && cwd === worktree ? 'COMPLETED' : 'INDETERMINATE');
-    expect(reopened.prepare('SELECT attempt_id,state FROM execution_attempts').all()).toEqual([{ attempt_id: 'original', state: 'SUCCEEDED' }]);
+    expect(observations).toEqual([{attemptId:'original',observation:'OBSERVED_COMPLETED'}]);
+    expect(reopened.prepare('SELECT attempt_id,state FROM execution_attempts').all()).toEqual([{ attempt_id: 'original', state: 'UNKNOWN' }]);
+    deepStrictEqual(reopened.serialize(),before);
     expect(reopened.prepare('SELECT state FROM resource_leases').pluck().get()).toBe('ACTIVE');
   } finally {
     client.dispose();
@@ -159,8 +243,9 @@ test('a saved fake App Server receipt reconciles the original Attempt after work
       async (executable, version, observe, observedPrincipal) => {
         await recovery.reconcile({ ...runtime, executable, version, principalHash: observedPrincipal }, observe);
       });
-    await check(runtime.executable);
-    expect(db.prepare('SELECT attempt_id,state FROM execution_attempts').all()).toEqual([{ attempt_id: 'original', state: 'SUCCEEDED' }]);
+    const before=db.serialize();await check(runtime.executable);
+    expect(db.prepare('SELECT attempt_id,state FROM execution_attempts').all()).toEqual([{ attempt_id: 'original', state: 'UNKNOWN' }]);
+    deepStrictEqual(db.serialize(),before);
     expect(db.prepare('SELECT count(*) FROM execution_attempts').pluck().get()).toBe(1);
     expect(db.prepare('SELECT state FROM resource_leases').pluck().get()).toBe('ACTIVE');
   } finally {
@@ -258,9 +343,12 @@ test('only the original acknowledged receipt is observed after reopening SQLite;
   const observe=async (thread:string,turn:string,cwd:string)=>{calls.push([thread,turn,cwd]);return 'COMPLETED' as const;};
   await service.reconcile({...identity,binaryHash:'c'.repeat(64)},observe);
   expect(calls).toEqual([]);
-  await service.reconcile(identity,observe); await service.reconcile(identity,observe);
-  expect(calls).toEqual([['thread','turn',receipt.cwd]]);
-  expect(restored.prepare('SELECT attempt_id,state FROM execution_attempts').all()).toEqual([{attempt_id:'original',state:'SUCCEEDED'}]);
+  const before=restored.serialize();
+  const first=await service.reconcile(identity,observe),second=await service.reconcile(identity,observe);
+  expect(first).toEqual([{attemptId:'original',observation:'OBSERVED_COMPLETED'}]);expect(second).toEqual(first);
+  expect(calls).toEqual([['thread','turn',receipt.cwd],['thread','turn',receipt.cwd]]);
+  expect(restored.prepare('SELECT attempt_id,state FROM execution_attempts').all()).toEqual([{attempt_id:'original',state:'UNKNOWN'}]);
+  deepStrictEqual(restored.serialize(),before);
   expect(restored.prepare('SELECT state FROM resource_leases').pluck().get()).toBe('ACTIVE');
   expect(restored.prepare('SELECT state FROM tasks').pluck().get()).toBe('QUEUED');
 });
@@ -284,7 +372,7 @@ test('a lock during the observation or fixture-only evidence cannot change UNKNO
   expect(calls).toBe(0);
   const other=setup();
   other.recovery.recordStart(identity,receipt); recoverLocalStartup(other.db);
-  await other.recovery.reconcile(identity,async()=>{other.db.exec("UPDATE workspaces SET status='LOCKED'");return 'COMPLETED';});
+  expect(await other.recovery.reconcile(identity,async()=>{other.db.exec("UPDATE workspaces SET status='LOCKED'");return 'COMPLETED';})).toEqual([]);
   expect(other.db.prepare('SELECT state FROM execution_attempts').pluck().get()).toBe('UNKNOWN');
 });
 
@@ -316,10 +404,10 @@ test.each(['chatgpt','other-user','switch-during-read','enterprise','apiKey','un
   });
   try {
     const check=createCodexProbe(async()=>identity.version,()=>createAppServerDiscoverySupervisor(()=>child,identity.version,5000,async()=>{}),
-      async(executable,version,observe,principalHash)=>recovery.reconcile({...identity,executable,version,principalHash},observe));
+      async(executable,version,observe,principalHash)=>{await recovery.reconcile({...identity,executable,version,principalHash},observe);});
     await check(identity.executable);
     const recognized=authentication==='chatgpt';
-    expect(db.prepare('SELECT state FROM execution_attempts').pluck().get()).toBe(recognized?'FAILED':'UNKNOWN');
+    expect(db.prepare('SELECT state FROM execution_attempts').pluck().get()).toBe('UNKNOWN');
     expect(methods).toEqual(['initialize','initialized','account/read',...(recognized||authentication==='switch-during-read'?['thread/read','account/read']:[])]);
   } finally {stdin.destroy();stdout.destroy();}
 });
