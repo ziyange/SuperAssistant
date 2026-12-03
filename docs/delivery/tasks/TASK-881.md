@@ -15,6 +15,15 @@ TASK-880仅Artifact读取及Owner守卫，其WAL未知／BLOCKED／第3轮MAX3�
 
 2026-12-03用户明确批准本次六文件有界采证：fixture-protected-dispatch.ts、async-project-baseline.ts、local-goal-draft.ts、project-git-baseline.ts（均在apps/desktop/src/main）、apps/desktop/tests/fixtures/protected-process-runner.mjs及apps/desktop/tests/native/owned-execution-wrapper.mjs，仅补采Git退出原因、Worker的message／error／exit／timeout与既有派发／I/O／包装进程元数据；正常用户、单worker，只运行一次当前58项原三文件组合。此停止后例外已耗尽，六源码及12项对应构建产物按SHA恢复，六路径撤出普通允许清单；不改逻辑、断言、超时、Buffer／loader，不记录payload或密钥，未运行完整门禁或CI。未复现就停止，不把通过当修复；此前两次例外及原失败保留，本Pack第1轮BLOCKED、原TASK-871／872／880阻断和第3轮MAX3保持。
 
+2026-12-03用户批准原Pack内8→17路径有界重规划：保留默认关闭、受控留存的启动诊断，新增确定性故障注入；仅一次集中实现、一次针对此范围的安全审查、一次目标验证。既有观察修复及三次临时采证不重置，不追加58项组合、完整门禁或CI；本Pack原第1轮BLOCKED／MAX3和TASK-871／872／880第3轮耗尽原失败保持。预期RED只证明新诊断缺失，目标验证失败即停止；即使目标通过，也不算原ack修复或main合并许可。
+
+### 本次实施设计与步骤
+新增一个main-only模块统一去敏、默认关闭、故障隔离及容量边界，六处调用者只追加记录。启用需规范绝对自有目录sa-task881-diagnostics-加32位十六进制及显式version=1标记；POSIX核对当前用户／0700，Windows只读核对DACL仅向当前用户、SYSTEM及Administrators授予访问。主线程验证后使用Node现有Worker environment data传递纯诊断配置，不作为Task／授权／恢复状态源。普通TMP不触发文件或权限查询；捕获失败不改变原返回／隔离。每根最多256个独占日志，每文件最多96条／16384字节，仅固定事件、有限原因码和数值／布尔元数据，不含路径、payload、账户、密钥、raw message／stack。
+- [x] 新文件已作行为RED；新夹具准备失败及导入／假时钟失败另行保留。
+- [x] 共用模块与六调用者已实现；原4000／5000／6000ms及Worker数据保持，静态编译／类型／受影响lint通过。
+- [x] 一次审查后唯一目标验证41通过／1失败／零skip，未通过并停止；勾选仅表示已执行，不是验收通过。
+- [x] 同一DEV-881记录真实结果、BLOCKED和旧上限，不新增Task、追加运行或合并main。
+
 ## Requirement IDs
 REQ-030, REQ-037, REQ-049, REQ-092, REQ-095, REQ-097, REQ-099
 SCN-RECOVERY-RECONCILE及SCN-ATTEMPT-IDENTITY的上游观察非终态证明子集。
@@ -52,6 +61,15 @@ main.ts正式codex:check在二进制一致时调用CodexAttemptRecovery.reconcil
 - apps/desktop/src/main/codex-attempt-recovery.ts
 - apps/desktop/tests/main/codex-attempt-recovery.test.ts
 - apps/desktop/tests/real-desktop/codex-recovery-observation.spec.ts
+- apps/desktop/src/main/fixture-protected-dispatch.ts
+- apps/desktop/src/main/async-project-baseline.ts
+- apps/desktop/src/main/local-goal-draft.ts
+- apps/desktop/src/main/project-git-baseline.ts
+- apps/desktop/tests/fixtures/protected-process-runner.mjs
+- apps/desktop/tests/native/owned-execution-wrapper.mjs
+- apps/desktop/src/main/protected-start-diagnostics.ts
+- apps/desktop/tests/main/protected-start-diagnostics.test.ts
+- docs/verification/test-strategy.md
 
 ## Forbidden Files
 清单外应用／测试／迁移／依赖／配置／旧Task、冻结审计、用户八份资料及旧工作树。不得导入旧Buffer／loader／registerHooks／原生点击夹具修复，不增加skip、超时或放宽身份检查；不改生产发现执行、启动恢复、recordStart／markUnknown及取消事务，不调用真实Codex／凭据、DSH或新AppContainer探针，不更改系统设置。未通过完整门禁不得合并main。
@@ -99,3 +117,6 @@ BLOCKED — 第1轮，窄范围修复已实现并通过31项自身unit（零skip
 现有失败现场的只读取证区分了不同表现：本次原失败WAL的62帧／13次提交包含UNKNOWN及RECONCILING隔离，旧TASK-871保留现场56帧／12次提交仍为DISPATCH_PENDING及DISPATCHING，均无开始回执、Lease ACTIVE。WAL头及所有帧校验有效，重建提交镜像的integrity／FK有效，原文件读取前后SHA不变；旧ack自身为45465.4783ms就绪超时，134.98秒为两文件整次运行时长，不改写旧记录。当前失败为producer错误退出，不能据共同就绪症状断定同一根因；Git／Worker／派发各层已归一化原错误，缺少失败阶段及退出／超时分类。证据见忽略目录ack-existing-forensics。
 
 本次六文件例外仅执行一次：58/58零skip，ack为11272.8053ms，整次95.86秒；实际顺序受保护进程9项→通用恢复31项→发现18项。104份日志764条、每份至多33条，未触及96／256条上限，101次Worker创建／消息／退出均记录，61次Git调用均返回有效基线，30次非空及2次空Native读取均为Buffer，无失败／拒绝／超时／空指针或非零Worker退出事件。仅为成功路径证据，未复现原ack失败，根因仍未知；按用户停止条件不再追加运行或修复。六源码、12项产物和544项应用输入按原SHA恢复，61份资料保全、冻结审计未变；采证与恢复证据见忽略目录ack-worker-diagnostic，授权及补丁见ack-worker-proposal。本例外已耗尽并撤出六临时路径，普通8路径、第1轮BLOCKED及旧第3轮MAX3保持；完整门禁和CI未运行，main未合并。
+
+
+本次17路径有界重规划仍BLOCKED：集中实现、一次审查及唯一42项目标均已执行并耗尽，结果41通过／1失败／零skip。审查1 Important FD复用关闭问题已修正，其两项验证通过；目录替换测试在renameSync前置收到Windows EPERM，替换未发生，拒写分支尚未验证，不能报绿。静态编译、桌面类型、受影响lint及mjs语法通过，不替代当前未执行的完整应用门禁。详细准备失败、RED及结果归并同一[DEV-881](../development-log.md#记录-dev-881)。停止后仅准备一个新增测试文件的lstat身份变化注入提案，未应用、未获续跑许可；不改生产逻辑／原时限或旧上限。原ack根因仍未知，未推送、未运行58项／完整门禁／CI、未合并main；原失败、原第1轮BLOCKED／MAX3及TASK-871／872／880第3轮MAX3保持。证据在忽略目录persistent-diagnostics。

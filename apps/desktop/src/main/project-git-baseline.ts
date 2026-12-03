@@ -1,3 +1,4 @@
+import { protectedStartDiagnostics, protectedStartDiagnosticError } from './protected-start-diagnostics.js';
 import { execFileSync } from 'node:child_process';
 import { lstatSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, join, parse, resolve } from 'node:path';
@@ -21,21 +22,27 @@ function isAbsoluteProjectPath(path: string): boolean {
 }
 
 export function readProjectHead(path: string): string | null {
+  const diagnostics = protectedStartDiagnostics('git-baseline');
+  diagnostics.emit('start');
   try {
-    if (!isAbsoluteProjectPath(path)) return null;
+    if (!isAbsoluteProjectPath(path)) { diagnostics.emit('reject', { phase: 'INPUT' }); return null; }
     const canonical = realpathSync(path);
-    if (!isAbsoluteProjectPath(canonical) || resolve(path) !== canonical || canonical === parse(canonical).root || !statSync(canonical).isDirectory()) return null;
+    if (!isAbsoluteProjectPath(canonical) || resolve(path) !== canonical || canonical === parse(canonical).root || !statSync(canonical).isDirectory()) { diagnostics.emit('reject', { phase: 'CANONICAL' }); return null; }
     const metadata = lstatSync(join(canonical, '.git'));
-    if (!metadata.isDirectory() && !metadata.isFile()) return null;
+    if (!metadata.isDirectory() && !metadata.isFile()) { diagnostics.emit('reject', { phase: 'METADATA' }); return null; }
+    diagnostics.emit('git_start');
     const output = execFileSync('git', [
       '--no-optional-locks', '--no-replace-objects', '--no-lazy-fetch',
       '-C', canonical, 'rev-parse', '--path-format=absolute', '--show-toplevel', '--verify', 'HEAD^{commit}'
     ], { encoding: 'utf8', env: projectGitEnvironment(), timeout: 4000, maxBuffer: 16_384, windowsHide: true, shell: false, stdio: ['ignore', 'pipe', 'ignore'] });
+    diagnostics.emit('git_returned');
     const [root, commit, ...extra] = output.replace(/\r?\n$/, '').split(/\r?\n/);
-    if (!root || !commit || extra.length || !isAbsoluteProjectPath(root) || !isFullGitCommit(commit)) return null;
-    if (realpathSync.native(root) !== realpathSync.native(canonical)) return null;
+    if (!root || !commit || extra.length || !isAbsoluteProjectPath(root) || !isFullGitCommit(commit)) { diagnostics.emit('reject', { phase: 'FORMAT' }); return null; }
+    if (realpathSync.native(root) !== realpathSync.native(canonical)) { diagnostics.emit('reject', { phase: 'ROOT' }); return null; }
+    diagnostics.emit('valid');
     return commit;
-  } catch {
+  } catch (error) {
+    diagnostics.emit('failed', protectedStartDiagnosticError(error));
     return null;
   }
 }

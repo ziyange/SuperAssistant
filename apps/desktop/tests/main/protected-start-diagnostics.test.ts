@@ -1,0 +1,336 @@
+/* eslint-disable no-unused-vars -- controlled OS/Worker boundaries preserve the original callers. */
+import { Buffer } from 'node:buffer';
+import { randomUUID } from 'node:crypto';
+import { chmodSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import process from 'node:process';
+import { fileURLToPath, URL } from 'node:url';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({
+  workers: [] as { emit: (event: string, ...args: unknown[]) => boolean; threadId: number; terminate: ReturnType<typeof vi.fn> }[],
+  ctorError: false, acl: true, realAcl: false, aclCalls: 0, gitError: false, gitOutput: '',
+  gitOptions: undefined as { timeout?: number } | undefined,
+  writeError: false, shortWrite: false, openError: false, writes: 0,
+  loggerFd: -1, replacementFd: -1, fdReused: false,
+  dispatchPhase: '', verified: 0, project: ''
+}));
+vi.mock('node:worker_threads', async importOriginal => {
+  const actual = await importOriginal<typeof import('node:worker_threads')>();
+  const { EventEmitter } = await import('node:events');
+  class ControlledWorker extends EventEmitter {
+    threadId: number;
+    terminate = vi.fn(async () => 0);
+    constructor() {
+      super();
+      if (state.ctorError) throw Object.assign(new Error('DO_NOT_LOG_WORKER'), { code: 'ENOMEM' });
+      this.threadId = state.workers.length + 1;
+      state.workers.push(this);
+    }
+  }
+  return { ...actual, Worker: ControlledWorker, isMainThread: true, threadId: 0 };
+});
+vi.mock('node:child_process', async importOriginal => {
+  const actual = await importOriginal<typeof import('node:child_process')>();
+  return { ...actual, execFileSync: vi.fn((file: string, args: string[], options: { timeout?: number } = {}) => {
+    if (file.endsWith('powershell.exe')) {
+      state.aclCalls++;
+      if (state.realAcl) return actual.execFileSync(file, args, options);
+      return state.acl ? 'ALLOW' : 'DENY';
+    }
+    if (file !== 'git') throw new Error('Unexpected executable');
+    state.gitOptions = options;
+    if (state.gitError) throw Object.assign(new Error('DO_NOT_LOG_GIT'), { code: 'ETIMEDOUT', signal: 'SIGTERM', status: null, stdout: 'DO_NOT_LOG_STDOUT' });
+    return state.gitOutput;
+  }) };
+});
+vi.mock('node:fs', async importOriginal => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  return { ...actual,
+    openSync: vi.fn((path: string, flags: string | number, mode?: number) => {
+      if (state.openError && String(path).endsWith('.jsonl')) throw Object.assign(new Error('DO_NOT_LOG_OPEN'), { code: 'ENOSPC' });
+      const fd = actual.openSync(path, flags, mode);
+      if (String(path).endsWith('.jsonl')) state.loggerFd = fd;
+      return fd;
+    }),
+    fstatSync: vi.fn((fd: number, options: { bigint: true }) => actual.fstatSync(state.fdReused && fd === state.loggerFd ? state.replacementFd : fd, options)),
+    closeSync: vi.fn((fd: number) => actual.closeSync(state.fdReused && fd === state.loggerFd ? state.replacementFd : fd)),
+    writeSync: vi.fn((fd: number, data: string | Uint8Array) => {
+      state.writes++;
+      if (state.writeError) throw new Error('DO_NOT_LOG_WRITE');
+      const bytes = typeof data === 'string' ? Buffer.from(data) : Buffer.from(data);
+      if (state.shortWrite) return actual.writeSync(fd, bytes.subarray(0, Math.max(0, bytes.length - 1)));
+      return actual.writeSync(fd, bytes);
+    })
+  };
+});
+vi.mock('../../src/main/worktree-service.js', () => ({ GitWorktreeService: class {
+  create() {
+    if (state.dispatchPhase === 'WORKTREE') throw Object.assign(new Error('DO_NOT_LOG_WORKTREE'), { code: 'EACCES' });
+    return { path: state.project };
+  }
+} }));
+
+const key = 'super-assistant:protected-start-diagnostics:v1';
+const evidence = fileURLToPath(new URL('../../../../.superpowers/task881-evidence/', import.meta.url));
+const parent = join(evidence, 'persistent-diagnostics-fixture-' + randomUUID());
+let parentIdentity: { dev: bigint; ino: bigint };
+let root: string;
+const ownedWorkers: import('node:worker_threads').Worker[] = [];
+const head = 'a'.repeat(40);
+const fingerprint = { hash: 'a'.repeat(64), dev: '1', ino: '2', size: '42', modified: '3', changed: '4' };
+type Row = { event: string; component: string; [key: string]: unknown };
+function files(): string[] { return readdirSync(root).filter(name => /^protected-start-\d{3}\.jsonl$/.test(name)); }
+function rows(): Row[] {
+  return files().flatMap(name => readFileSync(join(root, name), 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line) as Row));
+}
+async function diagnostic() { return import('../../src/main/protected-start-diagnostics.js'); }
+
+beforeAll(async () => {
+  mkdirSync(parent, { mode: 0o700 });
+  parentIdentity = lstatSync(parent, { bigint: true });
+  if (process.platform === 'win32') {
+    const { execFileSync } = await vi.importActual<typeof import('node:child_process')>('node:child_process');
+    const script = "$ErrorActionPreference='Stop';[Console]::InputEncoding=[Text.UTF8Encoding]::new($false);$p=[Console]::In.ReadToEnd();$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User;$old=[IO.Directory]::GetAccessControl($p);if($old.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $sid.Value){throw 'Fixture owner mismatch'};$a=New-Object Security.AccessControl.DirectorySecurity;$a.SetAccessRuleProtection($true,$false);foreach($id in @($sid.Value,'S-1-5-18','S-1-5-32-544')){$s=New-Object Security.Principal.SecurityIdentifier($id);$r=New-Object Security.AccessControl.FileSystemAccessRule($s,'FullControl','ContainerInherit,ObjectInherit','None','Allow');$a.AddAccessRule($r)};[IO.Directory]::SetAccessControl($p,$a)";
+    execFileSync(join(process.env.SystemRoot!, 'System32/WindowsPowerShell/v1.0/powershell.exe'), ['-NoLogo','-NoProfile','-NonInteractive','-Command',script], { input: parent, encoding: 'utf8', timeout: 5000, windowsHide: true });
+  }
+});
+beforeEach(async () => {
+  vi.resetModules();
+  Object.assign(state, { workers: [], ctorError: false, acl: true, realAcl: false, aclCalls: 0, gitError: false, gitOptions: undefined,
+    writeError: false, shortWrite: false, openError: false, writes: 0, loggerFd: -1, replacementFd: -1, fdReused: false, dispatchPhase: '', verified: 0 });
+  const { setEnvironmentData } = await vi.importActual<typeof import('node:worker_threads')>('node:worker_threads');
+  setEnvironmentData(key, undefined);
+  root = join(parent, 'sa-task881-diagnostics-' + randomUUID().replaceAll('-', ''));
+  mkdirSync(root, { mode: 0o700 });
+  writeFileSync(join(root, 'protected-start-diagnostics.json'), '{"version":1}', { flag: 'wx', mode: 0o600 });
+  vi.stubEnv('TEMP', root);
+  state.project = join(root, 'project');
+  mkdirSync(state.project); mkdirSync(join(state.project, '.git'));
+  state.gitOutput = state.project + '\n' + head + '\n';
+});
+afterEach(async () => {
+  for (const worker of ownedWorkers.splice(0)) { if (worker.threadId !== -1) await worker.terminate(); }
+  (await diagnostic()).closeProtectedStartDiagnostics();
+  const { setEnvironmentData } = await vi.importActual<typeof import('node:worker_threads')>('node:worker_threads');
+  setEnvironmentData(key, undefined);
+  vi.useRealTimers(); vi.unstubAllEnvs();
+});
+afterAll(() => {
+  const current = lstatSync(parent, { bigint: true });
+  if (current.isSymbolicLink() || current.dev !== parentIdentity.dev || current.ino !== parentIdentity.ino
+      || realpathSync(parent) !== resolve(parent) || dirname(realpathSync(parent)) !== realpathSync(evidence)) throw new Error('Preserve uncertain fixture ownership');
+  rmSync(parent, { recursive: true });
+});
+
+test('ordinary TEMP creates no logger file and does not query permissions', async () => {
+  vi.stubEnv('TEMP', parent);
+  (await diagnostic()).protectedStartDiagnostics('dispatch').emit('failed', { code: 'EACCES' });
+  expect(files()).toEqual([]); expect(state.aclCalls).toBe(0);
+});
+test.each(['missing', 'extra', 'version'] as const)('explicit marker %s disables capture', async kind => {
+  const marker = join(root, 'protected-start-diagnostics.json');
+  if (kind === 'missing') rmSync(marker); else writeFileSync(marker, kind === 'extra' ? '{"version":1,"payload":"DO_NOT_LOG"}' : '{"version":2}');
+  (await diagnostic()).protectedStartDiagnostics('dispatch').emit('start');
+  expect(files()).toEqual([]); expect(state.aclCalls).toBe(0);
+});
+test('private root admits a real fixed event and only bounded metadata', async () => {
+  const d = await diagnostic();
+  d.protectedStartDiagnostics('dispatch').emit('failed', { phase: 'WORKTREE', code: 'EACCES', bytes: 10, payload: 'DO_NOT_LOG_PAYLOAD', path: 'DO_NOT_LOG_PATH' });
+  expect(rows()).toEqual([expect.objectContaining({ component: 'dispatch', event: 'failed', phase: 'WORKTREE', code: 'EACCES', bytes: 10 })]);
+  expect(JSON.stringify(rows())).not.toContain('DO_NOT_LOG');
+});
+test.each(['plain','unicode'] as const)('actual current-user permissions admit the %s private fixture root', async variant => {
+  if (variant === 'unicode') {
+    const prefix = join(parent, '诊断私有根'); mkdirSync(prefix);
+    root = join(prefix, 'sa-task881-diagnostics-' + randomUUID().replaceAll('-', '')); mkdirSync(root, { mode: 0o700 });
+    writeFileSync(join(root,'protected-start-diagnostics.json'), '{"version":1}', { mode: 0o600, flag: 'wx' }); vi.stubEnv('TEMP',root);
+  }
+  state.realAcl = true;
+  (await diagnostic()).protectedStartDiagnostics('dispatch').emit('start');
+  expect(rows()).toEqual([expect.objectContaining({ event: 'start' })]);
+});
+test('a denied private-root check creates no evidence or Worker configuration', async () => {
+  state.acl = false;
+  if (process.platform !== 'win32') chmodSync(root, 0o755);
+  (await diagnostic()).protectedStartDiagnostics('dispatch').emit('start');
+  const { getEnvironmentData } = await vi.importActual<typeof import('node:worker_threads')>('node:worker_threads');
+  expect(files()).toEqual([]); expect(getEnvironmentData(key)).toBeUndefined();
+});
+test('unknown components and events cannot leak their raw text', async () => {
+  const d = await diagnostic();
+  d.protectedStartDiagnostics('DO_NOT_LOG_COMPONENT').emit('start');
+  d.protectedStartDiagnostics('dispatch').emit('DO_NOT_LOG_EVENT');
+  expect(rows()).toEqual([]);
+});
+test('getters and raw Error text are never evaluated or serialized', async () => {
+  const d = await diagnostic(); let invoked = 0;
+  const fields = { payload: 'DO_NOT_LOG_PAYLOAD', get code() { invoked++; throw new Error('DO_NOT_LOG_GETTER'); }, bytes: Number.MAX_VALUE };
+  const error = Object.defineProperty(new Error('DO_NOT_LOG_MESSAGE'), 'code', { get() { invoked++; throw new Error('DO_NOT_LOG_ERROR'); } });
+  expect(() => d.protectedStartDiagnostics('dispatch').emit('failed', fields)).not.toThrow();
+  expect(d.protectedStartDiagnosticError(error)).toEqual({ code: 'OTHER', signal: 'OTHER', status: null, cause: 'OTHER' });
+  expect(invoked).toBe(0); expect(JSON.stringify(rows())).not.toContain('DO_NOT_LOG');
+});
+test('hostile descriptors cannot escape into the original caller', async () => {
+  const d = await diagnostic();
+  const hostile = new Proxy({}, { getOwnPropertyDescriptor() { throw new Error('DO_NOT_LOG_PROXY'); } });
+  expect(() => d.protectedStartDiagnostics('dispatch').emit('failed', hostile)).not.toThrow();
+  expect(() => d.protectedStartDiagnosticError(hostile)).not.toThrow();
+});
+test('finite Error codes retain diagnosis while raw details are discarded', async () => {
+  const d = await diagnostic();
+  expect(d.protectedStartDiagnosticError(Object.assign(new Error('DO_NOT_LOG_MESSAGE'), { code: 'ETIMEDOUT', signal: 'SIGTERM', status: 1, path: 'DO_NOT_LOG_PATH' })))
+    .toEqual({ code: 'ETIMEDOUT', signal: 'SIGTERM', status: 1, cause: 'OTHER' });
+});
+test('exclusive log allocation preserves an occupied file', async () => {
+  writeFileSync(join(root, 'protected-start-000.jsonl'), 'existing', { flag: 'wx' });
+  (await diagnostic()).protectedStartDiagnostics('dispatch').emit('start');
+  expect(readFileSync(join(root, 'protected-start-000.jsonl'), 'utf8')).toBe('existing');
+  expect(files()).toHaveLength(2);
+});
+test('a full 256-file root never overwrites or allocates a 257th file', async () => {
+  for (let i = 0; i < 256; i++) writeFileSync(join(root, 'protected-start-' + String(i).padStart(3,'0') + '.jsonl'), 'existing', { flag: 'wx' });
+  (await diagnostic()).protectedStartDiagnostics('dispatch').emit('start');
+  expect(files()).toHaveLength(256);
+  expect(files().every(name => readFileSync(join(root, name), 'utf8') === 'existing')).toBe(true);
+});
+test('record and byte caps stop capture with an explicit limit event', async () => {
+  const log = (await diagnostic()).protectedStartDiagnostics('dispatch');
+  for (let i = 0; i < 400; i++) log.emit('start', { worker: i });
+  const captured = rows();
+  expect(captured).toHaveLength(96); expect(captured.at(-1)).toMatchObject({ event: 'capture_limit' });
+  const dense = (await diagnostic()).protectedStartDiagnostics('fingerprint-worker');
+  for (let i = 0; i < 400; i++) dense.emit('failed', { phase: 'VALIDATE_RECEIPT', code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER',
+    cause: 'PROTECTED_AUTHORITY_UNAVAILABLE', signal: 'SIGTERM', worker: 2147483647, bytes: 1048576, status: 4294967295,
+    timeoutMs: 6000, hasResult: true, settled: false, isNull: false, isBuffer: true, terminated: false, childPidPresent: false });
+  const bounded = rows().filter(row => row.component === 'fingerprint-worker');
+  expect(bounded.length).toBeLessThan(96); expect(bounded.at(-1)).toMatchObject({ event: 'capture_limit', limit: 'bytes' });
+  expect(files().every(name => Buffer.byteLength(readFileSync(join(root,name))) <= 16384)).toBe(true);
+});
+test.each(['open', 'write', 'short'] as const)('%s failure never propagates and disables the sink', async mode => {
+  if (mode === 'open') state.openError = true;
+  const log = (await diagnostic()).protectedStartDiagnostics('dispatch');
+  state.writeError = mode === 'write'; state.shortWrite = mode === 'short';
+  expect(() => log.emit('start')).not.toThrow();
+  const writes = state.writes;
+  expect(() => log.emit('start')).not.toThrow(); expect(state.writes).toBe(writes);
+});
+test('root replacement stops writes through the old descriptor', async () => {
+  const log = (await diagnostic()).protectedStartDiagnostics('dispatch'); log.emit('start');
+  const retained = root + '-retained'; renameSync(root, retained); mkdirSync(root);
+  expect(() => log.emit('start')).not.toThrow();
+  const name = readdirSync(retained).find(value => value.endsWith('.jsonl')); expect(name).toBeDefined();
+  expect(readFileSync(join(retained, name!), 'utf8').trim().split('\n')).toHaveLength(1);
+  expect(files()).toEqual([]);
+});
+test.each(['emit','close'] as const)('FD reuse during %s preserves the replacement business descriptor', async mode => {
+  const fs = await vi.importActual<typeof import('node:fs')>('node:fs');
+  const d = await diagnostic(), log = d.protectedStartDiagnostics('dispatch');
+  const original = state.loggerFd;
+  expect(log.enabled).toBe(true); expect(original).toBeGreaterThanOrEqual(0);
+  const replacement = fs.openSync(join(root,'business.txt'), 'wx', 0o600);
+  state.replacementFd = replacement; state.fdReused = true;
+  try {
+    if (mode === 'emit') log.emit('start'); else d.closeProtectedStartDiagnostics();
+    expect(fs.writeSync(replacement, Buffer.from('business'))).toBe(8);
+    expect(readFileSync(join(root,'business.txt'), 'utf8')).toBe('business');
+  } finally {
+    state.fdReused = false;
+    for (const fd of [original,replacement]) { if (fd >= 0) { try { fs.closeSync(fd); } catch { /* captured test-owned handles only */ } } }
+  }
+});
+test('an actual Node Worker inherits only the validated capture configuration', async () => {
+  const d = await diagnostic(); d.protectedStartDiagnostics('dispatch').emit('start');
+  const { Worker } = await vi.importActual<typeof import('node:worker_threads')>('node:worker_threads');
+  const url = new URL('../../dist/main/protected-start-diagnostics.js', import.meta.url).href;
+  const worker = new Worker("const{workerData}=require('node:worker_threads');import(workerData).then(m=>{m.protectedStartDiagnostics('git-baseline').emit('start');m.closeProtectedStartDiagnostics()});", { eval: true, workerData: url, execArgv: [] });
+  ownedWorkers.push(worker);
+  await new Promise<void>((resolve, reject) => { worker.once('error', reject); worker.once('exit', code => code === 0 ? resolve() : reject(new Error('Controlled Worker failed'))); });
+  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ component: 'git-baseline', event: 'start', threadId: expect.any(Number) })]));
+  expect(rows().find(row => row.component === 'git-baseline')!.threadId).toBeGreaterThan(0);
+});
+
+test.each([0, 1])('baseline message waits for exit %s and retains original result', async code => {
+  const { readProjectHeadAsync } = await import('../../src/main/async-project-baseline.js');
+  let settled = false; const op = readProjectHeadAsync(state.project).finally(() => { settled = true; });
+  const worker = state.workers.at(-1)!;
+  worker.emit('message', head); await Promise.resolve(); expect(settled).toBe(false);
+  const id = worker.threadId; worker.threadId = -1;
+  worker.emit('exit', code); expect(await op).toBe(code === 0 ? head : null);
+  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ component: 'baseline-worker', event: 'message', hasResult: true }), expect.objectContaining({ component: 'baseline-worker', event: 'exit', worker: id, code })]));
+});
+test('baseline error keeps null and records finite error identity', async () => {
+  const { readProjectHeadAsync } = await import('../../src/main/async-project-baseline.js');
+  const op = readProjectHeadAsync(state.project); const worker = state.workers.at(-1)!;
+  worker.emit('error', Object.assign(new Error('DO_NOT_LOG_WORKER'), { code: 'ENOMEM' }));
+  expect(await op).toBeNull(); worker.emit('exit', 1);
+  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ event: 'error', code: 'ENOMEM' })]));
+});
+test('baseline still times out at exactly 6000ms after a message without exit', async () => {
+  const { readProjectHeadAsync } = await import('../../src/main/async-project-baseline.js');
+  vi.useFakeTimers();
+  let settled = false; const op = readProjectHeadAsync(state.project).finally(() => { settled = true; }); const worker = state.workers.at(-1)!;
+  worker.emit('message', head); await vi.advanceTimersByTimeAsync(5999); expect(settled).toBe(false);
+  await vi.advanceTimersByTimeAsync(1); expect(await op).toBeNull(); expect(worker.terminate).toHaveBeenCalledTimes(1); worker.emit('exit',1);
+  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ event: 'timeout', timeoutMs: 6000, hasResult: true })]));
+});
+test.each(['baseline', 'fingerprint'] as const)('%s constructor failure retains its original rejection', async mode => {
+  state.ctorError = true;
+  if (mode === 'baseline') expect(await (await import('../../src/main/async-project-baseline.js')).readProjectHeadAsync(state.project)).toBeNull();
+  else await expect((await import('../../src/main/local-goal-draft.js')).fingerprintExecutable(state.project)).rejects.toThrow('GOAL_UNAVAILABLE');
+  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ event: 'create_error', code: 'ENOMEM' })]));
+});
+test.each([0, 1])('fingerprint waits for exit %s without changing its result', async code => {
+  const { fingerprintExecutable } = await import('../../src/main/local-goal-draft.js');
+  const op = fingerprintExecutable(state.project); const checked = code ? expect(op).rejects.toThrow('GOAL_UNAVAILABLE') : expect(op).resolves.toEqual(fingerprint);
+  const worker = state.workers.at(-1)!; const id = worker.threadId; worker.emit('message', fingerprint); worker.threadId = -1; worker.emit('exit', code); await checked;
+  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ component: 'fingerprint-worker', event: 'exit', worker: id, code, hasResult: true })]));
+});
+test('fingerprint still times out at exactly 5000ms without masking the error', async () => {
+  const { fingerprintExecutable } = await import('../../src/main/local-goal-draft.js');
+  vi.useFakeTimers();
+  let settled = false; const op = fingerprintExecutable(state.project); const checked = expect(op).rejects.toThrow('GOAL_UNAVAILABLE').finally(() => { settled = true; });
+  const worker = state.workers.at(-1)!; worker.emit('message', fingerprint);
+  await vi.advanceTimersByTimeAsync(4999); expect(settled).toBe(false);
+  await vi.advanceTimersByTimeAsync(1); await checked; worker.emit('exit',1);
+  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ event: 'timeout', timeoutMs: 5000, hasResult: true })]));
+});
+test('Git failure keeps the 4000ms boundary and null result without raw error data', async () => {
+  state.gitError = true;
+  const { readProjectHead } = await import('../../src/main/project-git-baseline.js');
+  expect(readProjectHead(state.project)).toBeNull(); expect(state.gitOptions?.timeout).toBe(4000);
+  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ component: 'git-baseline', event: 'failed', code: 'ETIMEDOUT', signal: 'SIGTERM' })]));
+  expect(JSON.stringify(rows())).not.toContain('DO_NOT_LOG');
+});
+test('valid Git result remains unchanged with a complete stage trail', async () => {
+  const { readProjectHead } = await import('../../src/main/project-git-baseline.js');
+  expect(readProjectHead(state.project)).toBe(head);
+  expect(rows().map(row => row.event)).toEqual(['start','git_start','git_returned','valid']);
+});
+test('claim rejection remains IDLE and never enters native client creation', async () => {
+  const { FixtureProtectedDispatch } = await import('../../src/main/fixture-protected-dispatch.js');
+  const authority = { async claimQueuedContext() { throw new Error('PROTECTED_AUTHORITY_UNAVAILABLE'); } };
+  const dispatch = new FixtureProtectedDispatch(authority as unknown as ConstructorParameters<typeof FixtureProtectedDispatch>[0], root, 'a'.repeat(64), () => { throw new Error('Unexpected native client'); });
+  await expect(dispatch.start({ workspaceId: 'w', projectId: 'p', proposalVersionId: 'proposal' })).rejects.toThrow('FIXTURE_DISPATCH_UNAVAILABLE');
+  expect(dispatch.state).toBe('IDLE');
+  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ component: 'dispatch', event: 'failed', phase: 'CLAIM', cause: 'PROTECTED_AUTHORITY_UNAVAILABLE' })]));
+});
+test.each(['WORKTREE','PREPARE_RECEIPT','VERIFY_INITIAL','CREATE_CLIENT','INITIALIZE','VERIFY_CURRENT','START_TURN','VALIDATE_RECEIPT'] as const)(
+  'dispatch %s failure records its phase and keeps UNKNOWN quarantine', async phase => {
+    state.dispatchPhase = phase;
+    const writer = { record: () => true, markUnknown: () => true, dispose() {} };
+    const authority = { async claimQueuedContext() { return { claimToken: 'claim', projectId: 'p', taskId: 't', projectPath: state.project, baselineCommit: head, executableVersion: '0.121.0', attemptId: 'original', objective: 'goal' }; },
+      async prepareReceipt() { if (phase === 'PREPARE_RECEIPT') throw new Error('DO_NOT_LOG_RECEIPT'); return writer; },
+      async verifyClaimedContext() { state.verified++; return !((phase === 'VERIFY_INITIAL' && state.verified === 1) || (phase === 'VERIFY_CURRENT' && state.verified === 2)); }, quarantineClaim: () => true };
+    const { FixtureProtectedDispatch } = await import('../../src/main/fixture-protected-dispatch.js');
+    const factory = () => {
+      if (phase === 'CREATE_CLIENT') throw new Error('DO_NOT_LOG_CLIENT');
+      return { async initialize() { if (phase === 'INITIALIZE') throw new Error('DO_NOT_LOG_INITIALIZE'); }, async start() { if (phase === 'START_TURN') throw new Error('DO_NOT_LOG_TURN'); return { threadId: 'thread', turnId: 'turn', cwd: state.project, principalHash: 'a'.repeat(64) }; }, dispose() {} };
+    };
+    const dispatch = new FixtureProtectedDispatch(authority as unknown as ConstructorParameters<typeof FixtureProtectedDispatch>[0], root, 'a'.repeat(64), factory);
+    await expect(dispatch.start({ workspaceId: 'w', projectId: 'p', proposalVersionId: 'proposal' })).rejects.toThrow('FIXTURE_OUTCOME_UNKNOWN');
+    expect(dispatch.state).toBe('UNKNOWN');
+    expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ component: 'dispatch', event: 'failed', phase })]));
+    expect(JSON.stringify(rows())).not.toContain('DO_NOT_LOG');
+  }
+);

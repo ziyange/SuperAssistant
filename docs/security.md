@@ -676,3 +676,11 @@ TASK-880第3轮共享Owner解析在返回Workspace前复核解码／重绑后的
 TASK-863第3轮将同一Owner解析接入正式启动恢复，在原immediate事务内、Outbox和Attempt两段更新之前复核精确Workspace键，拒绝解码／重绑造成的跨Owner更新。无Owner／锁定／歧义仍按原策略零操作，合法Unicode可恢复；坏身份及查询故障不能清除旧claim或留下部分隔离。该修复不更改TASK-880／871／872的阻断或轮次，不证明可信安装、终态或Lease释放。
 
 TASK-881禁止通用Codex发现／重连把同一App Server的COMPLETED／FAILED直接写为原Attempt终态。路径、二进制哈希、账户及原Thread／Turn／cwd全部匹配时，仍只能返回main-only的原Attempt观察；原UNKNOWN／RECONCILING、Lease、Grant、回执和Outbox不因观察改变。等待前捕获runtime身份，等待后复核原授权、状态和序列；全部等待完成后，在最终同步事务内复核整批候选，避免另一条等待让先前观察过期；过期或矛盾观察不返回为当前证据。此修复沿用受保护观察器的原则，不新增权限、缓存或终态状态源，不代表取消完成或安全发现整体关闭；生产可信安装、完整每Attempt效果约束及独立终态／Lease事务仍须验证。TASK-880原WAL失败／BLOCKED及TASK-871／872耗尽上限保留。
+
+
+## TASK-881受控启动诊断
+
+获批的受控诊断默认关闭；只有显式自有私有根及标记通过校验才申请写入。主线程核对Windows当前用户／SYSTEM／Administrators的DACL或POSIX当前用户0700，Worker只继承已验证的纯诊断配置。固定事件及有限元数据去敏、编号日志独占创建、文件及记录总量有界；失败不得传播或改变原身份／授权／隔离／Lease结果。此能力不是执行、安全隔离、可信安装、原ack根因或终态证明。TASK-871／872／880及本Pack既有失败、BLOCKED和MAX3保持；本次只作确定性故障注入，不重跑58项组合、完整门禁或CI。
+
+
+该受控诊断尚未验收：唯一42项目标41通过／1失败，Windows目录替换测试的rename前置收到EPERM，身份变更拒写分支未获本次验证。FD清理仅在当前描述符身份仍匹配时关闭，身份不明则停用捕获；两项替代业务FD可写断言通过，不能延伸为完整OS竞态、每Attempt隔离或原ack修复证明。诊断日志不代替产品运行时授权与审计。

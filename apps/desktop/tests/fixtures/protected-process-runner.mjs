@@ -1,3 +1,4 @@
+import { protectedStartDiagnostics } from '../../dist/main/protected-start-diagnostics.js';
 import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -32,6 +33,9 @@ const principal = createHash('sha256').update('codex-personal-v1:fixture@example
 const path = join(folder, 'control.sqlite');
 const ownerPath = join(folder, 'owned-keys.json');
 const producing = phase.startsWith('produce-');
+const diagnostics = producing ? protectedStartDiagnostics('producer') : undefined;
+function diagnostic(event, fields = {}) { diagnostics?.emit(event, fields); }
+diagnostic('producer_boot');
 let created = 0;
 const owned = [];
 const vault = new WindowsNativeVault({
@@ -96,7 +100,30 @@ if (producing) {
     const ownerAddon = createRequire(import.meta.url)(fileURLToPath(new URL('../../native/build/Release/process_owner.node', import.meta.url)));
     const wrapper = fileURLToPath(new URL('../native/owned-execution-wrapper.mjs', import.meta.url));
     const dispatch = new FixtureProtectedDispatch(authority, join(folder, 'worktrees'), principal, (version, unknown, record, worktree) => {
-      const transport = new InProcessOwnerTransport(ownerAddon.start(process.execPath, [wrapper, 'normal', folder], worktree));
+      diagnostic('native_start_begin');
+      const native = ownerAddon.start(process.execPath, [wrapper, 'normal', folder], worktree);
+      diagnostic('native_start_returned');
+      const monitored = {
+        async write(bytes) {
+          diagnostic('write_begin', { bytes: bytes.length });
+          try { const result = await native.write(bytes); diagnostic('write_done'); return result; }
+          catch (error) { diagnostic('write_failed'); throw error; }
+        },
+        async read() {
+          diagnostic('read_begin');
+          try {
+            const value = await native.read();
+            diagnostic('read_done', { isNull: value === null, isBuffer: Buffer.isBuffer(value), bytes: typeof value?.length === 'number' ? value.length : -1 });
+            return value;
+          } catch (error) { diagnostic('read_failed'); throw error; }
+        },
+        async stop() {
+          diagnostic('stop_begin');
+          try { const result = await native.stop(); diagnostic('stop_done', { terminated: result === 'TERMINATED' }); return result; }
+          catch (error) { diagnostic('stop_failed'); throw error; }
+        }
+      };
+      const transport = new InProcessOwnerTransport(diagnostics?.enabled ? monitored : native);
       methods = monitorWrites(transport.stdin);
       return new AppServerExecutionClient(transport, version, principal, async () => true, unknown, record, 15000);
     });

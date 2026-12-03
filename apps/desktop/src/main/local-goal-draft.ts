@@ -1,3 +1,4 @@
+import { protectedStartDiagnostics, protectedStartDiagnosticError } from './protected-start-diagnostics.js';
 /* eslint-disable no-unused-vars -- constructor properties are used at runtime. */
 /* global setTimeout, clearTimeout, process */
 import { randomUUID } from 'node:crypto';
@@ -65,6 +66,7 @@ try {
 
 let activeFingerprintWorkers = 0;
 export function fingerprintExecutable(path: string): Promise<FileFingerprint> {
+  const diagnostics = protectedStartDiagnostics('fingerprint-worker');
   if (!isAbsolute(path) || path.startsWith('\\\\') || path.startsWith('//')
     || (process.platform === 'win32' && !/^[a-z]:[\\/]/i.test(path)) || activeFingerprintWorkers >= 2) {
     return Promise.reject(new Error('GOAL_UNAVAILABLE'));
@@ -72,22 +74,25 @@ export function fingerprintExecutable(path: string): Promise<FileFingerprint> {
   activeFingerprintWorkers += 1;
   return new Promise((resolve, reject) => {
     let worker: Worker;
-    try { worker = new Worker(workerSource, { eval: true, workerData: path }); }
-    catch { activeFingerprintWorkers -= 1; reject(new Error('GOAL_UNAVAILABLE')); return; }
+    let diagnosticWorkerId = -1;
+    try { worker = new Worker(workerSource, { eval: true, workerData: path }); diagnosticWorkerId = worker.threadId; diagnostics.emit('created', { worker: diagnosticWorkerId }); }
+    catch (error) { diagnostics.emit('create_error', protectedStartDiagnosticError(error)); activeFingerprintWorkers -= 1; reject(new Error('GOAL_UNAVAILABLE')); return; }
     let settled = false;
     let result: FileFingerprint | null = null;
     const fail = () => { if (!settled) { settled = true; clearTimeout(timer); reject(new Error('GOAL_UNAVAILABLE')); } };
-    const timer = setTimeout(() => { fail(); void worker.terminate().catch(() => undefined); }, 5000);
+    const timer = setTimeout(() => { diagnostics.emit('timeout', { worker: diagnosticWorkerId, hasResult: result !== null, timeoutMs: 5000 }); fail(); void worker.terminate().catch(() => undefined); }, 5000);
     timer.unref();
     worker.once('message', (value: unknown) => {
+      diagnostics.emit('message', { worker: diagnosticWorkerId });
       if (!value || typeof value !== 'object') return;
       const fields = value as Partial<FileFingerprint>;
       if (typeof fields.hash === 'string' && /^[a-f0-9]{64}$/.test(fields.hash)
         && typeof fields.dev === 'string' && typeof fields.ino === 'string' && typeof fields.size === 'string'
         && typeof fields.modified === 'string' && typeof fields.changed === 'string') result = fields as FileFingerprint;
     });
-    worker.once('error', fail);
+    worker.once('error', error => { diagnostics.emit('error', { worker: diagnosticWorkerId, ...protectedStartDiagnosticError(error) }); fail(); });
     worker.once('exit', code => {
+      diagnostics.emit('exit', { worker: diagnosticWorkerId, code, hasResult: result !== null, settled });
       activeFingerprintWorkers -= 1;
       if (settled) return;
       if (code !== 0 || !result) { fail(); return; }

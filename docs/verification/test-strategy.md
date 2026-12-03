@@ -139,3 +139,11 @@ Tests use temporary directories, disposable repositories, fake credentials, fake
 ## Reporting
 
 自 TASK-857 起，任务成果与问题只在 [中文开发记录](../delivery/development-log.md) 保存一份人工结论，Task Pack／阶段摘要使用链接；命令输出保留为证据，不逐命令写人工流水。旧 reports 与归档保持不变。失败与跳过必须区分，远程 CI 没有实际 Run URL 和结论前仍为 planned。
+
+
+## TASK-881诊断的有界验证
+
+默认关闭与私有根校验、无内容去敏、敌意getter、独占文件、96条／16384字节每文件及256文件每根、写入失败／短写均用独立行为断言验证。对真实调用者注入Worker事件及Git失败，保留原4000／5000／6000ms和返回／隔离语义，区分message后退出、error、非零exit及watchdog；使用受控边界替代原生进程和真实凭据。预期RED后一次针对审查、一次新文件目标验证，失败即停；不执行原58项组合、完整门禁或CI。定向成功只证明诊断能力，原ack根因及main合并继续阻断。
+
+
+本次目标已按失败即停结束：新文件42项为41通过／1失败／零skip，目录替换前置EPERM不可当作已覆盖身份拒写。新夹具两次准备失败（各37未执行）及RED中的测试导入／假时钟超时均保留，具体分类见同一DEV-881；不得重跑或修改失败输入，当前lstat身份注入修正只是未获续授权的提案。

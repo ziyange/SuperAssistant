@@ -1,3 +1,4 @@
+import { protectedStartDiagnostics, protectedStartDiagnosticError } from './protected-start-diagnostics.js';
 /* eslint-disable no-unused-vars -- fixture port parameter names document the test boundary. */
 import { isDeepStrictEqual } from 'node:util';
 import { clearTimeout, setTimeout } from 'node:timers';
@@ -54,17 +55,19 @@ export class FixtureProtectedDispatch {
   }
 
   async start(scope: EncryptedProposalScope): Promise<{ attemptId: string; cwd: string; receipt: Receipt }> {
+    const diagnostics = protectedStartDiagnostics('dispatch');
     if (this.currentState !== 'IDLE' || !/^[a-f0-9]{64}$/.test(this.principalHash)) throw new Error('FIXTURE_DISPATCH_UNAVAILABLE');
     const originalScope = Object.freeze({ ...scope });
     this.currentState = 'STARTING';
     let claimed: Awaited<ReturnType<ProtectedProposalAuthority['claimQueuedContext']>>;
     try { claimed = await this.authority.claimQueuedContext(originalScope); }
-    catch { this.currentState = 'IDLE'; throw new Error('FIXTURE_DISPATCH_UNAVAILABLE'); }
+    catch (error) { diagnostics.emit('failed', { phase: 'CLAIM', ...protectedStartDiagnosticError(error) }); this.currentState = 'IDLE'; throw new Error('FIXTURE_DISPATCH_UNAVAILABLE'); }
     let writer: ReceiptWriter | undefined;
     let client: FixtureClient | undefined;
     let quarantined = false;
     let acceptingReceipt = false;
     let recordedReceipt: Receipt | undefined;
+    let diagnosticPhase = 'WORKTREE';
     const markUnknown = (): boolean => {
       if (quarantined) return true;
       if (this.currentState === 'PERSISTENCE_FAILED') return false;
@@ -75,34 +78,51 @@ export class FixtureProtectedDispatch {
       return success;
     };
     try {
+      diagnostics.emit('start');
       const worktree = new GitWorktreeService().create({
         projectId: claimed.projectId, taskId: claimed.taskId, projectPath: claimed.projectPath,
         worktreeRoot: this.worktreeRoot, baselineCommit: claimed.baselineCommit
       } as Parameters<GitWorktreeService['create']>[0]);
+      diagnostics.emit('worktree_ready');
+      diagnosticPhase = 'PREPARE_RECEIPT';
       writer = await this.authority.prepareReceipt(originalScope, claimed.claimToken, { cwd: worktree.path, principalHash: this.principalHash });
+      diagnostics.emit('receipt_prepared');
+      diagnosticPhase = 'VERIFY_INITIAL';
       if (!await this.authority.verifyClaimedContext(originalScope, claimed.claimToken)) throw new Error('FIXTURE_OUTCOME_UNKNOWN');
+      diagnostics.emit('initial_verified');
+      diagnosticPhase = 'CREATE_CLIENT';
       client = this.createFixtureClient(claimed.executableVersion, markUnknown, receipt => {
         if (!acceptingReceipt || quarantined || this.currentState !== 'STARTING' || !writer?.record(receipt)) return false;
         recordedReceipt = { ...receipt };
         return true;
       }, worktree.path);
+      diagnostics.emit('client_created');
+      diagnosticPhase = 'INITIALIZE';
       await client.initialize();
       if (quarantined || this.currentState !== 'STARTING') throw new Error('FIXTURE_OUTCOME_UNKNOWN');
+      diagnostics.emit('initialized');
+      diagnosticPhase = 'VERIFY_CURRENT';
       if (!await this.authority.verifyClaimedContext(originalScope, claimed.claimToken) || quarantined || this.currentState !== 'STARTING') {
         throw new Error('FIXTURE_OUTCOME_UNKNOWN');
       }
       acceptingReceipt = true;
+      diagnostics.emit('current_verified');
+      diagnosticPhase = 'START_TURN';
       const receipt = await client.start(worktree.path, claimed.objective);
       acceptingReceipt = false;
+      diagnostics.emit('start_returned');
+      diagnosticPhase = 'VALIDATE_RECEIPT';
       if (quarantined || this.currentState !== 'STARTING' || !recordedReceipt || !isDeepStrictEqual(receipt, recordedReceipt)) {
         throw new Error('FIXTURE_OUTCOME_UNKNOWN');
       }
       this.session = { scope: originalScope, client, markUnknown };
       this.currentState = 'RUNNING';
+      diagnostics.emit('receipt_recorded');
       return { attemptId: claimed.attemptId, cwd: worktree.path, receipt };
-    } catch {
+    } catch (error) {
       const recorded = markUnknown();
       try { client?.dispose(); } catch { /* do not mask the uncertain result */ }
+      diagnostics.emit('failed', { phase: diagnosticPhase, ...protectedStartDiagnosticError(error) });
       if (!recorded) throw new Error('FIXTURE_QUARANTINE_FAILED');
       throw new Error('FIXTURE_OUTCOME_UNKNOWN');
     }
