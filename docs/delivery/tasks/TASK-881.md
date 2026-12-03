@@ -9,6 +9,8 @@ user_confirmed: true
 
 TASK-880仅Artifact读取及Owner守卫，其WAL未知／BLOCKED／第3轮MAX3保持；TASK-871／872阻断及耗尽上限保持，TASK-863原第3轮验收不追加。本项是Daybreak已定位的独立通用Codex恢复终态信任缺口，不导入旧夹具修复、不改旧Task或把它们转为成功。完整门禁失败即停，不借新任务继续同一问题。
 
+2026-12-03停止后明确诊断例外：用户对原TASK-871 ack阻断回答“允许一次原阻断诊断”。临时精确路径为apps/desktop/src/main/fixture-protected-dispatch.ts及apps/desktop/tests/fixtures/protected-process-runner.mjs，仅记录固定阶段／耗时及I/O类型／字节数，正常用户上下文只运行一次原ack用例，随后恢复两份源码及对应构建产物；不改逻辑、断言、超时、Buffer／loader，不记录payload或密钥，不运行完整门禁或CI。原失败、状态及MAX3全部保留，偶然通过不算修复。此例外不是把旧阻断转入新任务修复或追加原任务正常轮次；本Pack保持BLOCKED。诊断日志放在本次独占TEMP根，避免原成功清理删除producer子目录时丢失证据。该例外现已耗尽，两源码及三项构建产物已按原SHA恢复，这两个临时路径已撤出普通允许清单，禁止以本Pack继续修改或重跑。
+
 ## Requirement IDs
 REQ-030, REQ-037, REQ-049, REQ-092, REQ-095, REQ-097, REQ-099
 SCN-RECOVERY-RECONCILE及SCN-ATTEMPT-IDENTITY的上游观察非终态证明子集。
@@ -84,4 +86,6 @@ BLOCKED — 第1轮，窄范围修复已实现并通过31项自身unit（零skip
 
 扩大回归最初误在受限上下文运行，10项原生能力失败保留；正常用户上下文55项为54通过／1失败，原受保护ack生产者在就绪前报FIXTURE_OUTCOME_UNKNOWN。已核对该类ack阻断见原TASK-871第3轮耗尽记录，不在本任务修复范围，禁止借本项导入旧Buffer／loader／registerHooks修复或原样重跑。只读现场无开始回执、原Attempt UNKNOWN、Outbox RECONCILING、Lease ACTIVE、数据库完整；精确TestAddon合成键已由原测试清理，未发现仓库自有假进程残留，失败非秘密现场保留。更底层原因尚未证明。
 
-完整应用／顺序治理／本提交CI尚未运行，局部验证不等于验收或可合并。后续仅完成窄范围可审查checkpoint及必要治理保全，不运行完整应用套件或旧ack；若要诊断旧阻断，须明确有界例外，原TASK-871／872及TASK-880状态／上限不变。main未合并。
+代码检查点934b2a3a8d9571a557d6b714b3ff178359e44588仅提交主目录.git中的独立codex/phase-007-recovery-observation分支，未推送。干净既有验证副本按顺序通过437文档、225份Pack、99REQ、五Schema、精确8路径／第1轮、34段冻结历史、Python69/69及空白检查；该治理成功不能替代未运行的完整应用门禁和CI。旧候选codex/phase-007-artifact-authority仍为91ac47b，main仍为8b9f710，61份资料保全；不改旧工作树。
+
+获批唯一ack诊断为1项通过、8项筛选未运行，不是完整测试通过；未复现原失败，根因仍未知。30条无payload元数据未截断，6次非空Native读取均为Buffer，仅证明本次成功路径；不推断旧失败原因。两份源码、三项构建产物以及全部544应用输入恢复为934b2a3字节，例外已耗尽。原正常回归54/55及TASK-871耗尽阻断、TASK-880 WAL未知均保留。本收尾只更新本Pack与同一DEV-881，应用／CI仍未验收，main未合并；不再执行旧ack、完整应用套件或CI。
