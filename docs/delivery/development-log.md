@@ -425,3 +425,6 @@ Function 错配夹具首次把两个相同名／版本目录放到同一 Agent�
 
 
 用户在精确单文件提案后明确“批准 继续”，允许停止后一次新增夹具修正及同42项再验证。仅在新测试的OS元数据边界注入根目录inode变化，保留拒写／原日志一条不变，并增加旧记录器停用、拒绝新记录器和不新增日志检查；不依赖Windows真实rename，未放宽原断言、时限或skip。静态typecheck及该文件lint通过；唯一获批续验证为42/42、零skip（11.81秒），全部测试名与原42项相同，七份生产／原夹具输入SHA不变。原41/42及前置EPERM、准备／RED失败原样保留；确定性身份注入不是实际OS替换竞态或原ack复现。输出的一条rejects等待提示也存在于先前失败运行：本地Vitest 3.2.4的recordAsyncExpect仅在包装then置显式等待标记，finally返回原生Promise未置标记，而测试实际await checked、runner也等待登记断言；原因已只读定位，未扩当前单文件修正内容或追加测试，保留提示及workspace弃用提示，不称零警告质量通过。结果及库源码hash在同一忽略目录root-identity-repair-result.json和root-identity-repair-warning-analysis.json。例外已耗尽；仅完成诊断夹具的定向验证，完整门禁／CI仍未运行、原ack根因仍未知，原失败／BLOCKED／MAX3保留，未合并main。
+
+
+用户明确授权一次停止后受控采证，不改源码、正常用户只运行原ack一项；实际1项通过（12749.8721ms）、其余8项仅因筛选未运行，整次13.65秒，不称完整套件或修复。此前只读重建的执行身份摘要与原Attempt不可变context_digest完全相同，原Grant／Lease在夹具固定时钟下未过期；两者不排除瞬时故障。此次12份日志137条、每份最多33条／4138字节，六个预期组件均存在且未达容量上限；6个baseline及11个fingerprint Worker均返回有效结果并正常退出，11次Git校验成功，6次非空Native读取均为Buffer，无失败／拒绝／超时／非零退出事件。包装进程进入App Server导入，派发到原回执记录；随后按原测试强制终止，因此未完成的第7次read及无import_end不作为失败或完整退出证明。未复现原失败，根因仍未知，按授权立即停止，不追加运行或推测修复。主进程编译与现有507项构建产物字节一致，546项应用输入、61份资料及冻结审计保全；workspace弃用提示原样保留，不称零警告。证据在同一忽略目录controlled-ack-once（started.json、run.log、unit.json、analysis.json）及ack-existing-forensics；本次例外已耗尽，原失败、BLOCKED、本Pack第1轮MAX3和TASK-871／872／880第3轮MAX3保持。未运行原58项、完整门禁或CI，未推送或合并main。
