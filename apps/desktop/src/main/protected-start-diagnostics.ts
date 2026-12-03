@@ -9,7 +9,7 @@ import { getEnvironmentData, isMainThread, setEnvironmentData, threadId } from '
 
 const KEY = 'super-assistant:protected-start-diagnostics:v1';
 const MARKER = 'protected-start-diagnostics.json';
-const COMPONENTS = new Set(['dispatch','baseline-worker','fingerprint-worker','git-baseline','producer','wrapper']);
+const COMPONENTS = new Set(['dispatch','baseline-worker','fingerprint-worker','git-baseline','producer','wrapper','authority']);
 const EVENTS = new Set(['start','worktree_ready','receipt_prepared','initial_verified','client_created','initialized',
   'current_verified','start_returned','receipt_recorded','created','message','exit','timeout','create_error','error',
   'git_start','git_returned','valid','reject','failed','producer_boot','native_start_begin','native_start_returned',
@@ -21,7 +21,8 @@ const SIGNALS = new Set(['SIGTERM','SIGKILL','SIGABRT','SIGINT','OTHER']);
 const CAUSES = new Set(['WORKTREE_BASELINE_UNVERIFIED','PROTECTED_RECEIPT_UNAVAILABLE','PROTECTED_AUTHORITY_UNAVAILABLE',
   'Process ownership unavailable','Codex execution outcome unavailable.','OTHER']);
 const PHASES = new Set(['CLAIM','WORKTREE','PREPARE_RECEIPT','VERIFY_INITIAL','CREATE_CLIENT','INITIALIZE','VERIFY_CURRENT','START_TURN',
-  'VALIDATE_RECEIPT','INPUT','CANONICAL','METADATA','FORMAT','ROOT','BOOTSTRAP','SPAWN_DESCENDANT','WRITE_MARKERS','IMPORT_APP_SERVER']);
+  'VALIDATE_RECEIPT','INPUT','CANONICAL','METADATA','FORMAT','ROOT','BOOTSTRAP','SPAWN_DESCENDANT','WRITE_MARKERS','IMPORT_APP_SERVER',
+  'AUTH_PROJECT','AUTH_FINGERPRINT_INITIAL','AUTH_ENVELOPE','AUTH_PAYLOAD','AUTH_BASELINE','AUTH_FINGERPRINT_CURRENT','AUTH_CONTEXT','AUTH_SNAPSHOT','AUTH_BINDING','AUTH_TAG','AUTH_REPLAY','AUTH_LEASE','AUTH_CLAIM','AUTH_LEASE_FENCE','AUTH_CONSENT','AUTH_COMMIT','RECEIPT_INPUT','RECEIPT_PROOF','RECEIPT_RECHECK','RECEIPT_PAYLOAD','RECEIPT_CODEC','RECEIPT_BINDING']);
 type Scalar = string | number | boolean | null;
 type Root = { path: string; dev: string; ino: string; markerDev: string; markerIno: string };
 type Logger = Readonly<{ enabled: boolean; emit: (event: string, fields?: unknown) => void }>;

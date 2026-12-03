@@ -346,3 +346,17 @@ test.each(['WORKTREE','PREPARE_RECEIPT','VERIFY_INITIAL','CREATE_CLIENT','INITIA
     expect(JSON.stringify(rows())).not.toContain('DO_NOT_LOG');
   }
 );
+
+
+test('authority diagnostic whitelist retains finite checkpoints without private fields', async () => {
+  const d = await diagnostic();
+  const phases = ["AUTH_PROJECT", "AUTH_FINGERPRINT_INITIAL", "AUTH_ENVELOPE", "AUTH_PAYLOAD", "AUTH_BASELINE", "AUTH_FINGERPRINT_CURRENT", "AUTH_CONTEXT", "AUTH_SNAPSHOT", "AUTH_BINDING", "AUTH_TAG", "AUTH_REPLAY", "AUTH_LEASE", "AUTH_CLAIM", "AUTH_LEASE_FENCE", "AUTH_CONSENT", "AUTH_COMMIT", "RECEIPT_INPUT", "RECEIPT_PROOF", "RECEIPT_RECHECK", "RECEIPT_PAYLOAD", "RECEIPT_CODEC", "RECEIPT_BINDING"];
+  const log = d.protectedStartDiagnostics('authority');
+  expect(log.enabled, 'the fixed authority component is required').toBe(true);
+  for (const phase of phases) log.emit('failed', { phase, code: 'ETIMEDOUT', message: 'DO_NOT_LOG_MESSAGE', payload: 'DO_NOT_LOG_PAYLOAD', path: 'DO_NOT_LOG_PATH' });
+  log.emit('failed', { phase: 'DO_NOT_LOG_PHASE', stack: 'DO_NOT_LOG_STACK' });
+  d.protectedStartDiagnostics('DO_NOT_LOG_COMPONENT').emit('failed');
+  expect(rows().map(row => row.phase)).toEqual([...phases, undefined]);
+  expect(rows().every(row => row.component === 'authority' && row.event === 'failed')).toBe(true);
+  expect(JSON.stringify(rows())).not.toContain('DO_NOT_LOG');
+});

@@ -1,5 +1,6 @@
 /* eslint-disable no-unused-vars -- callback parameter names describe the trusted internal boundary. */
 import { Buffer } from 'node:buffer';
+import { protectedStartDiagnostics, protectedStartDiagnosticError } from './protected-start-diagnostics.js';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { isAbsolute } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -201,102 +202,114 @@ export class ProtectedProposalAuthority {
   async prepareReceipt(input: EncryptedProposalScope, claimToken: string, expected: { cwd: string; principalHash: string }): Promise<{
     record: (receipt: ProtectedReceipt) => boolean; markUnknown: () => boolean; dispose: () => void;
   }> {
-    if (arguments.length !== 3 || !validScope(input) || typeof claimToken !== 'string'
-      || !/^[a-f0-9-]{36}$/i.test(claimToken) || !expected || Object.keys(expected).sort().join(',') !== 'cwd,principalHash'
-      || !validReceipt({ ...expected, threadId: 'fixture', turnId: 'fixture' }) || this.db.inTransaction) throw new Error('PROTECTED_RECEIPT_UNAVAILABLE');
-    const scope = { ...input }, expectedCwd = expected.cwd, expectedPrincipal = expected.principalHash;
-    const snapshot = this.proofSnapshot(scope), captured = this.envelope(scope);
-    if (!snapshot || !captured || snapshot.fields[5] !== 'sha256:' + createHash('sha256').update(captured).digest('hex')
-      || !sameTag(await this.tag(scope, snapshot.fields), snapshot.tag)) throw new Error('PROTECTED_RECEIPT_UNAVAILABLE');
-    const verified = await this.confirmAndQueueOnce(scope, false, false, false, claimToken);
-    const proposal = await this.store.readBound(scope, captured);
-    const preparedProject = verified.verifiedProject;
-    const observed = instant(this.clock());
-    if (!proposal?.fullReview || !isDeepStrictEqual(proposal, createH1ReviewedProposal(scope.proposalVersionId, proposal.fullReview)) ||
-        !preparedProject || observed === null) throw new Error('PROTECTED_RECEIPT_UNAVAILABLE');
-    const attemptId = snapshot.fields[10];
-    const aad = proofMessage(['receipt-v1', ...snapshot.fields, snapshot.tag]);
-    let codec: Awaited<ReturnType<ReservedPayloadService['receiptCodec']>>;
-    try { codec = await this.payloads.receiptCodec({ workspaceId: scope.workspaceId, projectId: scope.projectId, recordId: scope.proposalVersionId, kind: 'PROPOSAL' }); }
-    catch { aad.fill(0); throw new Error('PROTECTED_RECEIPT_UNAVAILABLE'); }
-    let consumed = false, closed = false;
-    let persisted: ReceiptEnvelope | undefined;
-    const eraseKey = () => { consumed = true; aad.fill(0); codec.dispose(); };
-    const dispose = () => { closed = true; eraseKey(); };
-    const claimed = () => this.db.prepare(`SELECT 1 FROM protected_execution_bindings b
-      JOIN authorization_grants g ON g.grant_id=b.grant_id AND g.proposal_version_id=b.proposal_version_id
-        AND g.proposal_digest=b.envelope_digest AND g.actor_id='local-owner' AND g.status='CONSUMED'
-        AND g.idempotency_key=b.proposal_version_id AND g.actions_json=? AND g.issued_at=b.created_at AND g.expires_at=?
-      JOIN tasks t ON t.task_id=b.task_id AND t.workspace_id=b.workspace_id AND t.project_id=b.project_id
-        AND t.authorization_grant_id=b.grant_id AND t.proposal_version_id=b.proposal_version_id AND t.state='QUEUED'
-      JOIN work_items w ON w.work_item_id=b.work_item_id AND w.task_id=t.task_id AND w.agent_id=b.agent_id AND w.function_id=b.function_id AND w.state='WAITING'
-      JOIN execution_attempts a ON a.attempt_id=b.attempt_id AND a.work_item_id=w.work_item_id
-      JOIN outbox o ON o.attempt_id=a.attempt_id
-      WHERE b.workspace_id=? AND b.project_id=? AND b.proposal_version_id=?
-        AND a.attempt_id=? AND a.work_item_id=? AND a.request_id=? AND a.idempotency_key=? AND a.state='DISPATCH_PENDING'
-        AND o.message_id='outbox:'||a.attempt_id AND o.request_id=a.request_id AND o.idempotency_key=a.idempotency_key
-        AND o.payload_json=json_object('attempt_id',a.attempt_id)
-        AND o.message_type='start' AND o.state='DISPATCHING' AND o.claim_token=?`)
-      .get(JSON.stringify(proposal.actions), proposal.expiresAt, scope.workspaceId, scope.projectId, scope.proposalVersionId,
-        attemptId, snapshot.fields[9], snapshot.fields[12], scope.proposalVersionId, claimToken);
+    const diagnostics = protectedStartDiagnostics('authority');
+    let diagnosticPhase = 'RECEIPT_INPUT';
     try {
-      if (this.db.inTransaction || this.envelope(scope) !== captured || !isDeepStrictEqual(this.proofSnapshot(scope), snapshot) ||
-          !isDeepStrictEqual(this.project(scope), preparedProject) || !claimed()) throw new Error('unavailable');
-    } catch { dispose(); throw new Error('PROTECTED_RECEIPT_UNAVAILABLE'); }
-    return {
-      record: receipt => {
-        if (consumed || closed) return false;
-        let plain: Buffer | undefined;
-        try {
-          if (!validReceipt(receipt) || receipt.cwd !== expectedCwd || receipt.principalHash !== expectedPrincipal || this.db.inTransaction) return false;
-          plain = Buffer.from(JSON.stringify(receipt), 'utf8');
-          const sealed = codec.seal(plain, aad);
-          const success = this.db.transaction(() => {
-            if (this.envelope(scope) !== captured || !isDeepStrictEqual(this.proofSnapshot(scope), snapshot)) throw new Error('unavailable');
-            const actual = instant(this.clock());
-            const leaseId = snapshot.fields[11], token = Number(snapshot.fields[13]);
-            if (actual === null || !leaseId || !attemptId || !Number.isSafeInteger(token) || token <= 0) return false;
-            const matchingLease = this.db.prepare("SELECT 1 FROM resource_leases WHERE lease_id=? AND attempt_id=? AND fencing_token=? AND resource_key=? AND state='ACTIVE'")
-              .get(leaseId, attemptId, token, 'project:' + scope.projectId);
-            if (!matchingLease) return false;
-            const effective = new Date(Math.max(observed, actual)).toISOString();
-            const writable = new SqliteResourceLeaseRepository(this.db, () => effective).canWrite({ leaseId, attemptId, fencingToken: token });
-            if (!writable || actual < observed || !claimed() || !isDeepStrictEqual(this.project(scope), preparedProject) || !this.executable(proposal, effective)) return false;
-            const collision = this.db.prepare(`SELECT 1 FROM resource_leases WHERE resource_key IN (?, ?)
-              AND lease_id<>? AND state<>'RELEASED' LIMIT 1`).get('project:' + scope.projectId, 'worktree:' + scope.projectId, leaseId);
-            const highest = this.db.prepare('SELECT MAX(fencing_token) AS value FROM resource_leases WHERE resource_key IN (?, ?)')
-              .get('project:' + scope.projectId, 'worktree:' + scope.projectId) as { value: number | null };
-            if (collision || highest.value !== token) return false;
-            this.db.prepare('INSERT INTO protected_start_receipts VALUES (?, ?, ?, ?)').run(attemptId, sealed.nonce, sealed.ciphertext, sealed.authTag);
-            const ack = this.db.prepare("UPDATE outbox SET state='ACKNOWLEDGED',claim_token=NULL WHERE message_id=? AND state='DISPATCHING' AND claim_token=?")
-              .run('outbox:' + attemptId, claimToken);
-            const running = this.db.prepare("UPDATE execution_attempts SET state='RUNNING' WHERE attempt_id=? AND state='DISPATCH_PENDING'").run(attemptId);
-            if (ack.changes !== 1 || running.changes !== 1) throw new Error('unavailable');
-            return true;
-          }).immediate();
-          if (success) persisted = { nonce: sealed.nonce, ciphertext: sealed.ciphertext, auth_tag: sealed.authTag };
-          return success;
-        } catch { return false; }
-        finally { plain?.fill(0); eraseKey(); }
-      },
-      markUnknown: () => {
-        if (closed) return false;
-        try {
-          if (this.db.inTransaction) return false;
-          if (!persisted) return this.quarantineClaim(scope, claimToken);
-          return this.db.transaction(() => {
-            const stored = this.db.prepare('SELECT nonce,ciphertext,auth_tag FROM protected_start_receipts WHERE attempt_id=?').get(attemptId);
-            if (this.envelope(scope) !== captured || !isDeepStrictEqual(this.proofSnapshot(scope), snapshot)
-              || !isDeepStrictEqual(stored, persisted)) return false;
-            const ack = this.db.prepare("SELECT 1 FROM outbox WHERE message_id=? AND attempt_id=? AND state='ACKNOWLEDGED' AND claim_token IS NULL")
-              .get('outbox:' + attemptId, attemptId);
-            if (!ack) return false;
-            return this.db.prepare("UPDATE execution_attempts SET state='UNKNOWN' WHERE attempt_id=? AND state IN ('RUNNING','CANCELLING')").run(attemptId).changes === 1;
-          }).immediate();
-        } catch { return false; }
-        finally { dispose(); }
-      }, dispose
-    };
+      if (arguments.length !== 3 || !validScope(input) || typeof claimToken !== 'string'
+        || !/^[a-f0-9-]{36}$/i.test(claimToken) || !expected || Object.keys(expected).sort().join(',') !== 'cwd,principalHash'
+        || !validReceipt({ ...expected, threadId: 'fixture', turnId: 'fixture' }) || this.db.inTransaction) throw new Error('PROTECTED_RECEIPT_UNAVAILABLE');
+      const scope = { ...input }, expectedCwd = expected.cwd, expectedPrincipal = expected.principalHash;
+      diagnosticPhase = 'RECEIPT_PROOF';
+      const snapshot = this.proofSnapshot(scope), captured = this.envelope(scope);
+      if (!snapshot || !captured || snapshot.fields[5] !== 'sha256:' + createHash('sha256').update(captured).digest('hex')
+        || !sameTag(await this.tag(scope, snapshot.fields), snapshot.tag)) throw new Error('PROTECTED_RECEIPT_UNAVAILABLE');
+      diagnosticPhase = 'RECEIPT_RECHECK';
+      const verified = await this.confirmAndQueueOnce(scope, false, false, false, claimToken);
+      diagnosticPhase = 'RECEIPT_PAYLOAD';
+      const proposal = await this.store.readBound(scope, captured);
+      const preparedProject = verified.verifiedProject;
+      const observed = instant(this.clock());
+      if (!proposal?.fullReview || !isDeepStrictEqual(proposal, createH1ReviewedProposal(scope.proposalVersionId, proposal.fullReview)) ||
+          !preparedProject || observed === null) throw new Error('PROTECTED_RECEIPT_UNAVAILABLE');
+      const attemptId = snapshot.fields[10];
+      const aad = proofMessage(['receipt-v1', ...snapshot.fields, snapshot.tag]);
+      diagnosticPhase = 'RECEIPT_CODEC';
+      let codec: Awaited<ReturnType<ReservedPayloadService['receiptCodec']>>;
+      try { codec = await this.payloads.receiptCodec({ workspaceId: scope.workspaceId, projectId: scope.projectId, recordId: scope.proposalVersionId, kind: 'PROPOSAL' }); }
+      catch (error) { diagnostics.emit('failed', { phase: diagnosticPhase, ...protectedStartDiagnosticError(error) }); aad.fill(0); throw new Error('PROTECTED_RECEIPT_UNAVAILABLE'); }
+      let consumed = false, closed = false;
+      let persisted: ReceiptEnvelope | undefined;
+      const eraseKey = () => { consumed = true; aad.fill(0); codec.dispose(); };
+      const dispose = () => { closed = true; eraseKey(); };
+      const claimed = () => this.db.prepare(`SELECT 1 FROM protected_execution_bindings b
+        JOIN authorization_grants g ON g.grant_id=b.grant_id AND g.proposal_version_id=b.proposal_version_id
+          AND g.proposal_digest=b.envelope_digest AND g.actor_id='local-owner' AND g.status='CONSUMED'
+          AND g.idempotency_key=b.proposal_version_id AND g.actions_json=? AND g.issued_at=b.created_at AND g.expires_at=?
+        JOIN tasks t ON t.task_id=b.task_id AND t.workspace_id=b.workspace_id AND t.project_id=b.project_id
+          AND t.authorization_grant_id=b.grant_id AND t.proposal_version_id=b.proposal_version_id AND t.state='QUEUED'
+        JOIN work_items w ON w.work_item_id=b.work_item_id AND w.task_id=t.task_id AND w.agent_id=b.agent_id AND w.function_id=b.function_id AND w.state='WAITING'
+        JOIN execution_attempts a ON a.attempt_id=b.attempt_id AND a.work_item_id=w.work_item_id
+        JOIN outbox o ON o.attempt_id=a.attempt_id
+        WHERE b.workspace_id=? AND b.project_id=? AND b.proposal_version_id=?
+          AND a.attempt_id=? AND a.work_item_id=? AND a.request_id=? AND a.idempotency_key=? AND a.state='DISPATCH_PENDING'
+          AND o.message_id='outbox:'||a.attempt_id AND o.request_id=a.request_id AND o.idempotency_key=a.idempotency_key
+          AND o.payload_json=json_object('attempt_id',a.attempt_id)
+          AND o.message_type='start' AND o.state='DISPATCHING' AND o.claim_token=?`)
+        .get(JSON.stringify(proposal.actions), proposal.expiresAt, scope.workspaceId, scope.projectId, scope.proposalVersionId,
+          attemptId, snapshot.fields[9], snapshot.fields[12], scope.proposalVersionId, claimToken);
+      diagnosticPhase = 'RECEIPT_BINDING';
+      try {
+        if (this.db.inTransaction || this.envelope(scope) !== captured || !isDeepStrictEqual(this.proofSnapshot(scope), snapshot) ||
+            !isDeepStrictEqual(this.project(scope), preparedProject) || !claimed()) throw new Error('unavailable');
+      } catch (error) { diagnostics.emit('failed', { phase: diagnosticPhase, ...protectedStartDiagnosticError(error) }); dispose(); throw new Error('PROTECTED_RECEIPT_UNAVAILABLE'); }
+      return {
+        record: receipt => {
+          if (consumed || closed) return false;
+          let plain: Buffer | undefined;
+          try {
+            if (!validReceipt(receipt) || receipt.cwd !== expectedCwd || receipt.principalHash !== expectedPrincipal || this.db.inTransaction) return false;
+            plain = Buffer.from(JSON.stringify(receipt), 'utf8');
+            const sealed = codec.seal(plain, aad);
+            const success = this.db.transaction(() => {
+              if (this.envelope(scope) !== captured || !isDeepStrictEqual(this.proofSnapshot(scope), snapshot)) throw new Error('unavailable');
+              const actual = instant(this.clock());
+              const leaseId = snapshot.fields[11], token = Number(snapshot.fields[13]);
+              if (actual === null || !leaseId || !attemptId || !Number.isSafeInteger(token) || token <= 0) return false;
+              const matchingLease = this.db.prepare("SELECT 1 FROM resource_leases WHERE lease_id=? AND attempt_id=? AND fencing_token=? AND resource_key=? AND state='ACTIVE'")
+                .get(leaseId, attemptId, token, 'project:' + scope.projectId);
+              if (!matchingLease) return false;
+              const effective = new Date(Math.max(observed, actual)).toISOString();
+              const writable = new SqliteResourceLeaseRepository(this.db, () => effective).canWrite({ leaseId, attemptId, fencingToken: token });
+              if (!writable || actual < observed || !claimed() || !isDeepStrictEqual(this.project(scope), preparedProject) || !this.executable(proposal, effective)) return false;
+              const collision = this.db.prepare(`SELECT 1 FROM resource_leases WHERE resource_key IN (?, ?)
+                AND lease_id<>? AND state<>'RELEASED' LIMIT 1`).get('project:' + scope.projectId, 'worktree:' + scope.projectId, leaseId);
+              const highest = this.db.prepare('SELECT MAX(fencing_token) AS value FROM resource_leases WHERE resource_key IN (?, ?)')
+                .get('project:' + scope.projectId, 'worktree:' + scope.projectId) as { value: number | null };
+              if (collision || highest.value !== token) return false;
+              this.db.prepare('INSERT INTO protected_start_receipts VALUES (?, ?, ?, ?)').run(attemptId, sealed.nonce, sealed.ciphertext, sealed.authTag);
+              const ack = this.db.prepare("UPDATE outbox SET state='ACKNOWLEDGED',claim_token=NULL WHERE message_id=? AND state='DISPATCHING' AND claim_token=?")
+                .run('outbox:' + attemptId, claimToken);
+              const running = this.db.prepare("UPDATE execution_attempts SET state='RUNNING' WHERE attempt_id=? AND state='DISPATCH_PENDING'").run(attemptId);
+              if (ack.changes !== 1 || running.changes !== 1) throw new Error('unavailable');
+              return true;
+            }).immediate();
+            if (success) persisted = { nonce: sealed.nonce, ciphertext: sealed.ciphertext, auth_tag: sealed.authTag };
+            return success;
+          } catch { return false; }
+          finally { plain?.fill(0); eraseKey(); }
+        },
+        markUnknown: () => {
+          if (closed) return false;
+          try {
+            if (this.db.inTransaction) return false;
+            if (!persisted) return this.quarantineClaim(scope, claimToken);
+            return this.db.transaction(() => {
+              const stored = this.db.prepare('SELECT nonce,ciphertext,auth_tag FROM protected_start_receipts WHERE attempt_id=?').get(attemptId);
+              if (this.envelope(scope) !== captured || !isDeepStrictEqual(this.proofSnapshot(scope), snapshot)
+                || !isDeepStrictEqual(stored, persisted)) return false;
+              const ack = this.db.prepare("SELECT 1 FROM outbox WHERE message_id=? AND attempt_id=? AND state='ACKNOWLEDGED' AND claim_token IS NULL")
+                .get('outbox:' + attemptId, attemptId);
+              if (!ack) return false;
+              return this.db.prepare("UPDATE execution_attempts SET state='UNKNOWN' WHERE attempt_id=? AND state IN ('RUNNING','CANCELLING')").run(attemptId).changes === 1;
+            }).immediate();
+          } catch { return false; }
+          finally { dispose(); }
+        }, dispose
+      };
+    } catch (error) {
+      diagnostics.emit('failed', { phase: diagnosticPhase, ...protectedStartDiagnosticError(error) });
+      throw error;
+    }
   }
 
   /** Recovery quarantine is conservative uncertainty, never termination or dispatch authority. */
@@ -474,6 +487,8 @@ export class ProtectedProposalAuthority {
 
   private async confirmAndQueueOnce(scope: EncryptedProposalScope, allowCreate: boolean, claim = false, includeContext = false, claimedToken?: string,
     guard?: { drafts: LocalGoalDraft; draftId: string }): Promise<{ attemptId: string; claimToken?: string; context?: ClaimContext; verifiedProject?: ProjectSnapshot }> {
+    const diagnostics = protectedStartDiagnostics('authority');
+    let diagnosticPhase = 'AUTH_PROJECT';
     try {
       if (this.db.inTransaction) throw new Error('unavailable');
       const observed = instant(this.clock());
@@ -483,24 +498,32 @@ export class ProtectedProposalAuthority {
         await this.preserveObservedLease(scope, observed);
         throw new Error('unavailable');
       }
+      diagnosticPhase = 'AUTH_FINGERPRINT_INITIAL';
       let executable: Awaited<ReturnType<typeof fingerprintExecutable>>;
       try { executable = await fingerprintExecutable(project.executable_path); }
-      catch {
+      catch (error) {
+        diagnostics.emit('failed', { phase: diagnosticPhase, ...protectedStartDiagnosticError(error) });
         await this.preserveObservedLease(scope, observed);
         throw new Error('unavailable');
       }
+      diagnosticPhase = 'AUTH_ENVELOPE';
       const captured = this.envelope(scope);
       if (!captured) throw new Error('unavailable');
+      diagnosticPhase = 'AUTH_PAYLOAD';
       const proposal = await this.store.readBound(scope, captured);
       if (!proposal?.fullReview || !isDeepStrictEqual(proposal, createH1ReviewedProposal(scope.proposalVersionId, proposal.fullReview))
         || proposal.workspaceId !== scope.workspaceId || proposal.projectId !== scope.projectId) throw new Error('unavailable');
+      diagnosticPhase = 'AUTH_BASELINE';
       try {
-        if (await readProjectHeadAsync(project.canonical_path) !== proposal.baselineCommit
-          || !isDeepStrictEqual(await fingerprintExecutable(project.executable_path), executable)) throw new Error('unavailable');
-      } catch {
+        if (await readProjectHeadAsync(project.canonical_path) !== proposal.baselineCommit) throw new Error('unavailable');
+        diagnosticPhase = 'AUTH_FINGERPRINT_CURRENT';
+        if (!isDeepStrictEqual(await fingerprintExecutable(project.executable_path), executable)) throw new Error('unavailable');
+      } catch (error) {
+        diagnostics.emit('failed', { phase: diagnosticPhase, ...protectedStartDiagnosticError(error) });
         await this.preserveObservedLease(scope, observed);
         throw new Error('unavailable');
       }
+      diagnosticPhase = 'AUTH_CONTEXT';
       const executionIdentity = {
         projectPath: project.canonical_path, projectVersion: project.row_version,
         agentGeneration: project.agent_row_version, executablePath: project.executable_path,
@@ -514,6 +537,7 @@ export class ProtectedProposalAuthority {
       const fingerprint = 'sha256:' + createHash('sha256').update(captured).digest('hex');
       if (this.db.inTransaction) throw new Error('unavailable');
       let maxObserved = observed;
+      diagnosticPhase = 'AUTH_SNAPSHOT';
       let initial: { hasBinding: boolean; time: number; rolledBack: boolean };
       try { initial = this.db.transaction(() => {
         const transactionTime = this.clock();
@@ -523,18 +547,22 @@ export class ProtectedProposalAuthority {
           || !isDeepStrictEqual(this.project(scope), project)) throw new Error('unavailable');
         const hasBinding = !!this.db.prepare('SELECT 1 FROM protected_execution_bindings WHERE proposal_version_id=?').get(scope.proposalVersionId);
         return { hasBinding, time: Math.max(time, observed), rolledBack: time < observed };
-      }).immediate(); } catch {
+      }).immediate(); } catch (error) {
+        diagnostics.emit('failed', { phase: diagnosticPhase, ...protectedStartDiagnosticError(error) });
         await this.preserveObservedLease(scope, maxObserved);
         throw new Error('unavailable');
       }
       if (initial.hasBinding) {
+        diagnosticPhase = 'AUTH_BINDING';
         const snapshot = this.proofSnapshot(scope);
         if (!snapshot || snapshot.fields[5] !== fingerprint || snapshot.fields[6] !== contextDigest) {
           await this.preserveObservedLease(scope, initial.time);
           throw new Error('unavailable');
         }
+        diagnosticPhase = 'AUTH_TAG';
         const tag = await this.tag(scope, snapshot.fields);
         if (!sameTag(tag, snapshot.tag) || this.db.inTransaction) throw new Error('unavailable');
+        diagnosticPhase = 'AUTH_REPLAY';
         let replay: ExistingResult;
         try { replay = this.db.transaction(() => {
           const transactionTime = this.clock();
@@ -552,13 +580,16 @@ export class ProtectedProposalAuthority {
             const origin = this.#guardedDrafts.get(key);
             if (!origin || origin.drafts !== guard.drafts || origin.attemptId !== attemptId) throw new Error('unavailable');
           }
+          diagnosticPhase = 'AUTH_LEASE';
           const writable = new SqliteResourceLeaseRepository(this.db, () => effectiveTime).canWrite({ leaseId, attemptId, fencingToken: token });
           if (!writable || initial.rolledBack || time < initial.time || !this.executable(proposal, effectiveTime)) return { unavailable: true } as const;
+          diagnosticPhase = 'AUTH_CLAIM';
           let checked: ExistingResult;
           try { checked = this.existing(scope, fingerprint, contextDigest, proposal, claimedToken); }
-          catch { return { unavailable: true } as const; }
+          catch (error) { diagnostics.emit('failed', { phase: diagnosticPhase, ...protectedStartDiagnosticError(error) }); return { unavailable: true } as const; }
           if (guard && !LocalGoalDraft.prototype.matchesSnapshot.call(guard.drafts, guard.draftId, proposal)) throw new Error('unavailable');
           if ((!claim && !claimedToken) || !checked || 'unavailable' in checked) return checked;
+          diagnosticPhase = 'AUTH_LEASE_FENCE';
           const lease = this.db.prepare(`SELECT l.lease_id,l.fencing_token FROM protected_execution_bindings b
             JOIN resource_leases l ON l.lease_id=b.lease_id WHERE b.attempt_id=?`).get(checked.attemptId) as { lease_id: string; fencing_token: number } | undefined;
           if (!lease) throw new Error('unavailable');
@@ -582,13 +613,15 @@ export class ProtectedProposalAuthority {
             executableVersion: executionIdentity.executableVersion, executableSha256: executionIdentity.executableSha256
           }) : undefined;
           return { attemptId: checked.attemptId, claimToken, ...(context ? { context } : {}) };
-        }).immediate(); } catch {
+        }).immediate(); } catch (error) {
+          diagnostics.emit('failed', { phase: diagnosticPhase, ...protectedStartDiagnosticError(error) });
           await this.preserveObservedLease(scope, maxObserved);
           throw new Error('unavailable');
         }
         if (!replay || 'unavailable' in replay || replay.attemptId !== snapshot.fields[10]) throw new Error('unavailable');
         return replay;
       }
+      diagnosticPhase = 'AUTH_CONSENT';
       if (!allowCreate || initial.rolledBack || !this.executable(proposal, new Date(initial.time).toISOString())) throw new Error('unavailable');
       if (await presentProtectedConsent(review) !== true || await readProjectHeadAsync(project.canonical_path) !== proposal.baselineCommit
         || !isDeepStrictEqual(await fingerprintExecutable(project.executable_path), executable)) throw new Error('unavailable');
@@ -604,8 +637,10 @@ export class ProtectedProposalAuthority {
       const fields = [scope.workspaceId, scope.projectId, scope.proposalVersionId, proposal.agentId, proposal.functionId,
         fingerprint, contextDigest, ids.grant, ids.task, ids.work, ids.attempt, ids.lease, ids.request, String(latest.value + 1),
         'local-owner', scope.proposalVersionId, JSON.stringify(proposal.actions), now, now, proposal.expiresAt];
+      diagnosticPhase = 'AUTH_TAG';
       const approvalTag = await this.tag(scope, fields);
       if (this.db.inTransaction) throw new Error('unavailable');
+      diagnosticPhase = 'AUTH_COMMIT';
       const result = this.db.transaction((): Exclude<ExistingResult, null> => {
         const checkedAt = instant(this.clock());
         const committedTime = this.clock();
@@ -637,7 +672,10 @@ export class ProtectedProposalAuthority {
       }).immediate();
       if ('unavailable' in result) throw new Error('unavailable');
       return result;
-    } catch { throw new Error('PROTECTED_AUTHORITY_UNAVAILABLE'); }
+    } catch (error) {
+      diagnostics.emit('failed', { phase: diagnosticPhase, ...protectedStartDiagnosticError(error) });
+      throw new Error('PROTECTED_AUTHORITY_UNAVAILABLE');
+    }
   }
 
   /** Preserve only a MAC-authenticated existing Lease; this never grants dispatch. */

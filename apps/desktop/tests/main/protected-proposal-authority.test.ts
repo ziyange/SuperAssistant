@@ -24,6 +24,16 @@ vi.mock('../../src/main/protected-native-consent.js', () => ({ presentProtectedC
 vi.mock('../../src/main/async-project-baseline.js', () => ({ readProjectHeadAsync: vi.fn() }));
 vi.mock('../../src/main/local-goal-draft.js', () => ({ fingerprintExecutable: vi.fn() }));
 
+const authorityDiagnostics = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[] }));
+vi.mock('../../src/main/protected-start-diagnostics.js', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../src/main/protected-start-diagnostics.js')>();
+  return { ...actual, protectedStartDiagnostics: (component: string) => ({ enabled: true,
+    emit(event: string, fields?: unknown) {
+      authorityDiagnostics.rows.push({ component, event, ...(fields && typeof fields === 'object' ? fields : {}) });
+    }
+  }) };
+});
+
 const binaryIdentity = { hash: 'a'.repeat(64), dev: '1', ino: '2', size: '10', modified: '3', changed: '4' };
 beforeEach(() => { vi.mocked(fingerprintExecutable).mockResolvedValue(binaryIdentity); });
 
@@ -2289,4 +2299,49 @@ test('recovery race: Project paused after authentication starts prevents quarant
     expect(db.prepare('SELECT state FROM execution_attempts').get()).toEqual({ state: 'DISPATCH_PENDING' });
     expect(db.prepare('SELECT state,claim_token FROM outbox').get()).toEqual({ state: 'DISPATCHING', claim_token: claimToken });
   } finally { db.close(); }
+});
+
+
+test.each([
+  ['initial fingerprint', 'AUTH_FINGERPRINT_INITIAL'],
+  ['baseline', 'AUTH_BASELINE'],
+  ['second fingerprint', 'AUTH_FINGERPRINT_CURRENT'],
+  ['payload', 'AUTH_PAYLOAD'],
+  ['tag', 'AUTH_TAG'],
+  ['claim', 'AUTH_CLAIM'],
+  ['receipt proof', 'RECEIPT_PROOF'],
+  ['receipt codec', 'RECEIPT_CODEC']
+] as const)('authority diagnostic checkpoint: %s', async (kind, phase) => {
+  const { db, vault, authority, proposal } = await fixture();
+  const restore: (() => void)[] = [];
+  const tables = ['tasks', 'work_items', 'execution_attempts', 'outbox', 'authorization_grants',
+    'resource_leases', 'protected_start_receipts', 'protected_execution_bindings', 'protected_execution_context'];
+  const persisted = () => Object.fromEntries(tables.map(name => [name, db.prepare('SELECT * FROM ' + name).all()]));
+  try {
+    db.pragma('foreign_keys = ON');
+    expect(db.pragma('foreign_key_check')).toEqual([]);
+    bindProtected(db, proposal);
+    await confirm(authority, scope, async () => true, async () => 'a'.repeat(40));
+    const claim = await authority.claimQueuedContext(scope);
+    authorityDiagnostics.rows.length = 0;
+    if (kind === 'initial fingerprint') vi.mocked(fingerprintExecutable).mockRejectedValueOnce(Object.assign(new Error('DO_NOT_LOG_PRIVATE'), { code: 'ETIMEDOUT' }));
+    if (kind === 'baseline') vi.mocked(readProjectHeadAsync).mockResolvedValueOnce(null);
+    if (kind === 'second fingerprint') vi.mocked(fingerprintExecutable).mockResolvedValueOnce(binaryIdentity).mockResolvedValueOnce({ ...binaryIdentity, hash: 'b'.repeat(64) });
+    if (kind === 'payload') { const spy = vi.spyOn(vault, 'read').mockResolvedValueOnce(null); restore.push(() => spy.mockRestore()); }
+    if (kind === 'tag') { const spy = vi.spyOn(ReservedPayloadService.prototype, 'approvalTag').mockRejectedValueOnce(new Error('DO_NOT_LOG_PRIVATE')); restore.push(() => spy.mockRestore()); }
+    if (kind === 'claim') db.prepare("UPDATE outbox SET claim_token=? WHERE state='DISPATCHING'").run('00000000-0000-4000-8000-000000000000');
+    if (kind === 'receipt proof') { const spy = vi.spyOn(ReservedPayloadService.prototype, 'approvalTag').mockResolvedValueOnce('hmac-sha256:' + '0'.repeat(64)); restore.push(() => spy.mockRestore()); }
+    if (kind === 'receipt codec') { const spy = vi.spyOn(ReservedPayloadService.prototype, 'receiptCodec').mockRejectedValueOnce(new Error('DO_NOT_LOG_PRIVATE')); restore.push(() => spy.mockRestore()); }
+    const before = persisted();
+    if (kind.startsWith('receipt ')) {
+      await expect(authority.prepareReceipt(scope, claim.claimToken, { cwd: 'E:/fixture/worktree', principalHash: 'a'.repeat(64) }))
+        .rejects.toThrow('PROTECTED_RECEIPT_UNAVAILABLE');
+    } else expect(await authority.verifyClaimedContext(scope, claim.claimToken)).toBe(false);
+    expect(persisted()).toEqual(before);
+    const failures = authorityDiagnostics.rows.filter(row => row.component === 'authority' && row.event === 'failed');
+    expect(failures[0], 'fixed first-failure checkpoint is required').toMatchObject({ phase });
+    if (kind === 'initial fingerprint') expect(failures[0]).toMatchObject({ code: 'ETIMEDOUT' });
+    expect(JSON.stringify(failures)).not.toContain('DO_NOT_LOG_PRIVATE');
+    expect(db.pragma('foreign_keys', { simple: true })).toBe(1);
+  } finally { for (const undo of restore) undo(); db.close(); }
 });

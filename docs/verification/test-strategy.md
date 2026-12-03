@@ -147,3 +147,6 @@ Tests use temporary directories, disposable repositories, fake credentials, fake
 
 
 原42项目标41通过／1失败的目录rename前置EPERM及准备／RED失败均保留在同一DEV-881与原始输出。随后用户明确批准一次单文件确定性lstat身份变化注入及同42项再验证，结果42/42、零skip，原拒写／原日志不变和无新日志断言执行；不依赖Windows实际rename，不声称验证真实OS替换竞态。输出保留一条既有异步断言等待提示及workspace弃用提示：本地Vitest 3.2.4只在包装then方法置显式等待标记，测试await了finally返回的Promise，仍不作为零警告结果；未扩范围修改、重跑或启动完整门禁／CI。
+
+
+TASK-881的20路径修订新增九项故障注入，复用既有内存SQLite、合成Vault及指纹／基线／consent mock：覆盖初次与复核指纹、基线、载荷、MAC、claim、回执证明与codec，以及真实受控sink对固定检查点的准入和私有字段去敏。拒绝结果、原持久记录及外键保持是前置断言，诊断缺失必须形成有效RED。仅选择新增九项，各一次RED／GREEN，旧用例因筛选未运行必须独立标明；不以此替代原ACK、完整回归、Electron或CI。所有旧失败及轮次／MAX3保持，实际结果归同一DEV-881。

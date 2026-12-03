@@ -23,6 +23,8 @@ TASK-880仅Artifact读取及Owner守卫，其WAL未知／BLOCKED／第3轮MAX3�
 
 2026-12-03用户明确允许这次单点修正及剩余验证：仅移除新增模拟对象signalCode上的多余NodeJS.Signals类型断言，保留静态lint失败记录，复查静态检查，再执行尚未消耗的一次RED／一次GREEN。18路径不扩，原事件反例、close修正、断言、8192字符／45000ms及所有旧失败／BLOCKED／轮次／MAX3保持；不运行原ack／58项／完整门禁／CI，再有非预期结果即停。此授权不重置迭代或追加采证预算。
 
+2026-12-03用户明确批准20路径有界修订：原允许清单18→20，仅新增apps/desktop/src/main/protected-proposal-authority.ts及apps/desktop/tests/main/protected-proposal-authority.test.ts。复用现有默认关闭的受控诊断，在授权及回执准备原检查点记录固定phase与有限错误码；不改变授权判定、短路／await顺序、事务、返回／抛错或清理，不向IPC／数据库增加状态。仅新增9项确定性故障注入，用现有内存SQLite／合成Vault及既有指纹／基线／consent mock；一次RED组、一次集中实现、一次针对性只读安全审查及至多一次集中修正、一次GREEN组。受控诊断测试仍只为本次自有新目录准备私有DACL，不改系统或既有目录。原ACK、58项组合、完整门禁、CI及main合并预算均零；非预期失败即停。原失败、全部耗尽例外、BLOCKED、本Pack第1轮MAX3及TASK-871／872／880第3轮MAX3不变。本项只补首个失败分类，不证明原ACK根因或修复。
+
 ### 本次实施设计与步骤
 2026-12-03用户在具体修正提案后回答“批准 继续”，明确允许一次停止后的单文件夹具修正及同一42项目标再验证：仅将新增测试中的Windows目录rename前置改为lstat身份变化的确定性注入，保留拒写／原日志不变并增加禁止新日志检查。不改生产逻辑、旧断言、时限或skip；仅此一次，再失败即停，不运行原58项、完整门禁或CI，不追加审查。原41/42失败、BLOCKED和本Pack／TASK-871／872／880原轮次及MAX3保持；通过也只证明受控诊断，不清除原ack未知或main阻断。
 
@@ -79,6 +81,8 @@ main.ts正式codex:check在二进制一致时调用CodexAttemptRecovery.reconcil
 - apps/desktop/tests/main/protected-start-diagnostics.test.ts
 - docs/verification/test-strategy.md
 - apps/desktop/tests/main/protected-process-recovery.test.ts
+- apps/desktop/src/main/protected-proposal-authority.ts
+- apps/desktop/tests/main/protected-proposal-authority.test.ts
 
 ## Forbidden Files
 清单外应用／测试／迁移／依赖／配置／旧Task、冻结审计、用户八份资料及旧工作树。不得导入旧Buffer／loader／registerHooks／原生点击夹具修复，不增加skip、超时或放宽身份检查；不改生产发现执行、启动恢复、recordStart／markUnknown及取消事务，不调用真实Codex／凭据、DSH或新AppContainer探针，不更改系统设置。未通过完整门禁不得合并main。
@@ -141,3 +145,6 @@ BLOCKED — 第1轮，窄范围修复已实现并通过31项自身unit（零skip
 
 
 停止后获批单点夹具修正及剩余验证已执行：唯一RED在完整默认输出明确复现缺少AFTER_EXIT，最小改为close时取样后唯一GREEN为1通过、9项仅筛选未运行。原静态lint失败及采证脚本对截短JSON摘要的误分类均保留；同次原始默认报告核实真实预期RED，未重跑或放宽断言。桌面typecheck和受影响lint通过，545项其他应用输入／507项构建产物及61份资料保全。范围仍18路径，只完成stderr留存缺陷的定向验证；原ack根因未知、BLOCKED和旧轮次／MAX3保持，例外耗尽，不追加原ack／完整门禁／CI或main合并。详细结果及限制见[同一DEV-881](../development-log.md#记录-dev-881)。
+
+
+本次20路径失败分类修订已完成窄范围验证：九项有效RED后，一次集中实现、一次针对性安全审查0 Critical／0 Important／0 Minor、唯一GREEN九项全部通过；218项旧用例仅筛选未运行。类型检查、受影响lint及主进程编译通过，原判定、await／返回／SQL与持久记录保持；完整结果及限制见[同一DEV-881](../development-log.md#记录-dev-881)。原ACK未运行，根因未知，BLOCKED、原失败／轮次／MAX3及main条件不变；本次RED／GREEN／审查预算耗尽，不据此追加ACK、完整门禁或CI。
