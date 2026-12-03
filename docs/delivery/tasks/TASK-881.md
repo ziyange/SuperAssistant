@@ -11,6 +11,8 @@ TASK-880仅Artifact读取及Owner守卫，其WAL未知／BLOCKED／第3轮MAX3�
 
 2026-12-03停止后明确诊断例外：用户对原TASK-871 ack阻断回答“允许一次原阻断诊断”。临时精确路径为apps/desktop/src/main/fixture-protected-dispatch.ts及apps/desktop/tests/fixtures/protected-process-runner.mjs，仅记录固定阶段／耗时及I/O类型／字节数，正常用户上下文只运行一次原ack用例，随后恢复两份源码及对应构建产物；不改逻辑、断言、超时、Buffer／loader，不记录payload或密钥，不运行完整门禁或CI。原失败、状态及MAX3全部保留，偶然通过不算修复。此例外不是把旧阻断转入新任务修复或追加原任务正常轮次；本Pack保持BLOCKED。诊断日志放在本次独占TEMP根，避免原成功清理删除producer子目录时丢失证据。该例外现已耗尽，两源码及三项构建产物已按原SHA恢复，这两个临时路径已撤出普通允许清单，禁止以本Pack继续修改或重跑。
 
+2026-12-03用户另行明确批准一次原三文件组合诊断（当前58项、正常用户、单worker）。临时精确范围为fixture-protected-dispatch.ts、protected-process-runner.mjs、owned-execution-wrapper.mjs，采集固定阶段、耗时、I/O元数据和有限错误码；不改逻辑、断言、超时、Buffer／loader，不记录payload或密钥。此例外已执行一次并耗尽，三份源码及对应构建产物按SHA恢复，临时路径撤出普通允许清单；未运行完整门禁或CI，未复现不算修复。此前单项诊断耗尽记录保留，原TASK-871／872／880失败、阻断和第3轮MAX3保持，本Pack仍BLOCKED。
+
 ## Requirement IDs
 REQ-030, REQ-037, REQ-049, REQ-092, REQ-095, REQ-097, REQ-099
 SCN-RECOVERY-RECONCILE及SCN-ATTEMPT-IDENTITY的上游观察非终态证明子集。
@@ -89,3 +91,5 @@ BLOCKED — 第1轮，窄范围修复已实现并通过31项自身unit（零skip
 代码检查点934b2a3a8d9571a557d6b714b3ff178359e44588仅提交主目录.git中的独立codex/phase-007-recovery-observation分支，未推送。干净既有验证副本按顺序通过437文档、225份Pack、99REQ、五Schema、精确8路径／第1轮、34段冻结历史、Python69/69及空白检查；该治理成功不能替代未运行的完整应用门禁和CI。旧候选codex/phase-007-artifact-authority仍为91ac47b，main仍为8b9f710，61份资料保全；不改旧工作树。
 
 获批唯一ack诊断为1项通过、8项筛选未运行，不是完整测试通过；未复现原失败，根因仍未知。30条无payload元数据未截断，6次非空Native读取均为Buffer，仅证明本次成功路径；不推断旧失败原因。两份源码、三项构建产物以及全部544应用输入恢复为934b2a3字节，例外已耗尽。原正常回归54/55及TASK-871耗尽阻断、TASK-880 WAL未知均保留。本收尾只更新本Pack与同一DEV-881，应用／CI仍未验收，main未合并；不再执行旧ack、完整应用套件或CI。
+
+后续另获批的原三文件组合诊断为58/58、零skip，仅诊断一次，不是完整应用门禁或修复证明。实际文件顺序为通用恢复31项→受保护进程9项→发现18项，与原失败时受保护进程→发现→通用恢复不同，不据此推断顺序或预热是根因，也不调整顺序追加运行。ack为10605.712ms通过；12份日志175条、每份至多32条未触及256条上限，五份包装进程均到达App Server导入，30次非空Native读取均为Buffer，无失败／空读取或控制器失败阶段记录。此次未复现就绪前失败，原失败具体阶段及根因仍未知。三份源码、三项构建产物及544项应用输入均按原SHA恢复，61份资料保全；证据在本忽略目录ack-context-diagnostic。启动准备曾因目录创建命令参数错误而停止，Vitest未启动且无一次性标记；修正准备后仅执行上述一次组合。两个诊断例外均耗尽，普通8路径、第1轮BLOCKED及旧MAX3不变；不执行新诊断、完整套件、CI或main合并。
