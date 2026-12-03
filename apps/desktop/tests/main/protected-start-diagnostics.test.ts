@@ -1,7 +1,7 @@
 /* eslint-disable no-unused-vars -- controlled OS/Worker boundaries preserve the original callers. */
 import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
-import { chmodSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
   ctorError: false, acl: true, realAcl: false, aclCalls: 0, gitError: false, gitOutput: '',
   gitOptions: undefined as { timeout?: number } | undefined,
   writeError: false, shortWrite: false, openError: false, writes: 0,
-  loggerFd: -1, replacementFd: -1, fdReused: false,
+  loggerFd: -1, replacementFd: -1, fdReused: false, rootIdentityChanged: false, identityRoot: '',
   dispatchPhase: '', verified: 0, project: ''
 }));
 vi.mock('node:worker_threads', async importOriginal => {
@@ -47,6 +47,15 @@ vi.mock('node:child_process', async importOriginal => {
 vi.mock('node:fs', async importOriginal => {
   const actual = await importOriginal<typeof import('node:fs')>();
   return { ...actual,
+    lstatSync: vi.fn((path: string, options?: { bigint?: boolean }) => {
+      const stat = options?.bigint ? actual.lstatSync(path, { bigint: true }) : actual.lstatSync(path);
+      if (!state.rootIdentityChanged || String(path) !== state.identityRoot) return stat;
+      return new Proxy(stat, { get(target, property, receiver) {
+        if (property === 'ino') return typeof target.ino === 'bigint' ? target.ino + 1n : target.ino + 1;
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
+      } });
+    }),
     openSync: vi.fn((path: string, flags: string | number, mode?: number) => {
       if (state.openError && String(path).endsWith('.jsonl')) throw Object.assign(new Error('DO_NOT_LOG_OPEN'), { code: 'ENOSPC' });
       const fd = actual.openSync(path, flags, mode);
@@ -98,7 +107,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   vi.resetModules();
   Object.assign(state, { workers: [], ctorError: false, acl: true, realAcl: false, aclCalls: 0, gitError: false, gitOptions: undefined,
-    writeError: false, shortWrite: false, openError: false, writes: 0, loggerFd: -1, replacementFd: -1, fdReused: false, dispatchPhase: '', verified: 0 });
+    writeError: false, shortWrite: false, openError: false, writes: 0, loggerFd: -1, replacementFd: -1, fdReused: false, rootIdentityChanged: false, identityRoot: '', dispatchPhase: '', verified: 0 });
   const { setEnvironmentData } = await vi.importActual<typeof import('node:worker_threads')>('node:worker_threads');
   setEnvironmentData(key, undefined);
   root = join(parent, 'sa-task881-diagnostics-' + randomUUID().replaceAll('-', ''));
@@ -216,12 +225,15 @@ test.each(['open', 'write', 'short'] as const)('%s failure never propagates and 
   expect(() => log.emit('start')).not.toThrow(); expect(state.writes).toBe(writes);
 });
 test('root replacement stops writes through the old descriptor', async () => {
-  const log = (await diagnostic()).protectedStartDiagnostics('dispatch'); log.emit('start');
-  const retained = root + '-retained'; renameSync(root, retained); mkdirSync(root);
-  expect(() => log.emit('start')).not.toThrow();
-  const name = readdirSync(retained).find(value => value.endsWith('.jsonl')); expect(name).toBeDefined();
-  expect(readFileSync(join(retained, name!), 'utf8').trim().split('\n')).toHaveLength(1);
-  expect(files()).toEqual([]);
+  const d = await diagnostic(), log = d.protectedStartDiagnostics('dispatch'); log.emit('start');
+  const before = files(); expect(before).toHaveLength(1);
+  state.identityRoot = root; state.rootIdentityChanged = true;
+  try {
+    expect(() => log.emit('start')).not.toThrow(); expect(log.enabled).toBe(false);
+    expect(readFileSync(join(root, before[0]!), 'utf8').trim().split('\n')).toHaveLength(1);
+    const late = d.protectedStartDiagnostics('git-baseline'); late.emit('start');
+    expect(late.enabled).toBe(false); expect(files()).toEqual(before);
+  } finally { state.rootIdentityChanged = false; }
 });
 test.each(['emit','close'] as const)('FD reuse during %s preserves the replacement business descriptor', async mode => {
   const fs = await vi.importActual<typeof import('node:fs')>('node:fs');
