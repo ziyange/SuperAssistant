@@ -428,3 +428,9 @@ Function 错配夹具首次把两个相同名／版本目录放到同一 Agent�
 
 
 用户明确授权一次停止后受控采证，不改源码、正常用户只运行原ack一项；实际1项通过（12749.8721ms）、其余8项仅因筛选未运行，整次13.65秒，不称完整套件或修复。此前只读重建的执行身份摘要与原Attempt不可变context_digest完全相同，原Grant／Lease在夹具固定时钟下未过期；两者不排除瞬时故障。此次12份日志137条、每份最多33条／4138字节，六个预期组件均存在且未达容量上限；6个baseline及11个fingerprint Worker均返回有效结果并正常退出，11次Git校验成功，6次非空Native读取均为Buffer，无失败／拒绝／超时／非零退出事件。包装进程进入App Server导入，派发到原回执记录；随后按原测试强制终止，因此未完成的第7次read及无import_end不作为失败或完整退出证明。未复现原失败，根因仍未知，按授权立即停止，不追加运行或推测修复。主进程编译与现有507项构建产物字节一致，546项应用输入、61份资料及冻结审计保全；workspace弃用提示原样保留，不称零警告。证据在同一忽略目录controlled-ack-once（started.json、run.log、unit.json、analysis.json）及ack-existing-forensics；本次例外已耗尽，原失败、BLOCKED、本Pack第1轮MAX3和TASK-871／872／880第3轮MAX3保持。未运行原58项、完整门禁或CI，未推送或合并main。
+
+
+本次获批的18路径采证修正尚未进入RED：已应用仅新增进程内事件反例及可注入spawn接缝的RED准备补丁，原exit监听仍保持。桌面typecheck通过；受影响lint报告新增模拟对象的NodeJS.Signals类型断言触发no-undef（第179行），未通过。该工具命令随后读取配置使组合shell最终退出0，不据此把lint报绿；保留原输出与静态失败。按“任一非预期结果即停”冻结当前准备代码，新增RED／GREEN均零次、原ack零次，未调用真实子进程、Git项目、数据库或凭据，原8192字符／45000ms／断言／Buffer／loader不改。只在忽略目录stderr-close-proposal准备移除该多余类型断言的单点补丁，尚未应用或获停止后续行许可；其余新增反例、最小close修正与原一次RED／GREEN预算保持，未重置或消耗普通轮次。此为新增夹具静态错误，不是原ack复现或根因；整体BLOCKED及原失败／MAX3保持，不运行完整门禁或CI，不合并main。
+
+
+用户随后明确允许单点移除模拟对象signalCode的多余类型断言及剩余验证；静态lint失败记录原样保留，复查与最终桌面typecheck／受影响lint均通过。新增进程内事件反例唯一RED为1失败、9项仅筛选未运行（用例12.7332ms）：完整默认报告明确Expected含BEFORE_EXITAFTER_EXIT而Received只有BEFORE_EXIT，复现exit后close前stderr丢尾。忽略目录采证脚本因JSON失败摘要被Vitest截短而先误分类UNEXPECTED_STOP，该分类及原JSON／日志均保留；仅据同一次默认报告的精确Expected／Received核实并以SHA绑定派生记录，不重跑RED、不改断言或错误报告。唯一最小修正将失败文本取样从exit移到close，同用例唯一GREEN为1通过、9项筛选未运行（4.092ms，整次530ms）。测试仅用EventEmitter注入原本地produce helper，不启动真实执行子进程、Git项目、数据库或凭据；所有原调用者保留默认spawn，原九项、断言、8192字符尾限、45000ms及强制终止／清理路径保持。此次只改一份测试文件，另545项应用输入与507项构建产物SHA未变，61份资料及冻结审计保全。该确定性缺陷已修正并定向验证，但不能证明原失败曾丢尾或解释原ack启动失败；workspace弃用提示保留，不称完整门禁／零警告／main可合并。一次RED／一次GREEN预算已耗尽，不追加原ack、58项、完整门禁或CI，不追加审查；原失败、BLOCKED、本Pack第1轮MAX3及TASK-871／872／880第3轮MAX3保持。证据归同一忽略目录ack-existing-forensics/stderr-close-proposal，原静态失败、误分类及红绿原始输出分别保留。

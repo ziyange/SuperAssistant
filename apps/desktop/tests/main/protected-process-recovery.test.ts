@@ -2,7 +2,7 @@
 import { Buffer } from 'node:buffer';
 import { execFile, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { once } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -119,8 +119,8 @@ async function verifyStopped(pid: number): Promise<void> {
   throw new Error('Owned fixture descendant did not terminate within 15 seconds');
 }
 
-async function produce(folder: string, phase: string, keys: OwnedKey[]): Promise<Producer> {
-  const child = spawn(process.execPath, ['--experimental-loader', loader, runner, phase, folder], {
+async function produce(folder: string, phase: string, keys: OwnedKey[], spawnChild: typeof spawn = spawn): Promise<Producer> {
+  const child = spawnChild(process.execPath, ['--experimental-loader', loader, runner, phase, folder], {
     env: environment(), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true
   });
   const closed = once(child, 'close');
@@ -131,7 +131,7 @@ async function produce(folder: string, phase: string, keys: OwnedKey[]): Promise
     const manifest = await new Promise<Producer>((resolve, reject) => {
       timer = setTimeout(() => reject(new Error('Producer readiness timeout: ' + errors)), 45000);
       child.once('error', reject);
-      child.once('exit', () => reject(new Error('Producer exited before forced termination: ' + errors)));
+      child.once('close', () => reject(new Error('Producer exited before forced termination: ' + errors)));
       child.stdout.on('data', chunk => {
         output += String(chunk);
         if (output.length > 1048576) { reject(new Error('Producer output limit')); return; }
@@ -172,6 +172,21 @@ async function produce(folder: string, phase: string, keys: OwnedKey[]): Promise
     await closed;
   }
 }
+
+test('producer failure retains stderr arriving between exit and close', async () => {
+  const child = Object.assign(new EventEmitter(), {
+    stdout: new EventEmitter(), stderr: new EventEmitter(),
+    exitCode: null as number | null, signalCode: null,
+    kill: () => false
+  });
+  const pending = produce('unused', 'produce-ack', [], (() => child) as unknown as typeof spawn);
+  child.stderr.emit('data', Buffer.from('BEFORE_EXIT'));
+  child.exitCode = 1;
+  child.emit('exit', 1, null);
+  child.stderr.emit('data', Buffer.from('AFTER_EXIT'));
+  child.emit('close', 1, null);
+  await expect(pending).rejects.toThrow('Producer exited before forced termination: BEFORE_EXITAFTER_EXIT');
+});
 
 test.skipIf(process.platform !== 'win32').each(['claimed', 'ack', 'other-account', 'missing-key', 'tampered-approval', 'offline-claimed', 'closed-ack'] as const)(
   'fresh process recovery after forced producer termination: %s', async mode => {

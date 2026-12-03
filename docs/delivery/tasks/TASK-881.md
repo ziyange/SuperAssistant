@@ -19,6 +19,10 @@ TASK-880仅Artifact读取及Owner守卫，其WAL未知／BLOCKED／第3轮MAX3�
 
 2026-12-03用户明确回答“授权这一次受控采证”：停止后仅用已实现的受控诊断、正常用户上下文运行一次原ack用例，不改源码；其余8项明确为筛选未运行，不称完整套件。使用新建自有私有TEMP根及显式标记，启动前独占记次并核对源码／构建SHA。未复现或诊断不可用均停止，通过不算修复；不运行原58项、完整门禁或CI，不推送或合并main，不改断言、时限、Buffer、loader或外键。原失败、BLOCKED、所有已耗尽例外、本Pack第1轮MAX3及TASK-871／872／880第3轮MAX3保持。仅此一次采证授权，不含自动修复或续跑。
 
+2026-12-03用户明确授权本次采证缺陷修正：原Pack精确允许清单17→18，仅新增apps/desktop/tests/main/protected-process-recovery.test.ts；只为该文件的错误留存增加本地可注入spawn测试接缝及进程内事件反例，把失败文本取样从exit移到close。新增用例只用EventEmitter，不启动真实子进程、Git、数据库或凭据；一次RED须确为缺少AFTER_EXIT，再作唯一最小修正及同用例一次GREEN，非预期结果即停。其余9项均筛选不运行，不运行原ack、58项组合、完整门禁或CI，不追加独立审查。保留原8192字符尾限（此前提问中的“字节”以此更正）、45000ms、旧断言、Buffer／loader及产品行为；原失败、BLOCKED、原轮次与所有MAX3不变。本项只修采证文本完整性，不证明原ack根因或解锁main合并。
+
+2026-12-03用户明确允许这次单点修正及剩余验证：仅移除新增模拟对象signalCode上的多余NodeJS.Signals类型断言，保留静态lint失败记录，复查静态检查，再执行尚未消耗的一次RED／一次GREEN。18路径不扩，原事件反例、close修正、断言、8192字符／45000ms及所有旧失败／BLOCKED／轮次／MAX3保持；不运行原ack／58项／完整门禁／CI，再有非预期结果即停。此授权不重置迭代或追加采证预算。
+
 ### 本次实施设计与步骤
 2026-12-03用户在具体修正提案后回答“批准 继续”，明确允许一次停止后的单文件夹具修正及同一42项目标再验证：仅将新增测试中的Windows目录rename前置改为lstat身份变化的确定性注入，保留拒写／原日志不变并增加禁止新日志检查。不改生产逻辑、旧断言、时限或skip；仅此一次，再失败即停，不运行原58项、完整门禁或CI，不追加审查。原41/42失败、BLOCKED和本Pack／TASK-871／872／880原轮次及MAX3保持；通过也只证明受控诊断，不清除原ack未知或main阻断。
 
@@ -74,6 +78,7 @@ main.ts正式codex:check在二进制一致时调用CodexAttemptRecovery.reconcil
 - apps/desktop/src/main/protected-start-diagnostics.ts
 - apps/desktop/tests/main/protected-start-diagnostics.test.ts
 - docs/verification/test-strategy.md
+- apps/desktop/tests/main/protected-process-recovery.test.ts
 
 ## Forbidden Files
 清单外应用／测试／迁移／依赖／配置／旧Task、冻结审计、用户八份资料及旧工作树。不得导入旧Buffer／loader／registerHooks／原生点击夹具修复，不增加skip、超时或放宽身份检查；不改生产发现执行、启动恢复、recordStart／markUnknown及取消事务，不调用真实Codex／凭据、DSH或新AppContainer探针，不更改系统设置。未通过完整门禁不得合并main。
@@ -130,3 +135,9 @@ BLOCKED — 第1轮，窄范围修复已实现并通过31项自身unit（零skip
 
 
 本次唯一受控采证已执行并耗尽：原ack 1项通过（12749.8721ms）、8项仅筛选未运行；12份137条日志未复现失败，不能作为修复证明。源码与构建输入未变，61份资料及冻结审计保全；根因仍未知，立即停止，不追加测试、完整门禁或CI，不推送或合并main。原失败、BLOCKED及本Pack／TASK-871／872／880轮次与MAX3保持。详细证据与限制统一见[同一DEV-881](../development-log.md#记录-dev-881)，本机原始输出在忽略目录controlled-ack-once。
+
+
+本次18路径修订在RED准备阶段停止：桌面类型检查通过，新增模拟对象NodeJS.Signals类型断言触发lint no-undef，尚未运行一次RED或GREEN。原exit监听及45000ms／8192字符尾限未改；停止后仅准备移除该多余类型断言的提案，未应用，不追加执行。详细真实失败归[同一DEV-881](../development-log.md#记录-dev-881)。原ack未知、BLOCKED及所有旧失败／轮次／MAX3保持，未运行原ack、完整门禁或CI，main未合并。
+
+
+停止后获批单点夹具修正及剩余验证已执行：唯一RED在完整默认输出明确复现缺少AFTER_EXIT，最小改为close时取样后唯一GREEN为1通过、9项仅筛选未运行。原静态lint失败及采证脚本对截短JSON摘要的误分类均保留；同次原始默认报告核实真实预期RED，未重跑或放宽断言。桌面typecheck和受影响lint通过，545项其他应用输入／507项构建产物及61份资料保全。范围仍18路径，只完成stderr留存缺陷的定向验证；原ack根因未知、BLOCKED和旧轮次／MAX3保持，例外耗尽，不追加原ack／完整门禁／CI或main合并。详细结果及限制见[同一DEV-881](../development-log.md#记录-dev-881)。
