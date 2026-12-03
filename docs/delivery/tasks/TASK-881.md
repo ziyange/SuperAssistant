@@ -13,6 +13,8 @@ TASK-880仅Artifact读取及Owner守卫，其WAL未知／BLOCKED／第3轮MAX3�
 
 2026-12-03用户另行明确批准一次原三文件组合诊断（当前58项、正常用户、单worker）。临时精确范围为fixture-protected-dispatch.ts、protected-process-runner.mjs、owned-execution-wrapper.mjs，采集固定阶段、耗时、I/O元数据和有限错误码；不改逻辑、断言、超时、Buffer／loader，不记录payload或密钥。此例外已执行一次并耗尽，三份源码及对应构建产物按SHA恢复，临时路径撤出普通允许清单；未运行完整门禁或CI，未复现不算修复。此前单项诊断耗尽记录保留，原TASK-871／872／880失败、阻断和第3轮MAX3保持，本Pack仍BLOCKED。
 
+2026-12-03用户明确批准本次六文件有界采证：fixture-protected-dispatch.ts、async-project-baseline.ts、local-goal-draft.ts、project-git-baseline.ts（均在apps/desktop/src/main）、apps/desktop/tests/fixtures/protected-process-runner.mjs及apps/desktop/tests/native/owned-execution-wrapper.mjs，仅补采Git退出原因、Worker的message／error／exit／timeout与既有派发／I/O／包装进程元数据；正常用户、单worker，只运行一次当前58项原三文件组合。此停止后例外已耗尽，六源码及12项对应构建产物按SHA恢复，六路径撤出普通允许清单；不改逻辑、断言、超时、Buffer／loader，不记录payload或密钥，未运行完整门禁或CI。未复现就停止，不把通过当修复；此前两次例外及原失败保留，本Pack第1轮BLOCKED、原TASK-871／872／880阻断和第3轮MAX3保持。
+
 ## Requirement IDs
 REQ-030, REQ-037, REQ-049, REQ-092, REQ-095, REQ-097, REQ-099
 SCN-RECOVERY-RECONCILE及SCN-ATTEMPT-IDENTITY的上游观察非终态证明子集。
@@ -93,3 +95,7 @@ BLOCKED — 第1轮，窄范围修复已实现并通过31项自身unit（零skip
 获批唯一ack诊断为1项通过、8项筛选未运行，不是完整测试通过；未复现原失败，根因仍未知。30条无payload元数据未截断，6次非空Native读取均为Buffer，仅证明本次成功路径；不推断旧失败原因。两份源码、三项构建产物以及全部544应用输入恢复为934b2a3字节，例外已耗尽。原正常回归54/55及TASK-871耗尽阻断、TASK-880 WAL未知均保留。本收尾只更新本Pack与同一DEV-881，应用／CI仍未验收，main未合并；不再执行旧ack、完整应用套件或CI。
 
 后续另获批的原三文件组合诊断为58/58、零skip，仅诊断一次，不是完整应用门禁或修复证明。实际文件顺序为通用恢复31项→受保护进程9项→发现18项，与原失败时受保护进程→发现→通用恢复不同，不据此推断顺序或预热是根因，也不调整顺序追加运行。ack为10605.712ms通过；12份日志175条、每份至多32条未触及256条上限，五份包装进程均到达App Server导入，30次非空Native读取均为Buffer，无失败／空读取或控制器失败阶段记录。此次未复现就绪前失败，原失败具体阶段及根因仍未知。三份源码、三项构建产物及544项应用输入均按原SHA恢复，61份资料保全；证据在本忽略目录ack-context-diagnostic。启动准备曾因目录创建命令参数错误而停止，Vitest未启动且无一次性标记；修正准备后仅执行上述一次组合。两个诊断例外均耗尽，普通8路径、第1轮BLOCKED及旧MAX3不变；不执行新诊断、完整套件、CI或main合并。
+
+现有失败现场的只读取证区分了不同表现：本次原失败WAL的62帧／13次提交包含UNKNOWN及RECONCILING隔离，旧TASK-871保留现场56帧／12次提交仍为DISPATCH_PENDING及DISPATCHING，均无开始回执、Lease ACTIVE。WAL头及所有帧校验有效，重建提交镜像的integrity／FK有效，原文件读取前后SHA不变；旧ack自身为45465.4783ms就绪超时，134.98秒为两文件整次运行时长，不改写旧记录。当前失败为producer错误退出，不能据共同就绪症状断定同一根因；Git／Worker／派发各层已归一化原错误，缺少失败阶段及退出／超时分类。证据见忽略目录ack-existing-forensics。
+
+本次六文件例外仅执行一次：58/58零skip，ack为11272.8053ms，整次95.86秒；实际顺序受保护进程9项→通用恢复31项→发现18项。104份日志764条、每份至多33条，未触及96／256条上限，101次Worker创建／消息／退出均记录，61次Git调用均返回有效基线，30次非空及2次空Native读取均为Buffer，无失败／拒绝／超时／空指针或非零Worker退出事件。仅为成功路径证据，未复现原ack失败，根因仍未知；按用户停止条件不再追加运行或修复。六源码、12项产物和544项应用输入按原SHA恢复，61份资料保全、冻结审计未变；采证与恢复证据见忽略目录ack-worker-diagnostic，授权及补丁见ack-worker-proposal。本例外已耗尽并撤出六临时路径，普通8路径、第1轮BLOCKED及旧第3轮MAX3保持；完整门禁和CI未运行，main未合并。
