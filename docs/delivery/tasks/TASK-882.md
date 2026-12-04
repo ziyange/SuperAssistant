@@ -71,4 +71,7 @@ createVersionProbe启动后若stdout缺失，不直接遗留已启动子进程�
 版本探针最小修复、确定性反例、实际检查和同一中文结果；原61份资料与冻结审计保全。
 
 ## Current Gate
-REQUEST_CHANGES — 第1轮唯一完整应用门禁已通过，打包下载最终完成，444文件启动／篡改拒绝／清理及原生检查成功，输入SHA不变。第1轮治理在文档438／Pack226／99REQ／5份Schema／范围／34段历史／69测试通过后，最后空白项退出2；20f09f4未推送，真实失败保留。第2轮已仅将DEV-882新增段12处CRLF规范为LF，原文档此前字节、应用输入及Git配置保持；严格空白定向检查通过，现待本轮唯一顺序治理及首次实际CI。成果统一归[DEV-882](../development-log.md#记录-dev-882)，不重跑完整应用门禁；旧阻断及全部MAX3保持，main未合并。
+BLOCKED — 第2轮唯一顺序治理已通过，首轮末项空白退出2及已定位的12处CRLF原样保留；完整应用输入SHA不变，未重跑本地应用门禁。首次实际候选319f412a6de82682be4d14e8e755d1a209bfd1e3的三个job检出SHA已核对：[治理](https://github.com/ziyange/SuperAssistant/actions/runs/47308077861)success、[应用与PG16](https://github.com/ziyange/SuperAssistant/actions/runs/47308077847)中PG16 13/13零skip成功，但Windows unit失败并停止。未修改的reserved-payload-service.test.ts:415“two reopened SQLite connections recover the same record without extra key writes”耗时5928ms超过原5000ms；整次205文件为204通过／1失败，1812通过／1失败／9原延期（共1822）。本次版本探针22/22通过；远端unit严格摘要、必需凭据集成汇总及contract均因unit退出1未执行，不按完整绿报告。远端build／444文件打包／原生检查／Electron20/20／lint／typecheck通过只属局部证据；本地同一持久恢复用例125.5751ms通过不覆盖失败。原日志无初始化／恢复／清理分段，具体慢点未知，不认定锁、磁盘、反病毒或版本探针导致；该文件与相关服务／数据库开库源码相对此任务基线未变。已停止，无修正、额外测试／CI或自动第3轮；完整旧失败／MAX3及main不变。详细结果归[同一DEV-882](../development-log.md#记录-dev-882)，原始证据在ci-result.json及ci-windows-log.json。
+
+### 停止后待批准的精确采证方案（尚未授权／应用）
+允许清单5→6，仅增加apps/desktop/tests/main/reserved-payload-service.test.ts，临时给原失败用例加入13个固定阶段的即时elapsed／delta计时；最多20条固定前缀JSON，只含阶段／毫秒，不含路径、SQL、payload、密钥或账户。只在本仓库、本候选分支、首次CI attempt启用，写出失败不改变原测试；保留全部旧断言、5000ms、数据库／服务及清理顺序。静态准备后只触发一次现有CI收集同环境数据，本地不重复运行该用例／完整门禁，不重跑CI；偶然通过不算修复，未复现亦停止，采后按原测试文件SHA恢复，不自动进入第3轮修复或触发第二次CI。原第2轮BLOCKED／MAX3及旧Task上限不变。现行“再有非预期失败即停止，不自动追加第3轮”及5路径限制仍有效，此段不是授权。可审查的未应用补丁及原SHA在忽略目录recovery-timing-proposal/proposed.patch、proposal.json；main不合并。
