@@ -1,10 +1,11 @@
 /* eslint-disable no-unused-vars -- controlled OS/Worker boundaries preserve the original callers. */
 import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
-import { chmodSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import process from 'node:process';
-import { fileURLToPath, URL } from 'node:url';
+import { URL } from 'node:url';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
@@ -81,9 +82,34 @@ vi.mock('../../src/main/worktree-service.js', () => ({ GitWorktreeService: class
 } }));
 
 const key = 'super-assistant:protected-start-diagnostics:v1';
-const evidence = fileURLToPath(new URL('../../../../.superpowers/task881-evidence/', import.meta.url));
-const parent = join(evidence, 'persistent-diagnostics-fixture-' + randomUUID());
-let parentIdentity: { dev: bigint; ino: bigint };
+const temporaryBase = realpathSync(tmpdir());
+function fixtureDirectory(base = temporaryBase, allocate: (prefix: string) => string = mkdtempSync) {
+  const canonicalBase = realpathSync(base);
+  let owned: { path: string; dev: bigint; ino: bigint } | undefined;
+  return {
+    create() {
+      if (owned) throw new Error('Preserve uncertain fixture ownership');
+      const path = allocate(join(canonicalBase, 'persistent-diagnostics-fixture-'));
+      const identity = lstatSync(path, { bigint: true });
+      if (!identity.isDirectory() || identity.isSymbolicLink() || realpathSync(path) !== resolve(path)
+          || dirname(realpathSync(path)) !== canonicalBase) throw new Error('Preserve uncertain fixture ownership');
+      owned = { path, dev: identity.dev, ino: identity.ino };
+      return path;
+    },
+    cleanup() {
+      if (!owned) return;
+      const { path, dev, ino } = owned;
+      const current = lstatSync(path, { bigint: true });
+      if (!current.isDirectory() || current.isSymbolicLink() || current.dev !== dev || current.ino !== ino
+          || realpathSync(path) !== resolve(path) || dirname(realpathSync(path)) !== canonicalBase
+          || realpathSync(base) !== canonicalBase) throw new Error('Preserve uncertain fixture ownership');
+      rmSync(path, { recursive: true });
+      owned = undefined;
+    }
+  };
+}
+const fixture = fixtureDirectory();
+let parent: string;
 let root: string;
 const ownedWorkers: import('node:worker_threads').Worker[] = [];
 const head = 'a'.repeat(40);
@@ -96,8 +122,7 @@ function rows(): Row[] {
 async function diagnostic() { return import('../../src/main/protected-start-diagnostics.js'); }
 
 beforeAll(async () => {
-  mkdirSync(parent, { mode: 0o700 });
-  parentIdentity = lstatSync(parent, { bigint: true });
+  parent = fixture.create();
   if (process.platform === 'win32') {
     const { execFileSync } = await vi.importActual<typeof import('node:child_process')>('node:child_process');
     const script = "$ErrorActionPreference='Stop';[Console]::InputEncoding=[Text.UTF8Encoding]::new($false);$p=[Console]::In.ReadToEnd();$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User;$old=[IO.Directory]::GetAccessControl($p);if($old.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $sid.Value){throw 'Fixture owner mismatch'};$a=New-Object Security.AccessControl.DirectorySecurity;$a.SetAccessRuleProtection($true,$false);foreach($id in @($sid.Value,'S-1-5-18','S-1-5-32-544')){$s=New-Object Security.Principal.SecurityIdentifier($id);$r=New-Object Security.AccessControl.FileSystemAccessRule($s,'FullControl','ContainerInherit,ObjectInherit','None','Allow');$a.AddAccessRule($r)};[IO.Directory]::SetAccessControl($p,$a)";
@@ -125,11 +150,54 @@ afterEach(async () => {
   setEnvironmentData(key, undefined);
   vi.useRealTimers(); vi.unstubAllEnvs();
 });
-afterAll(() => {
-  const current = lstatSync(parent, { bigint: true });
-  if (current.isSymbolicLink() || current.dev !== parentIdentity.dev || current.ino !== parentIdentity.ino
-      || realpathSync(parent) !== resolve(parent) || dirname(realpathSync(parent)) !== realpathSync(evidence)) throw new Error('Preserve uncertain fixture ownership');
-  rmSync(parent, { recursive: true });
+afterAll(() => fixture.cleanup());
+
+test('fixture lifecycle: default allocation is independent of repository evidence directories', () => {
+  const directory = fixtureDirectory();
+  const path = directory.create();
+  try { expect(dirname(realpathSync(path))).toBe(temporaryBase); }
+  finally { directory.cleanup(); }
+});
+test('fixture lifecycle: allocation failure keeps the original error and cleanup is harmless', () => {
+  const error = Object.assign(new Error('FIXTURE_CREATE_FAILED'), { code: 'ENOENT' });
+  const directory = fixtureDirectory(root, () => { throw error; });
+  expect(() => directory.create()).toThrow(error);
+  expect(() => directory.cleanup()).not.toThrow();
+});
+test('fixture lifecycle: initialization failure only removes the owned directory', () => {
+  const sentinel = join(root, 'unrelated'); writeFileSync(sentinel, 'preserve');
+  const directory = fixtureDirectory(root);
+  const path = directory.create();
+  const error = new Error('FIXTURE_INITIALIZATION_FAILED');
+  expect(() => { try { throw error; } finally { directory.cleanup(); } }).toThrow(error);
+  expect(readdirSync(root)).not.toContain(path.split(/[\\/]/).at(-1));
+  expect(readFileSync(sentinel, 'utf8')).toBe('preserve');
+});
+test('fixture lifecycle: changed identity is retained instead of recursively removed', () => {
+  const directory = fixtureDirectory(root);
+  const path = directory.create();
+  state.rootIdentityChanged = true; state.identityRoot = path;
+  try {
+    expect(() => directory.cleanup()).toThrow('Preserve uncertain fixture ownership');
+    expect(lstatSync(path).isDirectory()).toBe(true);
+  } finally { state.rootIdentityChanged = false; directory.cleanup(); }
+});
+test('fixture lifecycle: separate owners get distinct exclusive directories', () => {
+  const first = fixtureDirectory(root); const second = fixtureDirectory(root);
+  const a = first.create(); const b = second.create();
+  try {
+    expect(a).not.toBe(b);
+    writeFileSync(join(a, 'owned'), 'first');
+    first.cleanup();
+    expect(lstatSync(b).isDirectory()).toBe(true);
+  } finally { second.cleanup(); }
+});
+test('fixture lifecycle: an unverified non-directory is preserved on initialization failure', () => {
+  const path = join(root, 'unrelated-file'); writeFileSync(path, 'preserve');
+  const directory = fixtureDirectory(root, () => path);
+  expect(() => directory.create()).toThrow('Preserve uncertain fixture ownership');
+  expect(() => directory.cleanup()).not.toThrow();
+  expect(readFileSync(path, 'utf8')).toBe('preserve');
 });
 
 test('ordinary TEMP creates no logger file and does not query permissions', async () => {
