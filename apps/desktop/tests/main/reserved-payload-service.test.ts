@@ -413,51 +413,26 @@ test('concurrent recoveries authenticate and link the same payload idempotently'
   } finally { vi.restoreAllMocks(); db.close(); }
 });
 test('two reopened SQLite connections recover the same record without extra key writes', async () => {
-  const started = globalThis.performance.now();
-  let previous = started, count = 0;
-  const checkpoint = (phase: string) => {
-    if (process.env.CI !== 'true' || process.env.GITHUB_REPOSITORY !== 'ziyange/SuperAssistant'
-      || process.env.GITHUB_REF !== 'refs/heads/codex/phase-007-recovery-observation'
-      || process.env.GITHUB_RUN_ATTEMPT !== '1' || count++ >= 20) return;
-    const now = globalThis.performance.now();
-    try { process.stderr.write('TASK882_RECOVERY_PHASE ' + JSON.stringify({ phase,
-      elapsedMs: Math.round(now - started), deltaMs: Math.round(now - previous) }) + '\n'); } catch { /* Diagnostic output never changes test behavior. */ }
-    previous = now;
-  };
-  checkpoint('begin');
   const folder = mkdtempSync(join(tmpdir(), 'sa-recover-'));
   const path = join(folder, 'control.sqlite');
-  checkpoint('temporary-root-created');
   const first = createFoundationDatabase(path);
-  checkpoint('persistent-open-finished');
   let second: Database.Database | undefined;
   const vault = new TestVault();
   try {
     applyMigrations(first);
-    checkpoint('migration-recheck-finished');
     first.prepare("INSERT INTO workspaces VALUES ('w','local-owner','Local','ACTIVE','2026','2026',1)").run();
     first.prepare("INSERT INTO projects VALUES ('p','w','P','E:/fixture','e:/fixture','ACTIVE',NULL,1,'2026','2026',1)").run();
-    checkpoint('seed-finished');
     const journal = new ProtectedKeyReservations(first); const creator = new ReservedPayloadService(first, journal, vault);
     vi.spyOn(journal, 'markLinked').mockImplementation(() => { throw new Error('simulated interruption'); });
     await expect(creator.create(scope, 'text')).rejects.toThrow();
-    checkpoint('payload-creation-finished');
     vi.restoreAllMocks();
     second = new Database(path);
-    checkpoint('second-open-finished');
     const recovery1 = new ReservedPayloadService(first, new ProtectedKeyReservations(first), vault);
     const recovery2 = new ReservedPayloadService(second, new ProtectedKeyReservations(second), vault);
     expect(await Promise.all([recovery1.reconcile(scope), recovery2.reconcile(scope)])).toEqual(['LINKED', 'LINKED']);
-    checkpoint('concurrent-recovery-finished');
     expect(await recovery2.read(scope)).toBe('text');
     expect(vault.writes).toBe(1);
-    checkpoint('read-and-assertions-finished');
-  } finally {
-    checkpoint('cleanup-started');
-    vi.restoreAllMocks(); second?.close(); checkpoint('second-close-finished');
-    first.close(); checkpoint('first-close-finished');
-    rmSync(folder, { recursive: true, force: true }); checkpoint('directory-cleanup-finished');
-  }
+  } finally { vi.restoreAllMocks(); second?.close(); first.close(); rmSync(folder, { recursive: true, force: true }); }
 });
 test('two worker connections contend to authenticate and recover one committed payload', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'sa-recovery-workers-'));

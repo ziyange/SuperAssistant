@@ -74,7 +74,10 @@ createVersionProbe启动后若stdout缺失，不直接遗留已启动子进程�
 版本探针最小修复、确定性反例、实际检查和同一中文结果；原61份资料与冻结审计保全。
 
 ## Current Gate
+BLOCKED — 本次已批准的单次CI计时采证完成且未复现原5928ms超时，例外已耗尽，不自动进入第3轮。诊断提交fcd91b370282d585cdfddf98c0535ff41f09d893的[应用／PG16 CI](https://github.com/ziyange/SuperAssistant/actions/runs/47313487728)及[治理CI](https://github.com/ziyange/SuperAssistant/actions/runs/47313487768)三个job均completed／success，检出SHA已逐一核对；伴随结果不用于修复验收。13阶段齐全、无重复／截断，捕获函数体总164ms，持久库初始化区间126ms、双连接恢复区间3ms、首连接关闭18ms、目录清理2ms；该164ms不是默认Vitest报告未提供的单项duration。原用例所在文件28项全过，unit1813通过加原9延期（总1822）、contract50/50、PG16 13/13零skip，仍不能解释原5000ms门限下5928ms慢点。静态AST证明原断言／await／清理不变，本地业务测试及完整门禁运行0次，诊断CI仅1次且无重跑。采后测试文件已按原SHA256 3fba76e177581a548d0ea3392861e55709130c796be001cb7ed8ccdcab16df83逐字节恢复，所有应用输入与本次采证前一致；原第2轮BLOCKED／MAX3、原ACK／WAL未知、319f412真实失败和全部旧阻断保留。原始阶段／job日志、ci-analysis.json及restore.json在recovery-timing-capture，结论归[同一DEV-882](../development-log.md#记录-dev-882)。未追加采集／产品修复，恢复和结果仅本地提交，不再触发CI，main未合并。
+
+### 原第2轮实际CI失败（保留）
 BLOCKED — 第2轮唯一顺序治理已通过，首轮末项空白退出2及已定位的12处CRLF原样保留；完整应用输入SHA不变，未重跑本地应用门禁。首次实际候选319f412a6de82682be4d14e8e755d1a209bfd1e3的三个job检出SHA已核对：[治理](https://github.com/ziyange/SuperAssistant/actions/runs/47308077861)success、[应用与PG16](https://github.com/ziyange/SuperAssistant/actions/runs/47308077847)中PG16 13/13零skip成功，但Windows unit失败并停止。未修改的reserved-payload-service.test.ts:415“two reopened SQLite connections recover the same record without extra key writes”耗时5928ms超过原5000ms；整次205文件为204通过／1失败，1812通过／1失败／9原延期（共1822）。本次版本探针22/22通过；远端unit严格摘要、必需凭据集成汇总及contract均因unit退出1未执行，不按完整绿报告。远端build／444文件打包／原生检查／Electron20/20／lint／typecheck通过只属局部证据；本地同一持久恢复用例125.5751ms通过不覆盖失败。原日志无初始化／恢复／清理分段，具体慢点未知，不认定锁、磁盘、反病毒或版本探针导致；该文件与相关服务／数据库开库源码相对此任务基线未变。已停止，无修正、额外测试／CI或自动第3轮；完整旧失败／MAX3及main不变。详细结果归[同一DEV-882](../development-log.md#记录-dev-882)，原始证据在ci-result.json及ci-windows-log.json。
 
-### 已批准的单次CI计时采证（待执行）
-用户已明确批准上述精确方案，现行允许范围为6路径；原第2轮BLOCKED／MAX3仍有效，授权仅为一次停止后采证，不是自动第3轮修复。原始提案及批准时的文件／补丁SHA保留于忽略目录recovery-timing-proposal/proposed.patch、proposal.json，实际准备与结果使用独立recovery-timing-capture目录，不覆盖原始提案。该提案文件内NOT_AUTHORIZED是批准前快照，当前执行权来自本Pack所记录的用户批准；采后必须按SHA恢复，main不合并。
+### 已批准的单次CI计时采证（已执行并耗尽）
+用户明确批准的例外已执行一次并按SHA恢复，现行6路径只保留本次临时采证及恢复的历史精确范围，不授权继续编辑该文件或再次运行。原第2轮BLOCKED／MAX3仍有效，不是自动第3轮修复。原始提案及批准时文件／补丁SHA保留于recovery-timing-proposal，实际准备、唯一CI结果及恢复在独立recovery-timing-capture目录，不覆盖旧提案；其中NOT_AUTHORIZED只属批准前快照。所有旧失败／上限保留，不合并main。
