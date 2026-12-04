@@ -9,6 +9,8 @@ user_confirmed: true
 
 第2轮有界纠正：第1轮完整应用门禁通过，治理在最后空白项退出2，已停止且未推送。已证明新增DEV-882尾段显式字节追加12处CRLF，主仓库core.whitespace=cr-at-eol接受回车，干净副本默认规则拒绝；文件／提交并无CRCRLF，不把日志呈现当作文件双回车。沿用户已授权范围内普通修复，保持5路径、MAX3及全部旧任务上限，仅规范本记录新增段为LF并写回真实失败／结果；原文档此前字节、应用／测试及Git配置不变。第2轮只运行一次完整顺序治理及尚未消耗的首次实际CI，不重跑已通过的完整应用门禁，不新增审查或原ACK采证；再有非预期失败即停止，不自动追加第3轮。此次为原允许范围内格式缺陷修正，不扩大范围或解除旧阻断。
 
+2026-12-04停止后单次采证例外：用户对已准备的精确CI阶段计时方案明确回答“批准”。允许清单5→6，仅新增apps/desktop/tests/main/reserved-payload-service.test.ts；按原文件SHA及补丁SHA复核后临时应用13阶段即时计时，静态准备后执行一次现有CI，采后按原SHA恢复源文件。最多20条固定阶段／elapsed／delta数字，只在本仓库、本候选分支、首次CI attempt输出，不记录路径／SQL／payload／密钥或账户；保留原断言、5000ms、Vault合成接口、数据库与清理顺序。运行预算为本地业务测试0、完整本地门禁0、首次诊断CI1、CI重跑0、产品修复0；同工作流的其他job／测试仅作伴随结果，不当作修复验收。未复现或采集不全均停止，通过不算根因证明；原第2轮BLOCKED／MAX3、首轮空白失败、319f412实际CI失败及全部旧Task阻断／MAX3保留，不自动进入第3轮。恢复及事实回填仅本地提交，不触发第二次CI，不合并main。
+
 ## Requirement IDs
 REQ-015, REQ-028, REQ-030, REQ-092, REQ-095, REQ-099
 SCN-CODEX-STDIO及SCN-CANCEL-TERMINATE的版本探针错误清理子集；不是执行取消／Lease验收。
@@ -39,6 +41,7 @@ createVersionProbe启动后若stdout缺失，不直接遗留已启动子进程�
 - docs/adapters/codex.md
 - apps/desktop/src/main/codex-discovery-ipc.ts
 - apps/desktop/tests/main/codex-discovery-ipc.test.ts
+- apps/desktop/tests/main/reserved-payload-service.test.ts
 
 ## Forbidden Files
 清单外路径，旧任务及冻结审计、用户资料、脏工作树、迁移／数据库／凭据、main.ts及进程树实现、打包清单、依赖、旧Buffer／loader夹具、全部超时与原断言。不得执行未知EXE、修改系统权限策略或以本项解决安装信任／效果约束；不合并main或删除分支。现有校验副本可用于只读治理验证，不新建工作树／克隆。
@@ -47,7 +50,7 @@ createVersionProbe启动后若stdout缺失，不直接遗留已启动子进程�
 保留createVersionProbe三参数及异步字符串返回接口，成功仍须有限合法版本行加exit0。缺stdout立即进入既有abort，不能返回版本、CHECKED或登记；close与终止回调两个条件顺序任意，错误／晚到事件不造成重复终止。原清理界限到达或回调拒绝可以拒绝请求，不声称进程已终止。
 
 ## Data Constraints
-无SQL／IPC／持久状态或缓存变更；不创建Task／Attempt／Grant／Lease或回执，不读取真实凭据。测试只使用EventEmitter模拟本次新失败路径；原套件中的自有真实子进程回归仍保留。
+无SQL／IPC／持久状态或缓存变更；不创建Task／Attempt／Grant／Lease或回执，不读取真实凭据。版本探针新增反例只使用EventEmitter；临时计时采证只观察原持久恢复用例的既有SQLite／TestVault路径，不新增业务调用。原套件中的自有真实子进程回归仍保留。
 
 ## UI Constraints
 无视觉或交互改动，继续使用现有UNAVAILABLE；完整权限审阅及五导航保持，集中UI/UX后续。
@@ -73,5 +76,5 @@ createVersionProbe启动后若stdout缺失，不直接遗留已启动子进程�
 ## Current Gate
 BLOCKED — 第2轮唯一顺序治理已通过，首轮末项空白退出2及已定位的12处CRLF原样保留；完整应用输入SHA不变，未重跑本地应用门禁。首次实际候选319f412a6de82682be4d14e8e755d1a209bfd1e3的三个job检出SHA已核对：[治理](https://github.com/ziyange/SuperAssistant/actions/runs/47308077861)success、[应用与PG16](https://github.com/ziyange/SuperAssistant/actions/runs/47308077847)中PG16 13/13零skip成功，但Windows unit失败并停止。未修改的reserved-payload-service.test.ts:415“two reopened SQLite connections recover the same record without extra key writes”耗时5928ms超过原5000ms；整次205文件为204通过／1失败，1812通过／1失败／9原延期（共1822）。本次版本探针22/22通过；远端unit严格摘要、必需凭据集成汇总及contract均因unit退出1未执行，不按完整绿报告。远端build／444文件打包／原生检查／Electron20/20／lint／typecheck通过只属局部证据；本地同一持久恢复用例125.5751ms通过不覆盖失败。原日志无初始化／恢复／清理分段，具体慢点未知，不认定锁、磁盘、反病毒或版本探针导致；该文件与相关服务／数据库开库源码相对此任务基线未变。已停止，无修正、额外测试／CI或自动第3轮；完整旧失败／MAX3及main不变。详细结果归[同一DEV-882](../development-log.md#记录-dev-882)，原始证据在ci-result.json及ci-windows-log.json。
 
-### 停止后待批准的精确采证方案（尚未授权／应用）
-允许清单5→6，仅增加apps/desktop/tests/main/reserved-payload-service.test.ts，临时给原失败用例加入13个固定阶段的即时elapsed／delta计时；最多20条固定前缀JSON，只含阶段／毫秒，不含路径、SQL、payload、密钥或账户。只在本仓库、本候选分支、首次CI attempt启用，写出失败不改变原测试；保留全部旧断言、5000ms、数据库／服务及清理顺序。静态准备后只触发一次现有CI收集同环境数据，本地不重复运行该用例／完整门禁，不重跑CI；偶然通过不算修复，未复现亦停止，采后按原测试文件SHA恢复，不自动进入第3轮修复或触发第二次CI。原第2轮BLOCKED／MAX3及旧Task上限不变。现行“再有非预期失败即停止，不自动追加第3轮”及5路径限制仍有效，此段不是授权。可审查的未应用补丁及原SHA在忽略目录recovery-timing-proposal/proposed.patch、proposal.json；main不合并。
+### 已批准的单次CI计时采证（待执行）
+用户已明确批准上述精确方案，现行允许范围为6路径；原第2轮BLOCKED／MAX3仍有效，授权仅为一次停止后采证，不是自动第3轮修复。原始提案及批准时的文件／补丁SHA保留于忽略目录recovery-timing-proposal/proposed.patch、proposal.json，实际准备与结果使用独立recovery-timing-capture目录，不覆盖原始提案。该提案文件内NOT_AUTHORIZED是批准前快照，当前执行权来自本Pack所记录的用户批准；采后必须按SHA恢复，main不合并。
