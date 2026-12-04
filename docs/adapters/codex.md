@@ -1,5 +1,17 @@
 # Codex Adapter
 
+### TASK-882 version-probe failure cleanup
+
+If a launched version-probe child has no stdout stream, the existing bounded
+termination path runs instead of rejecting before cleanup is installed. The
+probe rejects after both its termination callback and child close, in either
+order; callback failure or the original 10000ms cleanup deadline also rejects
+without claiming termination. Version/output limits and normal success rules
+are unchanged. Production composition requests piped stdout; deterministic
+event tests cover the missing-stream boundary, not evidence that production
+spawn has exhibited it. This correction does not authenticate a selected
+executable, provide effect confinement, or close historical ACK failures.
+
 ### TASK-800 review-time executable consistency
 
 Review-only goal drafts bind an in-memory fingerprint of the registered

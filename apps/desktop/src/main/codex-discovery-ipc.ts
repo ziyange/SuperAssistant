@@ -57,7 +57,6 @@ export function createVersionProbe(
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) { reject(new Error('Invalid timeout.')); return; }
     let child: ChildProcess;
     try { child = launch(path); } catch { reject(new Error('Version probe unavailable.')); return; }
-    if (!child.stdout) { reject(new Error('Version probe unavailable.')); return; }
     const stdout = child.stdout;
     let output = '';
     let done = false;
@@ -70,7 +69,7 @@ export function createVersionProbe(
       done = true;
       clearTimeout(timer);
       child.off('close', onClose); child.off('error', onError);
-      stdout.off('data', onData); stdout.off('error', onError);
+      stdout?.off('data', onData); stdout?.off('error', onError);
       if (value) resolve(value); else reject(new Error('Version probe unavailable.'));
     };
     const onClose = (code: number | null) => {
@@ -98,8 +97,9 @@ export function createVersionProbe(
       if (Buffer.byteLength(output, 'utf8') > 4096) abort();
     };
     child.once('close', onClose); child.once('error', onError);
-    stdout.on('data', onData); stdout.once('error', onError);
+    stdout?.on('data', onData); stdout?.once('error', onError);
     timer = setTimeout(abort, timeoutMs);
+    if (!stdout) abort();
   });
 }
 type DiscoverySupervisor = {

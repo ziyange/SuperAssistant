@@ -1,0 +1,72 @@
+# TASK-882: 版本探针缺失输出流时仍执行有界清理
+
+## Status
+APPROVED
+PHASE: PHASE-007
+MAX_ITERATIONS: 3
+user_confirmed: true
+授权依据：用户于2026-12-04要求“继续找剩余错误失败的原因并修复”，沿既有内部缺陷修复授权执行普通局部实现；基线6e897f7fd4b69b42b2de614143c99f940dfba5d9，现有主目录codex分支，第1轮。本项是独立版本探针清理遗漏，不续跑或重置TASK-871／872／880／881，不把其原失败改为成功，不新增原ACK采证预算或修复旧Buffer／loader。原Owner例外已耗尽，不以本项追加该例外CI；本项只验证新修复。可信安装及效果约束仍为独立安全阻断。
+
+## Requirement IDs
+REQ-015, REQ-028, REQ-030, REQ-092, REQ-095, REQ-099
+SCN-CODEX-STDIO及SCN-CANCEL-TERMINATE的版本探针错误清理子集；不是执行取消／Lease验收。
+
+## Objective
+createVersionProbe启动后若stdout缺失，不直接遗留已启动子进程；复用原终止回调和10000ms清理界限，等待回调及close后拒绝，终止失败或界限到达同样只返回不可用。版本格式、输出4096字节、正常超时5000ms及上层接口保持。
+
+## Context Pack
+源码在launch成功后、任何监听与abort流程建立之前，遇到!child.stdout立即reject。现有终止逻辑只处理超时、超量输出和流错误。正式main固定请求pipe，尚无证据证明该缺流场景曾在正式spawn出现；这是既有launch注入边界的确定性失败处理缺口，不冒充原ACK或Daybreak高风险首因。
+
+## Must Read
+- AGENTS.md
+- docs/README.md
+- docs/product.md
+- docs/requirements.md
+- docs/architecture.md
+- docs/data-model.md
+- docs/security.md
+- docs/adapters/codex.md
+- docs/verification/quality-gate.md
+- docs/verification/test-strategy.md
+- docs/delivery/tasks/TASK-881.md
+- docs/decisions/ADR-009-development-records.md
+
+## Allowed Files
+- docs/delivery/tasks/TASK-882.md
+- docs/delivery/development-log.md
+- docs/adapters/codex.md
+- apps/desktop/src/main/codex-discovery-ipc.ts
+- apps/desktop/tests/main/codex-discovery-ipc.test.ts
+
+## Forbidden Files
+清单外路径，旧任务及冻结审计、用户资料、脏工作树、迁移／数据库／凭据、main.ts及进程树实现、打包清单、依赖、旧Buffer／loader夹具、全部超时与原断言。不得执行未知EXE、修改系统权限策略或以本项解决安装信任／效果约束；不合并main或删除分支。现有校验副本可用于只读治理验证，不新建工作树／克隆。
+
+## Interfaces / Contracts
+保留createVersionProbe三参数及异步字符串返回接口，成功仍须有限合法版本行加exit0。缺stdout立即进入既有abort，不能返回版本、CHECKED或登记；close与终止回调两个条件顺序任意，错误／晚到事件不造成重复终止。原清理界限到达或回调拒绝可以拒绝请求，不声称进程已终止。
+
+## Data Constraints
+无SQL／IPC／持久状态或缓存变更；不创建Task／Attempt／Grant／Lease或回执，不读取真实凭据。测试只使用EventEmitter模拟本次新失败路径；原套件中的自有真实子进程回归仍保留。
+
+## UI Constraints
+无视觉或交互改动，继续使用现有UNAVAILABLE；完整权限审阅及五导航保持，集中UI/UX后续。
+
+## Implementation Requirements
+先用新增进程内反例确认无stdout时未调用terminate且请求提前完成，再在原函数建立监听后复用abort；不新增清理状态源、并行监督器或“成功”返回。保留正常输出、格式拒绝、超时、超量及真实自有进程树测试。只同步Adapter错误清理事实。
+
+## Test Requirements
+新增4项：close先到／终止先到均只调用一次回调且等齐再拒绝；终止回调拒绝时无未处理异常和残留监听；回调悬挂保持原10000ms界限。一次新增组RED、一轮最小集中修正、同文件完整GREEN，任何非预期失败先分析并停止，不重复刷绿。静态lint／typecheck、一次针对性只读审查；一次完整应用门禁（生产build、200ms目录、lint／typecheck、非零Adapter扫描、unit／contract严格skip、真实Electron／浏览器、打包／原生检查）、按quality-gate顺序治理和精确代码SHA实际CI后才完整验收。记录只写同一DEV-882；旧任务及原ACK未知保留。
+
+## Acceptance Criteria
+新反例有效RED→GREEN，无stdout时复用有界终止且不返回成功；所有旧测试和时限保持。正常版本路径、失败拒绝和真实自有进程树回归未倒退；检查零扫描／零测试或额外skip均不能报绿。局部修复不清除其余安全和旧任务阻断。
+
+## Done Definition
+精确5路径、针对性复核、所需本地及实际CI通过并真实写回后才PASS；完整门禁失败即停。main必须满足其他全部适用条件，不以此修复推导可合并。
+
+## Risks
+清理回调只代表既有终止接口，不单独证明整个进程树或每Attempt效果约束；拒绝请求不能冒充终止成功。模拟PID仅为事件对象，不调用OS终止。正式spawn总是pipe，测试不证明其缺流会自然发生。
+
+## Output Required
+版本探针最小修复、确定性反例、实际检查和同一中文结果；原61份资料与冻结审计保全。
+
+## Current Gate
+PLANNED — 第1轮，四项有效RED后同文件22/22零skip，针对审查0/0/0；完整应用门禁的build／200ms目录／lint／typecheck、unit1813通过加原9延期（共1822）、contract50/50、非零Adapter扫描、Electron20/20和浏览器13/13已通过。临时生产包尚在等待官方Electron下载，不能称完整应用门禁通过；无重启或重跑。先保全精确五路径代码检查点并继续独立顺序治理，打包／原生与实际CI仍待结果；成果统一归[DEV-882](../development-log.md#记录-dev-882)，旧阻断及全部MAX3保持，main未合并。

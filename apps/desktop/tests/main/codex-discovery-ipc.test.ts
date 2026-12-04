@@ -157,6 +157,62 @@ test('version timeout terminates the process tree and waits for confirmed close'
   } finally { vi.useRealTimers(); }
 });
 
+test.each(['close-first', 'termination-first'])('missing version stdout waits for bounded cleanup: %s', async order => {
+  vi.useFakeTimers();
+  const child = Object.assign(new EventEmitter(), { stdout: null, pid: 42 });
+  let finishTermination!: () => void;
+  const terminate = vi.fn(() => new Promise<void>(resolve => { finishTermination = resolve; }));
+  const pending = discovery.createVersionProbe(() => child as unknown as ChildProcess, terminate)('C:/fixture.exe');
+  const rejected = expect(pending).rejects.toThrow('Version probe unavailable.');
+  let settled = false;
+  void pending.finally(() => { settled = true; }).catch(() => undefined);
+  try {
+    await vi.advanceTimersByTimeAsync(0);
+    expect(terminate).toHaveBeenCalledExactlyOnceWith(child);
+    expect(settled).toBe(false);
+    if (order === 'close-first') child.emit('close', 0); else finishTermination();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toBe(false);
+    if (order === 'close-first') finishTermination(); else child.emit('close', 0);
+    await rejected;
+    expect(terminate).toHaveBeenCalledOnce();
+    expect(child.listenerCount('close')).toBe(0);
+    expect(child.listenerCount('error')).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { await rejected; vi.useRealTimers(); }
+});
+
+test('missing version stdout rejects a cleanup failure and removes its listeners', async () => {
+  const child = Object.assign(new EventEmitter(), { stdout: null, pid: 42 });
+  const terminate = vi.fn(async () => { throw new Error('private stop failure'); });
+  const pending = discovery.createVersionProbe(() => child as unknown as ChildProcess, terminate)('C:/fixture.exe');
+  await expect(pending).rejects.toThrow('Version probe unavailable.');
+  expect(terminate).toHaveBeenCalledExactlyOnceWith(child);
+  expect(child.listenerCount('close')).toBe(0);
+  expect(child.listenerCount('error')).toBe(0);
+});
+
+test('missing version stdout retains the original cleanup deadline when termination hangs', async () => {
+  vi.useFakeTimers();
+  const child = Object.assign(new EventEmitter(), { stdout: null, pid: 42 });
+  const terminate = vi.fn(() => new Promise<void>(() => undefined));
+  const pending = discovery.createVersionProbe(() => child as unknown as ChildProcess, terminate)('C:/fixture.exe');
+  const rejected = expect(pending).rejects.toThrow('Version probe unavailable.');
+  let settled = false;
+  void pending.finally(() => { settled = true; }).catch(() => undefined);
+  try {
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(terminate).toHaveBeenCalledExactlyOnceWith(child);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await rejected;
+    expect(terminate).toHaveBeenCalledOnce();
+    expect(child.listenerCount('close')).toBe(0);
+    expect(child.listenerCount('error')).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { await rejected; vi.useRealTimers(); }
+});
+
 test('version check rejects oversized output and terminates its process', async () => {
   const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), pid: 42 });
   const terminate = vi.fn(async () => { child.emit('close', null); });

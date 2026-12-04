@@ -456,3 +456,16 @@ Function 错配夹具首次把两个相同名／版本目录放到同一 Agent�
 
 
 用户明确授权一次10项上下文采集后，在原TEMP父目录新建自有私有根，仅设置该新根DACL，使用当前ecdf6d0源码／编译产物及已验证内部分类与stderr留存；正常用户、单worker、不加名称筛选，完整执行当前protected-process-recovery.test.ts一次。结果10/10、零失败／零筛选／零skip，整次53.74秒，ACK用例8002.7827ms；保留清理／claimed前序及已批准stderr回归，没有改顺序、清缓存或声明历史环境／OS缓存等同。79份日志761条，每份至多33条／4137字节，未触及容量；7个生产者、36个基线及65个指纹Worker、61次有效Git返回均与预定覆盖吻合，所有101个Worker带结果正常退出，30次非空Native读取均为Buffer，无失败／拒绝／超时或非零退出事件。7份空日志没有组件／PID头，authority只记录失败，因此不把空文件当成功阶段轨迹或原故障分类已触发的证明。未复现原ACK失败，没有首个失败检查点可分析；根因仍未知，通过不算修复。546项应用输入及507份构建产物SHA未变，自有测试目录已由原清理检查清理，61份资料及冻结审计保全；workspace弃用提示保留。原始日志与严格汇总在同一忽略目录authority-classification/ack-context-capture，独占preparation-started与started标记保留唯一执行。按授权立即停止，采集例外已耗尽，不再原样追加或请求相同采集，不自动修复或复验。原失败、BLOCKED、本Pack第1轮MAX3及TASK-871／872／880第3轮MAX3不变；未运行原58项、完整门禁或CI，未推送或合并main。
+
+
+## 记录 DEV-882
+
+- 任务：TASK-882
+- 日期：2026-12-04
+- 类型：问题
+- 结论：PLANNED
+- 说明：独立复核发现createVersionProbe在launch成功后遇到缺失stdout直接拒绝，绕过原终止回调和监听／清理期限。四项进程内反例均有效RED，调用次数实测为0；已改为先建立原监听与计时再复用原abort。缺流时等齐close及终止回调，任意完成顺序只终止一次；回调失败或原10000ms界限到达只拒绝，不声称进程已终止。正常5000ms、4096字节输出边界、成功版本格式、原测试及产品权限保持。正式main始终配置pipe，尚无缺流自然发生证据；本项不是原ACK、WAL或未可信EXE发现执行的根因修复。
+- 验证状态：PLANNED
+- 验证：新增四项唯一RED均为terminate零次，旧18项仅筛选未运行；最小修复后同文件唯一GREEN22/22零skip，含原有真实自有进程树回归。受影响lint及桌面typecheck通过；一次针对性只读审查0 Critical／0 Important／0 Minor，未独立重跑测试。唯一完整应用门禁的生产build、目录200ms预算、lint／typecheck、205文件unit1813通过加原9延期（共1822）、contract50/50零skip、非零Codex及DSH源／测试扫描、Electron20/20、浏览器13/13已通过。WAL本次总234ms、备份升级185ms，未复现原5024ms，不认定已修复。临时生产包等待官方Electron下载，当前ZIP为0字节，完整应用门禁尚未结束；先保全五路径代码检查点并完成不受下载影响的顺序治理，打包／原生及实际代码SHA CI待完成，不报完整验收或重启下载刷绿。
+- 证据：[本次五路径范围](tasks/TASK-882.md)、[版本探针](../../apps/desktop/src/main/codex-discovery-ipc.ts)、[缺流与原进程回归](../../apps/desktop/tests/main/codex-discovery-ipc.test.ts)、[Adapter错误清理契约](../adapters/codex.md#task-882-version-probe-failure-cleanup)。忽略目录.superpowers/task882-evidence保存red／green原报告、单次标记、review.json、validation-plan.json及full逐项输出。开工Task Pack因接口泛型尖括号被既有占位符规则拒绝，移除文本泛型后通过；RED前零测试，未改校验规则。
+- 遗留：旧TASK-871／872／880／881失败、BLOCKED和全部MAX3及原ACK／WAL未知保留，不追加旧诊断或借本项解除上限。可信安装、每Attempt效果约束、完整取消／终态／Lease事务及正式执行闭环仍未验收；本项不清除Daybreak高风险发现。用户资料、旧脏工作树、冻结审计保全；main未合并，DSH及外部连通继续暂缓，集中UI/UX后置。
