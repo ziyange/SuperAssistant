@@ -402,6 +402,8 @@ Function 错配夹具首次把两个相同名／版本目录放到同一 Agent�
 
 ## 记录 DEV-881
 
+2026-12-04同机Node预检对照已按另行批准的续行执行一次并停止：实际CI的c677b443在Node22.19.0下ACK为3716ms通过，12个关键源码blob与本地22.23.2失败检查点一致，但该CI另有WAL失败，版本差异本身不是根因证明。首次准备经PowerShell标准输入传入Python时被非UTF-8编码拒绝、两个对照均未启动，原STOPPED和同批生成的未执行驱动保留；用户随后明确“运行 批准 确认”，仅允许改为UTF-8文件方式及原两个进程各一次。静态核对后，两版本按固定顺序各完成17/17预检阶段（11次fingerprint／6次baseline），链内分别4745.5495ms／5772.9623ms；单次fingerprint最大182.49ms／211.06ms，baseline最大576.06ms／1048.00ms，未触发原4000／5000／6000ms。各7条既有experimental-loader警告保留，不称无警告；553项应用／冻结文件、608份构建产物、两运行时及同一合成仓库内容均未变。原ACK、Native／Vault、完整门禁和CI均未运行，不切换全局Node；固定顺序单次通过仅为未复现，不能认定或排除间歇性版本问题，也不是ACK修复。证据见忽略目录ack-runtime-comparison-proposal/authorized-continuation-1的result.json、各版本jsonl／stderr及独占记次。对照授权已耗尽，按约定停止，不换序或原样重跑；仅回填同一问题，原失败、BLOCKED、轮次／MAX3保持，main未合并。
+
 - 任务：TASK-881
 - 日期：2026-12-03
 - 类型：问题
