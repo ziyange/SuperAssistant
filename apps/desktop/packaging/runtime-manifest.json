@@ -227,6 +227,11 @@
       "kind": "build"
     },
     {
+      "from": "apps/desktop/dist/main/protected-start-diagnostics.js",
+      "to": "dist/main/protected-start-diagnostics.js",
+      "kind": "build"
+    },
+    {
       "from": "apps/desktop/dist/main/queued-task-cancellation.js",
       "to": "dist/main/queued-task-cancellation.js",
       "kind": "build"

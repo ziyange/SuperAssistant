@@ -39,6 +39,8 @@ TASK-880仅Artifact读取及Owner守卫，其WAL未知／BLOCKED／第3轮MAX3�
 
 2026-12-04连续诊断未复现后，用户另行要求“根据你的经验进行修复”，授权原Pack内一次保守集中修正；不把经验判断当原ACK首因证明，不追加旧采集或重置TASK-871／872／880第3轮MAX3。此次在原20路径中精确使用local-goal-draft.ts、async-project-baseline.ts、protected-process-recovery.test.ts、docs/security.md及本Pack／同一DEV-881共6路径：只读预检Worker显式execArgv空数组，主进程原测试同意loader不改；指纹资源关闭后只发布一次结果，父线程拒绝重复／矛盾结果，继续要求有效结果及正常exit0，原4000／5000／6000ms、并发槽、身份／授权／事务与隔离不变。以进程内Worker事件及实际指纹Worker脚本的内存fs反例先验证发布／关闭失败及多结果缺陷，并保留合法结果／非零退出反例；不调用真实凭据或新OS探针。执行一次新增反例RED、一次集中实现及GREEN／受影响检查、一次针对性只读审查及至多一次集中修正；随后只运行一次完整门禁，失败即停。此为保留原第1轮失败后的第2轮有界修正，MAX_ITERATIONS仍3，不借新Task修旧夹具，也不据局部通过解锁main；旧ACK未知及全部旧阻断保留至独立验收成立。
 
+2026-12-04用户明确批准TASK-881第3轮：允许清单20→22，仅增加apps/desktop/packaging/runtime-manifest.json及apps/desktop/tests/main/runtime-package.test.ts，补齐已定位的生产打包遗漏并增加通用静态依赖闭包回归。保留第2轮完整门禁失败及空execArgv安全撤回，Worker继续默认继承宿主策略；新增闭包反例各一次RED／GREEN，一次最终针对性只读审查，随后执行唯一一次最终完整应用及顺序治理门禁，失败即停，不重跑刷绿。MAX_ITERATIONS仍3，旧TASK-871／872／880阻断和全部MAX3、原ACK首因未知、用户资料／旧工作树／冻结审计与main合并条件不变；不新增外部连通、旧夹具修复或系统权限。
+
 ### 本次实施设计与步骤
 2026-12-03用户在具体修正提案后回答“批准 继续”，明确允许一次停止后的单文件夹具修正及同一42项目标再验证：仅将新增测试中的Windows目录rename前置改为lstat身份变化的确定性注入，保留拒写／原日志不变并增加禁止新日志检查。不改生产逻辑、旧断言、时限或skip；仅此一次，再失败即停，不运行原58项、完整门禁或CI，不追加审查。原41/42失败、BLOCKED和本Pack／TASK-871／872／880原轮次及MAX3保持；通过也只证明受控诊断，不清除原ack未知或main阻断。
 
@@ -97,6 +99,8 @@ main.ts正式codex:check在二进制一致时调用CodexAttemptRecovery.reconcil
 - apps/desktop/tests/main/protected-process-recovery.test.ts
 - apps/desktop/src/main/protected-proposal-authority.ts
 - apps/desktop/tests/main/protected-proposal-authority.test.ts
+- apps/desktop/packaging/runtime-manifest.json
+- apps/desktop/tests/main/runtime-package.test.ts
 
 ## Forbidden Files
 清单外应用／测试／迁移／依赖／配置／旧Task、冻结审计、用户八份资料及旧工作树。不得导入旧Buffer／loader／registerHooks／原生点击夹具修复，不增加skip、超时或放宽身份检查；不改生产发现执行、启动恢复、recordStart／markUnknown及取消事务，不调用真实Codex／凭据、DSH或新AppContainer探针，不更改系统设置。未通过完整门禁不得合并main。
@@ -131,6 +135,9 @@ reconcile保持原runtime及observe输入，新增只读返回数组；每项只
 原模块只读观察、有效反例及真实Electron正式IPC证据、完整门禁／实际CI与同一中文成果记录；旧WIP和用户资料保全。
 
 ## Current Gate
+BLOCKED — 第3轮唯一完整应用门禁已通过，顺序治理及实际CI待核验，尚未完成窄范围验收或main合并。通用静态相对ESM依赖闭包新增反例首次RED检出5处导入指向同一缺失模块，单项清单补齐后唯一GREEN通过；最终只读审查0 Critical／0 Important／0 Minor，确认Worker默认继承宿主execArgv。重新生产build／目录性能／lint／typecheck通过；完整unit为205文件、1808项中1799通过及原9项精确延期，contract50/50零skip；Codex15源16测试、DSH9源12测试全覆盖，真实Electron20/20、浏览器13/13。打包烟测实际核对444文件、三项Native排除、启动／篡改拒绝／清理均通过；原生合成凭据、自有进程树及阻塞I/O有界终止压力检查通过，应用输入SHA不变。此前打包启动失败有可复现遗漏及实际修复证据，但原ACK首因仍未知；不据当前通过关闭TASK-871／872／880或修改它们的第3轮MAX3。原失败、已耗尽例外及本Pack MAX3=3均保留，不追加完整门禁。证据统一在忽略目录task881-round3，成果归同一[DEV-881](../development-log.md#记录-dev-881)。
+
+### 原第2轮证据（保留）
 BLOCKED — 第2轮有界修正已停止。六项有效行为RED（另三项控制通过）后，初版9项目标GREEN、三项既有预检回归、类型及受影响lint通过，初次只读审查0 Critical／0 Important／0 Minor；这些证据属于安全撤回前的候选，不能直接当最终源码验收。已保留指纹关闭后单次发布及多响应拒绝两项实修；自查实际Node22.23.2权限模型对照发现空execArgv会使受限宿主Worker失去CLI权限模型，已撤回该策略、恢复默认继承并同步两项新回归断言；主进程编译通过，但完整门禁失败后未重跑测试，不沿用初审结论覆盖这次撤回。唯一完整应用门禁在生产build、目录性能、lint／typecheck、unit1798通过加9项既定跳过（总1807）、contract50/50、非零Codex15源／16测试与DSH9源／12测试扫描、真实Electron20/20及浏览器13/13后，于package-smoke失败：normal.code=1、ready=false、integrity=false、输出仅空行，0.793秒。失败现场保留，不重跑；之后的独立Native检查、完整治理及CI未执行，main未合并。静态现场已发现足以阻断启动的具体缺项：main→local-goal-draft强制导入protected-start-diagnostics.js，而438项runtime-manifest与已核对等价的ASAR均未包含该模块；bootstrap统一捕获异常并exit1。该清单及runtime-package测试文件均不在原20路径内，只准备第3轮20→22的精确提案，尚未修改、授权或执行；原ACK首因依然未知。原第1轮和TASK-871／872／880失败、阻断及全部MAX3不变。
 
 ### 原第1轮证据（保留）
