@@ -29,11 +29,15 @@ export function readProjectHeadAsync(path: string): Promise<string | null> {
       diagnostics.emit('created', { worker: diagnosticWorkerId });
     } catch (error) { diagnostics.emit('create_error', protectedStartDiagnosticError(error)); activeWorkers -= 1; resolve(null); return; }
     let settled = false;
+    let received = false;
     let result: string | null = null;
     const finish = (value: string | null) => { if (!settled) { settled = true; clearTimeout(timer); resolve(value); } };
     const timer = setTimeout(() => { diagnostics.emit('timeout', { worker: diagnosticWorkerId, hasResult: result !== null, timeoutMs: 6000 }); finish(null); void worker.terminate().catch(() => undefined); }, 6000);
     timer.unref();
-    worker.once('message', (value: unknown) => {
+    worker.on('message', (value: unknown) => {
+      if (settled) return;
+      if (received) { finish(null); void worker.terminate().catch(() => undefined); return; }
+      received = true;
       if (typeof value === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value)) result = value;
       diagnostics.emit('message', { worker: diagnosticWorkerId, hasResult: result !== null });
     });

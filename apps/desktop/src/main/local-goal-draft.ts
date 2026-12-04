@@ -36,6 +36,7 @@ const workerSource = String.raw`
 const { parentPort, workerData } = require('node:worker_threads');
 const { createHash } = require('node:crypto');
 const { closeSync, fstatSync, openSync, readSync, realpathSync, statSync } = require('node:fs');
+let result = null;
 try {
   const path = workerData;
   if (realpathSync(path) !== path) throw new Error('invalid');
@@ -58,10 +59,11 @@ try {
     const same = other => other.isFile() && other.dev === before.dev && other.ino === before.ino
       && other.size === before.size && other.mtimeNs === before.mtimeNs && other.ctimeNs === before.ctimeNs;
     if (!same(after) || !same(pathStat) || realpathSync(path) !== path) throw new Error('invalid');
-    parentPort.postMessage({ hash: hash.digest('hex'), dev: String(before.dev), ino: String(before.ino),
-      size: String(before.size), modified: String(before.mtimeNs), changed: String(before.ctimeNs) });
+    result = { hash: hash.digest('hex'), dev: String(before.dev), ino: String(before.ino),
+      size: String(before.size), modified: String(before.mtimeNs), changed: String(before.ctimeNs) };
   } finally { closeSync(descriptor); }
-} catch { parentPort.postMessage(null); }
+} catch { result = null; }
+parentPort.postMessage(result);
 `;
 
 let activeFingerprintWorkers = 0;
@@ -78,12 +80,16 @@ export function fingerprintExecutable(path: string): Promise<FileFingerprint> {
     try { worker = new Worker(workerSource, { eval: true, workerData: path }); diagnosticWorkerId = worker.threadId; diagnostics.emit('created', { worker: diagnosticWorkerId }); }
     catch (error) { diagnostics.emit('create_error', protectedStartDiagnosticError(error)); activeFingerprintWorkers -= 1; reject(new Error('GOAL_UNAVAILABLE')); return; }
     let settled = false;
+    let received = false;
     let result: FileFingerprint | null = null;
     const fail = () => { if (!settled) { settled = true; clearTimeout(timer); reject(new Error('GOAL_UNAVAILABLE')); } };
     const timer = setTimeout(() => { diagnostics.emit('timeout', { worker: diagnosticWorkerId, hasResult: result !== null, timeoutMs: 5000 }); fail(); void worker.terminate().catch(() => undefined); }, 5000);
     timer.unref();
-    worker.once('message', (value: unknown) => {
+    worker.on('message', (value: unknown) => {
       diagnostics.emit('message', { worker: diagnosticWorkerId });
+      if (settled) return;
+      if (received) { fail(); void worker.terminate().catch(() => undefined); return; }
+      received = true;
       if (!value || typeof value !== 'object') return;
       const fields = value as Partial<FileFingerprint>;
       if (typeof fields.hash === 'string' && /^[a-f0-9]{64}$/.test(fields.hash)
