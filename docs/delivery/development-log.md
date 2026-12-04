@@ -463,9 +463,9 @@ Function 错配夹具首次把两个相同名／版本目录放到同一 Agent�
 - 任务：TASK-882
 - 日期：2026-12-04
 - 类型：问题
-- 结论：PLANNED
+- 结论：REQUEST_CHANGES
 - 说明：独立复核发现createVersionProbe在launch成功后遇到缺失stdout直接拒绝，绕过原终止回调和监听／清理期限。四项进程内反例均有效RED，调用次数实测为0；已改为先建立原监听与计时再复用原abort。缺流时等齐close及终止回调，任意完成顺序只终止一次；回调失败或原10000ms界限到达只拒绝，不声称进程已终止。正常5000ms、4096字节输出边界、成功版本格式、原测试及产品权限保持。正式main始终配置pipe，尚无缺流自然发生证据；本项不是原ACK、WAL或未可信EXE发现执行的根因修复。
-- 验证状态：PLANNED
-- 验证：新增四项唯一RED均为terminate零次，旧18项仅筛选未运行；最小修复后同文件唯一GREEN22/22零skip，含原有真实自有进程树回归。受影响lint及桌面typecheck通过；一次针对性只读审查0 Critical／0 Important／0 Minor，未独立重跑测试。唯一完整应用门禁的生产build、目录200ms预算、lint／typecheck、205文件unit1813通过加原9延期（共1822）、contract50/50零skip、非零Codex及DSH源／测试扫描、Electron20/20、浏览器13/13已通过。WAL本次总234ms、备份升级185ms，未复现原5024ms，不认定已修复。临时生产包等待官方Electron下载，当前ZIP为0字节，完整应用门禁尚未结束；先保全五路径代码检查点并完成不受下载影响的顺序治理，打包／原生及实际代码SHA CI待完成，不报完整验收或重启下载刷绿。
-- 证据：[本次五路径范围](tasks/TASK-882.md)、[版本探针](../../apps/desktop/src/main/codex-discovery-ipc.ts)、[缺流与原进程回归](../../apps/desktop/tests/main/codex-discovery-ipc.test.ts)、[Adapter错误清理契约](../adapters/codex.md#task-882-version-probe-failure-cleanup)。忽略目录.superpowers/task882-evidence保存red／green原报告、单次标记、review.json、validation-plan.json及full逐项输出。开工Task Pack因接口泛型尖括号被既有占位符规则拒绝，移除文本泛型后通过；RED前零测试，未改校验规则。
+- 验证状态：REQUEST_CHANGES
+- 验证：新增四项唯一RED均为terminate零次，旧18项仅筛选未运行；最小修复后同文件唯一GREEN22/22零skip，含原有真实自有进程树回归。受影响lint及桌面typecheck通过；一次针对性只读审查0 Critical／0 Important／0 Minor，未独立重跑测试。唯一完整应用门禁全部通过：生产build、目录200ms预算、lint／typecheck、205文件unit1813通过加原9延期（共1822）、contract50/50零skip、Codex15源16测试及DSH9源12测试非零扫描、Electron20/20、浏览器13/13、444文件打包启动／篡改拒绝／清理、合成WinCred、自有进程树及阻塞I/O有界终止；应用输入SHA不变。官方Electron下载等待后自行完成，打包阶段455.817秒，无重启下载／测试。WAL本次总234ms、备份升级185ms，未复现原5024ms，不认定已修复。第1轮治理在438文档、226 Pack、99REQ、5份Schema、五路径范围及推送六路径范围、34段冻结历史、69测试通过后，最后空白检查退出2并停止；代码检查点20f09f417b4de541432aad1dd42f5293ed3aabc6未推送，尚无实际CI。根因为记录生成器以显式字节追加12处CRLF到原LF文档，主仓库core.whitespace=cr-at-eol接受末回车，干净副本默认规则拒绝；实测没有CRCRLF。第2轮在原5路径／MAX3内仅规范新增记录段为LF并同步本条／Pack，原文档此前字节及应用输入不变、未改Git规则；严格空白定向通过，本轮唯一顺序治理及首次实际CI待完成。保留首轮治理失败，不重跑已通过的完整应用门禁，不自动追加第3轮。
+- 证据：[本次五路径范围](tasks/TASK-882.md)、[版本探针](../../apps/desktop/src/main/codex-discovery-ipc.ts)、[缺流与原进程回归](../../apps/desktop/tests/main/codex-discovery-ipc.test.ts)、[Adapter错误清理契约](../adapters/codex.md#task-882-version-probe-failure-cleanup)。忽略目录.superpowers/task882-evidence保存red／green原报告、单次标记、review.json、validation-plan.json、full/PASS.json及逐项输出；governance/summary.json和whitespace.log保留首轮真实失败，record-line-ending-correction.json固定字节根因及仅新增尾段修正，后续结果写入governance-round2，不覆盖首轮。
 - 遗留：旧TASK-871／872／880／881失败、BLOCKED和全部MAX3及原ACK／WAL未知保留，不追加旧诊断或借本项解除上限。可信安装、每Attempt效果约束、完整取消／终态／Lease事务及正式执行闭环仍未验收；本项不清除Daybreak高风险发现。用户资料、旧脏工作树、冻结审计保全；main未合并，DSH及外部连通继续暂缓，集中UI/UX后置。
