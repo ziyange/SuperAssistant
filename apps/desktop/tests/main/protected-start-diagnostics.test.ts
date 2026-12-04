@@ -83,7 +83,59 @@ vi.mock('../../src/main/worktree-service.js', () => ({ GitWorktreeService: class
 
 const key = 'super-assistant:protected-start-diagnostics:v1';
 const temporaryBase = realpathSync(tmpdir());
-function fixtureDirectory(base = temporaryBase, allocate: (prefix: string) => string = mkdtempSync) {
+const fixtureDirectorySource = String.raw`
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+public static class Task881FixtureDirectory {
+  [StructLayout(LayoutKind.Sequential)] public struct SecurityAttributes {
+    public int length;
+    public IntPtr descriptor;
+    [MarshalAs(UnmanagedType.Bool)] public bool inherit;
+  }
+  [DllImport("kernel32.dll", EntryPoint="CreateDirectoryW", CharSet=CharSet.Unicode, ExactSpelling=true, SetLastError=true)]
+  [return: MarshalAs(UnmanagedType.Bool)]
+  static extern bool CreateDirectory(string path, ref SecurityAttributes security);
+  public static void Create(string path, byte[] descriptor) {
+    GCHandle pinned = GCHandle.Alloc(descriptor, GCHandleType.Pinned);
+    try {
+      SecurityAttributes security = new SecurityAttributes {
+        length = Marshal.SizeOf(typeof(SecurityAttributes)), descriptor = pinned.AddrOfPinnedObject(), inherit = false
+      };
+      if (!CreateDirectory(path, ref security)) throw new Win32Exception(Marshal.GetLastWin32Error());
+    } finally { pinned.Free(); }
+  }
+}`;
+const fixtureCreationScript = `$ErrorActionPreference='Stop'
+[Console]::InputEncoding=[Text.UTF8Encoding]::new($false)
+$p=[Console]::In.ReadToEnd()
+$source=@'
+${fixtureDirectorySource}
+'@
+Add-Type -TypeDefinition $source -ErrorAction Stop
+$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User
+$security=New-Object Security.AccessControl.DirectorySecurity
+$security.SetOwner($sid)
+$security.SetAccessRuleProtection($true,$false)
+foreach($id in @($sid.Value,'S-1-5-18','S-1-5-32-544')){
+  $identity=New-Object Security.Principal.SecurityIdentifier($id)
+  $rule=New-Object Security.AccessControl.FileSystemAccessRule($identity,'FullControl','ContainerInherit,ObjectInherit','None','Allow')
+  $security.AddAccessRule($rule)
+}
+[Task881FixtureDirectory]::Create($p,$security.GetSecurityDescriptorBinaryForm())`;
+let windowsDirectoryCreator: ((path: string) => void) | undefined;
+function createOwnedFixtureDirectory(path: string): void {
+  if (resolve(path) !== path || realpathSync(dirname(path)) !== dirname(path)) throw new Error('Preserve uncertain fixture ownership');
+  if (process.platform === 'win32') {
+    if (!windowsDirectoryCreator || !/^[a-z]:[\\/]/i.test(path)) throw new Error('Fixture creator unavailable');
+    windowsDirectoryCreator(path);
+  } else mkdirSync(path, { mode: 0o700 });
+}
+function allocateFixtureDirectory(prefix: string): string {
+  if (process.platform !== 'win32') return mkdtempSync(prefix);
+  const path = prefix + randomUUID(); createOwnedFixtureDirectory(path); return path;
+}
+function fixtureDirectory(base = temporaryBase, allocate: (prefix: string) => string = allocateFixtureDirectory) {
   const canonicalBase = realpathSync(base);
   let owned: { path: string; dev: bigint; ino: bigint } | undefined;
   return {
@@ -122,6 +174,15 @@ function rows(): Row[] {
 async function diagnostic() { return import('../../src/main/protected-start-diagnostics.js'); }
 
 beforeAll(async () => {
+  if (process.platform === 'win32') {
+    const { execFileSync } = await vi.importActual<typeof import('node:child_process')>('node:child_process');
+    windowsDirectoryCreator = path => {
+      execFileSync(join(process.env.SystemRoot!, 'System32/WindowsPowerShell/v1.0/powershell.exe'),
+        ['-NoLogo','-NoProfile','-NonInteractive','-Command',fixtureCreationScript],
+        { input: path, encoding: 'utf8', timeout: 5000, maxBuffer: 16384, windowsHide: true, shell: false,
+          env: { ...process.env, TEMP: temporaryBase, TMP: temporaryBase } });
+    };
+  }
   parent = fixture.create();
   if (process.platform === 'win32') {
     const { execFileSync } = await vi.importActual<typeof import('node:child_process')>('node:child_process');
@@ -136,7 +197,7 @@ beforeEach(async () => {
   const { setEnvironmentData } = await vi.importActual<typeof import('node:worker_threads')>('node:worker_threads');
   setEnvironmentData(key, undefined);
   root = join(parent, 'sa-task881-diagnostics-' + randomUUID().replaceAll('-', ''));
-  mkdirSync(root, { mode: 0o700 });
+  createOwnedFixtureDirectory(root);
   writeFileSync(join(root, 'protected-start-diagnostics.json'), '{"version":1}', { flag: 'wx', mode: 0o600 });
   vi.stubEnv('TEMP', root);
   state.project = join(root, 'project');
@@ -151,6 +212,40 @@ afterEach(async () => {
   vi.useRealTimers(); vi.unstubAllEnvs();
 });
 afterAll(() => fixture.cleanup());
+
+async function fixtureSecurity(path: string, kind: 'file' | 'directory' = 'directory') {
+  const { execFileSync } = await vi.importActual<typeof import('node:child_process')>('node:child_process');
+  const api = kind === 'file' ? 'File' : 'Directory';
+  const script = "$ErrorActionPreference='Stop';[Console]::InputEncoding=[Text.UTF8Encoding]::new($false);$p=[Console]::In.ReadToEnd();$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;$a=[IO." + api + "]::GetAccessControl($p);$rules=@($a.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]));$private=$rules.Count -eq 3;foreach($r in $rules){if($r.AccessControlType -ne 'Allow' -or $r.IdentityReference.Value -notin @($sid,'S-1-5-18','S-1-5-32-544') -or $r.FileSystemRights -ne [Security.AccessControl.FileSystemRights]::FullControl){$private=$false}};$sections=[Security.AccessControl.AccessControlSections]::Owner -bor [Security.AccessControl.AccessControlSections]::Group -bor [Security.AccessControl.AccessControlSections]::Access;[Console]::Out.Write((@{ownerMatches=$a.GetOwner([Security.Principal.SecurityIdentifier]).Value -eq $sid;protected=$a.AreAccessRulesProtected;privateRules=$private;sddl=$a.GetSecurityDescriptorSddlForm($sections)}|ConvertTo-Json -Compress))";
+  return JSON.parse(execFileSync(join(process.env.SystemRoot!, 'System32/WindowsPowerShell/v1.0/powershell.exe'),
+    ['-NoLogo','-NoProfile','-NonInteractive','-Command',script], { input: path, encoding: 'utf8', timeout: 5000, windowsHide: true })) as {
+      ownerMatches: boolean; protected: boolean; privateRules: boolean; sddl: string;
+    };
+}
+test.each(['plain','unicode'] as const)('fixture ownership: explicit Owner and private DACL at creation (%s)', async variant => {
+  const path = join(root, variant === 'unicode' ? '独占目录' : 'owned-directory');
+  createOwnedFixtureDirectory(path);
+  if (process.platform === 'win32') {
+    const security = await fixtureSecurity(path);
+    expect({ ownerMatches: security.ownerMatches, protected: security.protected, privateRules: security.privateRules })
+      .toEqual({ ownerMatches: true, protected: true, privateRules: true });
+  } else {
+    const stat = lstatSync(path); expect(stat.mode & 0o077).toBe(0); expect(stat.uid).toBe(process.getuid!());
+  }
+});
+test.each(['file','directory'] as const)('fixture ownership: an occupied %s is never adopted or changed', async kind => {
+  const path = join(root, 'occupied');
+  if (kind === 'directory') mkdirSync(path); else writeFileSync(path, 'preserve');
+  const sentinel = kind === 'directory' ? join(path, 'sentinel') : path;
+  if (kind === 'directory') writeFileSync(sentinel, 'preserve');
+  const before = lstatSync(path, { bigint: true });
+  const security = process.platform === 'win32' ? await fixtureSecurity(path, kind) : undefined;
+  expect(() => createOwnedFixtureDirectory(path)).toThrow();
+  const after = lstatSync(path, { bigint: true });
+  expect([after.dev, after.ino, after.mode]).toEqual([before.dev, before.ino, before.mode]);
+  expect(readFileSync(sentinel, 'utf8')).toBe('preserve');
+  if (security) expect((await fixtureSecurity(path, kind)).sddl).toBe(security.sddl);
+});
 
 test('fixture lifecycle: default allocation is independent of repository evidence directories', () => {
   const directory = fixtureDirectory();
@@ -220,7 +315,7 @@ test('private root admits a real fixed event and only bounded metadata', async (
 test.each(['plain','unicode'] as const)('actual current-user permissions admit the %s private fixture root', async variant => {
   if (variant === 'unicode') {
     const prefix = join(parent, '诊断私有根'); mkdirSync(prefix);
-    root = join(prefix, 'sa-task881-diagnostics-' + randomUUID().replaceAll('-', '')); mkdirSync(root, { mode: 0o700 });
+    root = join(prefix, 'sa-task881-diagnostics-' + randomUUID().replaceAll('-', '')); createOwnedFixtureDirectory(root);
     writeFileSync(join(root,'protected-start-diagnostics.json'), '{"version":1}', { mode: 0o600, flag: 'wx' }); vi.stubEnv('TEMP',root);
   }
   state.realAcl = true;

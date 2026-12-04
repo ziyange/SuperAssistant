@@ -47,6 +47,8 @@ TASK-880仅Artifact读取及Owner守卫，其WAL未知／BLOCKED／第3轮MAX3�
 
 2026-12-04用户明确批准一次采集器有界修正及一次CI采证：保持22路径、原第3轮／全部MAX3与旧失败／BLOCKED，仅临时修改protected-start-diagnostics.test.ts内采集器，不改产品逻辑、Owner／DACL脚本、49项测试正文或5000ms。固定长度TokenType／ElevationType／Elevation直接用4字节；变长SID／Groups只用65536字节有界实缓冲，不再以零长度探测且只接受122。逐字段独立留存成功值和失败信息类／错误码／容量／返回长度；Node与PowerShell独立采集，前者失败不跳过后者。仍只用PROCESS_QUERY_LIMITED_INFORMATION／TOKEN_QUERY，不启用权限、不修改Owner／令牌／ACL、不输出账户名、路径、完整令牌／组／权限或凭据。只作文本解析、编译／类型／lint准备，本地零令牌查询／零业务测试／零完整门禁；原工作流复用一次CI自动流程，只作采证，不重跑刷绿或作验收。字段不全或原Owner拒绝均按实记录，不追加CI；采证后按4f3a09bd88766204ecde44ea789850273ed695f0恢复测试文件SHA，只回填同一DEV-881，本地恢复记录不推送，main不合并。旧24没有记录具体失败信息类，保留该未知，不因当前修正补造旧证据。
 
+2026-12-04用户在完整令牌采证及明确的夹具创建修复方向后要求“修复”，授权同Pack内停止后有界修复例外：保持22路径、原第3轮／全部MAX3及旧失败／BLOCKED，仅在protected-start-diagnostics.test.ts修正新建父目录、beforeEach诊断根及Unicode诊断根的Owner创建语义。Windows以CreateDirectoryW与显式SECURITY_ATTRIBUTES在独占创建时指定当前用户Owner及原三主体FullControl私有DACL；不认领或改写已有路径，不改进程TokenOwner、不启用权限或改系统策略。保留原Owner／DACL脚本、产品源码、旧断言和时限，仅替换夹具创建调用并增加新回归。已有实际Owner拒绝CI保留作Owner RED，新增显式私有DACL／Owner及占用文件／目录反例各一次针对性RED／GREEN；一次只读安全审查及至多一次集中修正，随后仅一次完整本地应用／顺序治理及实际SHA CI，非预期验证失败即停、不刷绿、不新开Task／第4轮。临时采证代码继续保持撤回；普通读取／编译准备不授权新增令牌探针。新创建目录的删除仍须原规范路径及dev／ino身份检查，旧未跟踪资料／脏工作树／冻结审计保全。
+
 ### 本次实施设计与步骤
 2026-12-03用户在具体修正提案后回答“批准 继续”，明确允许一次停止后的单文件夹具修正及同一42项目标再验证：仅将新增测试中的Windows目录rename前置改为lstat身份变化的确定性注入，保留拒写／原日志不变并增加禁止新日志检查。不改生产逻辑、旧断言、时限或skip；仅此一次，再失败即停，不运行原58项、完整门禁或CI，不追加审查。原41/42失败、BLOCKED和本Pack／TASK-871／872／880原轮次及MAX3保持；通过也只证明受控诊断，不清除原ack未知或main阻断。
 
