@@ -121,12 +121,160 @@ function rows(): Row[] {
 }
 async function diagnostic() { return import('../../src/main/protected-start-diagnostics.js'); }
 
+// Temporary readonly collector correction authorized by TASK-881; restored after one CI.
+const ownerContextSourceV2 = String.raw`using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+public sealed class Task881FieldErrorV2 {
+  public int informationClass;
+  public int errorCode;
+  public int capacity;
+  public int needed;
+  public string stage;
+}
+public sealed class Task881TokenSnapshotV2 {
+  public string userSid;
+  public string ownerSid;
+  public string integritySid;
+  public int? tokenType;
+  public int? elevationType;
+  public bool? elevated;
+  public long? administratorAttributes;
+  public string status = "UNAVAILABLE";
+  public List<Task881FieldErrorV2> errors = new List<Task881FieldErrorV2>();
+}
+public static class Task881TokenReaderV2 {
+  [StructLayout(LayoutKind.Sequential)] public struct GroupEntry { public IntPtr sid; public uint attributes; }
+  [StructLayout(LayoutKind.Sequential)] public struct FirstGroup { public uint count; public GroupEntry first; }
+  [DllImport("kernel32.dll", SetLastError=true)] static extern IntPtr OpenProcess(uint access, bool inherit, int processId);
+  [DllImport("advapi32.dll", SetLastError=true)] static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+  [DllImport("advapi32.dll", SetLastError=true)] static extern bool GetTokenInformation(IntPtr token, int kind, IntPtr data, int size, out int needed);
+  [DllImport("kernel32.dll", SetLastError=true)] static extern bool CloseHandle(IntPtr handle);
+  sealed class ReadFailure : Exception {
+    public readonly Task881FieldErrorV2 detail;
+    public ReadFailure(int kind, int code, int capacity, int needed, string stage) {
+      detail = new Task881FieldErrorV2 { informationClass=kind, errorCode=code, capacity=capacity, needed=needed, stage=stage };
+    }
+  }
+  sealed class QueryBuffer : IDisposable {
+    public readonly IntPtr data;
+    public readonly int length;
+    public readonly int capacity;
+    public QueryBuffer(IntPtr data, int length, int capacity) { this.data=data; this.length=length; this.capacity=capacity; }
+    public void Dispose() { Marshal.FreeHGlobal(data); }
+  }
+  static QueryBuffer Information(IntPtr token, int kind, int capacity) {
+    if (capacity < 4 || capacity > 65536) throw new ReadFailure(kind, 13, capacity, 0, "CAPACITY");
+    IntPtr data = Marshal.AllocHGlobal(capacity);
+    try {
+      int needed;
+      if (!GetTokenInformation(token, kind, data, capacity, out needed))
+        throw new ReadFailure(kind, Marshal.GetLastWin32Error(), capacity, needed, "QUERY");
+      if (needed < 4 || needed > capacity) throw new ReadFailure(kind, 13, capacity, needed, "LENGTH");
+      return new QueryBuffer(data, needed, capacity);
+    } catch { Marshal.FreeHGlobal(data); throw; }
+  }
+  static string ReadSid(QueryBuffer buffer, IntPtr sid, int kind) {
+    long offset = sid.ToInt64() - buffer.data.ToInt64();
+    if (offset < 0 || offset + 8 > buffer.length) throw new ReadFailure(kind, 13, buffer.capacity, buffer.length, "SID_BOUNDS");
+    int length = 8 + 4 * Marshal.ReadByte(sid, 1);
+    if (length > 68 || offset + length > buffer.length) throw new ReadFailure(kind, 13, buffer.capacity, buffer.length, "SID_LENGTH");
+    return new SecurityIdentifier(sid).Value;
+  }
+  static string Sid(IntPtr token, int kind) {
+    using (QueryBuffer buffer = Information(token, kind, 65536)) {
+      if (buffer.length < IntPtr.Size) throw new ReadFailure(kind, 13, buffer.capacity, buffer.length, "POINTER");
+      return ReadSid(buffer, Marshal.ReadIntPtr(buffer.data), kind);
+    }
+  }
+  static int Number(IntPtr token, int kind) {
+    using (QueryBuffer buffer = Information(token, kind, 4)) {
+      if (buffer.length != 4) throw new ReadFailure(kind, 13, 4, buffer.length, "NUMBER");
+      return Marshal.ReadInt32(buffer.data);
+    }
+  }
+  static long AdministratorAttributes(IntPtr token) {
+    using (QueryBuffer buffer = Information(token, 2, 65536)) {
+      int count = Marshal.ReadInt32(buffer.data);
+      int offset = (int)Marshal.OffsetOf(typeof(FirstGroup), "first");
+      int stride = Marshal.SizeOf(typeof(GroupEntry));
+      if (count < 0 || count > 1024 || offset + count * stride > buffer.length)
+        throw new ReadFailure(2, 13, buffer.capacity, buffer.length, "GROUPS");
+      for (int i = 0; i < count; i++) {
+        IntPtr entry = IntPtr.Add(buffer.data, offset + i * stride);
+        if (ReadSid(buffer, Marshal.ReadIntPtr(entry), 2) == "S-1-5-32-544")
+          return unchecked((uint)Marshal.ReadInt32(entry, IntPtr.Size));
+      }
+      return -1;
+    }
+  }
+  static void Capture(Task881TokenSnapshotV2 snapshot, int kind, Action read) {
+    try { read(); }
+    catch (ReadFailure error) { snapshot.errors.Add(error.detail); }
+    catch (Exception error) { snapshot.errors.Add(new Task881FieldErrorV2 {
+      informationClass=kind, errorCode=error.HResult, capacity=0, needed=0, stage="COLLECTOR" }); }
+  }
+  public static Task881TokenSnapshotV2 Read(int processId) {
+    Task881TokenSnapshotV2 snapshot = new Task881TokenSnapshotV2();
+    IntPtr process = OpenProcess(0x1000, false, processId);
+    if (process == IntPtr.Zero) {
+      snapshot.errors.Add(new Task881FieldErrorV2 { informationClass=0, errorCode=Marshal.GetLastWin32Error(), stage="OPEN_PROCESS" });
+      return snapshot;
+    }
+    try {
+      IntPtr token;
+      if (!OpenProcessToken(process, 0x0008, out token)) {
+        snapshot.errors.Add(new Task881FieldErrorV2 { informationClass=0, errorCode=Marshal.GetLastWin32Error(), stage="OPEN_TOKEN" });
+        return snapshot;
+      }
+      try {
+        Capture(snapshot, 1, () => snapshot.userSid = Sid(token, 1));
+        Capture(snapshot, 4, () => snapshot.ownerSid = Sid(token, 4));
+        Capture(snapshot, 25, () => snapshot.integritySid = Sid(token, 25));
+        Capture(snapshot, 8, () => snapshot.tokenType = Number(token, 8));
+        Capture(snapshot, 18, () => snapshot.elevationType = Number(token, 18));
+        Capture(snapshot, 20, () => snapshot.elevated = Number(token, 20) != 0);
+        Capture(snapshot, 2, () => snapshot.administratorAttributes = AdministratorAttributes(token));
+        snapshot.status = snapshot.errors.Count == 0 ? "COMPLETE" : "PARTIAL";
+      } finally { CloseHandle(token); }
+    } finally { CloseHandle(process); }
+    return snapshot;
+  }
+}
+`;
+function ownerContextProbeV2(): string {
+  return `& {
+$task881Context=[ordered]@{schema=2;directoryOwnerSid=$old.GetOwner([Security.Principal.SecurityIdentifier]).Value;effectiveUserSid=$sid.Value;impersonationLevel=[Security.Principal.WindowsIdentity]::GetCurrent().ImpersonationLevel.ToString();directoryRulesProtected=$old.AreAccessRulesProtected;nodeProcessId=${process.pid};powerShellProcessId=$PID;nodeToken=$null;powerShellToken=$null;compileError=0;nodeError=0;powerShellError=0;stage='COMPILE'}
+try {
+$task881Source=@'
+${ownerContextSourceV2}
+'@
+Add-Type -TypeDefinition $task881Source -ErrorAction Stop
+} catch {$task881Context.compileError=$_.Exception.HResult}
+if($task881Context.compileError -eq 0){
+try {$task881Context.nodeToken=[Task881TokenReaderV2]::Read(${process.pid})} catch {$task881Context.nodeError=$_.Exception.HResult}
+try {$task881Context.powerShellToken=[Task881TokenReaderV2]::Read($PID)} catch {$task881Context.powerShellError=$_.Exception.HResult}
+$task881Context.stage='PARTIAL'
+if($task881Context.nodeToken.status -eq 'COMPLETE' -and $task881Context.powerShellToken.status -eq 'COMPLETE'){$task881Context.stage='COMPLETE'}
+}
+$task881Json=$task881Context|ConvertTo-Json -Compress -Depth 5
+if($task881Json.Length -le 4096){[Console]::Error.WriteLine('SA_TASK881_OWNER_CONTEXT_V2 '+$task881Json)}else{[Console]::Error.WriteLine('SA_TASK881_OWNER_CONTEXT_V2 {"schema":2,"stage":"OUTPUT_LIMIT"}')}
+};
+`;
+}
+
 beforeAll(async () => {
   parent = fixture.create();
   if (process.platform === 'win32') {
     const { execFileSync } = await vi.importActual<typeof import('node:child_process')>('node:child_process');
     const script = "$ErrorActionPreference='Stop';[Console]::InputEncoding=[Text.UTF8Encoding]::new($false);$p=[Console]::In.ReadToEnd();$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User;$old=[IO.Directory]::GetAccessControl($p);if($old.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $sid.Value){throw 'Fixture owner mismatch'};$a=New-Object Security.AccessControl.DirectorySecurity;$a.SetAccessRuleProtection($true,$false);foreach($id in @($sid.Value,'S-1-5-18','S-1-5-32-544')){$s=New-Object Security.Principal.SecurityIdentifier($id);$r=New-Object Security.AccessControl.FileSystemAccessRule($s,'FullControl','ContainerInherit,ObjectInherit','None','Allow');$a.AddAccessRule($r)};[IO.Directory]::SetAccessControl($p,$a)";
-    execFileSync(join(process.env.SystemRoot!, 'System32/WindowsPowerShell/v1.0/powershell.exe'), ['-NoLogo','-NoProfile','-NonInteractive','-Command',script], { input: parent, encoding: 'utf8', timeout: 5000, windowsHide: true });
+    const collectOwnerContext = process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_REPOSITORY === 'ziyange/SuperAssistant'
+      && process.env.GITHUB_REF === 'refs/heads/codex/phase-007-recovery-observation' && process.env.GITHUB_EVENT_NAME === 'push'
+      && process.env.GITHUB_RUN_ATTEMPT === '1';
+    const command = collectOwnerContext ? script.replace('if($old.GetOwner', ownerContextProbeV2() + 'if($old.GetOwner') : script;
+    execFileSync(join(process.env.SystemRoot!, 'System32/WindowsPowerShell/v1.0/powershell.exe'), ['-NoLogo','-NoProfile','-NonInteractive','-Command',command], { input: parent, encoding: 'utf8', timeout: 5000, windowsHide: true });
   }
 });
 beforeEach(async () => {
