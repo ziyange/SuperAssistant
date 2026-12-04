@@ -121,12 +121,115 @@ function rows(): Row[] {
 }
 async function diagnostic() { return import('../../src/main/protected-start-diagnostics.js'); }
 
+// Temporary, read-only collection authorized by TASK-881; removed after one CI run.
+const ownerContextSource = String.raw`
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+public sealed class Task881TokenSnapshot {
+  public string userSid;
+  public string ownerSid;
+  public string integritySid;
+  public int tokenType;
+  public int elevationType;
+  public bool elevated;
+  public long administratorAttributes;
+}
+public static class Task881TokenReader {
+  [StructLayout(LayoutKind.Sequential)] public struct GroupEntry { public IntPtr sid; public uint attributes; }
+  [StructLayout(LayoutKind.Sequential)] public struct FirstGroup { public uint count; public GroupEntry first; }
+  [DllImport("kernel32.dll", SetLastError=true)] static extern IntPtr OpenProcess(uint access, bool inherit, int processId);
+  [DllImport("advapi32.dll", SetLastError=true)] static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+  [DllImport("advapi32.dll", SetLastError=true)] static extern bool GetTokenInformation(IntPtr token, int kind, IntPtr data, int size, out int needed);
+  [DllImport("kernel32.dll", SetLastError=true)] static extern bool CloseHandle(IntPtr handle);
+  static IntPtr Information(IntPtr token, int kind, out int size) {
+    size = 0;
+    bool unexpected = GetTokenInformation(token, kind, IntPtr.Zero, 0, out size);
+    int error = Marshal.GetLastWin32Error();
+    if (unexpected || error != 122) throw new Win32Exception(error);
+    if (size < 4 || size > 65536) throw new InvalidOperationException("TOKEN_SIZE");
+    IntPtr data = Marshal.AllocHGlobal(size);
+    try {
+      int needed;
+      if (!GetTokenInformation(token, kind, data, size, out needed)) throw new Win32Exception(Marshal.GetLastWin32Error());
+      return data;
+    } catch { Marshal.FreeHGlobal(data); throw; }
+  }
+  static string Sid(IntPtr token, int kind) {
+    int size; IntPtr data = Information(token, kind, out size);
+    try { return new SecurityIdentifier(Marshal.ReadIntPtr(data)).Value; }
+    finally { Marshal.FreeHGlobal(data); }
+  }
+  static int Number(IntPtr token, int kind) {
+    int size; IntPtr data = Information(token, kind, out size);
+    try { return Marshal.ReadInt32(data); }
+    finally { Marshal.FreeHGlobal(data); }
+  }
+  static long AdministratorAttributes(IntPtr token) {
+    int size; IntPtr data = Information(token, 2, out size);
+    try {
+      int count = Marshal.ReadInt32(data);
+      int offset = (int)Marshal.OffsetOf(typeof(FirstGroup), "first");
+      int stride = Marshal.SizeOf(typeof(GroupEntry));
+      if (count < 0 || count > 1024 || offset + count * stride > size) throw new InvalidOperationException("GROUP_SIZE");
+      for (int i = 0; i < count; i++) {
+        IntPtr entry = IntPtr.Add(data, offset + i * stride);
+        if (new SecurityIdentifier(Marshal.ReadIntPtr(entry)).Value == "S-1-5-32-544")
+          return unchecked((uint)Marshal.ReadInt32(entry, IntPtr.Size));
+      }
+      return -1;
+    } finally { Marshal.FreeHGlobal(data); }
+  }
+  public static Task881TokenSnapshot Read(int processId) {
+    IntPtr process = OpenProcess(0x1000, false, processId);
+    if (process == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
+    try {
+      IntPtr token;
+      if (!OpenProcessToken(process, 0x0008, out token)) throw new Win32Exception(Marshal.GetLastWin32Error());
+      try {
+        return new Task881TokenSnapshot {
+          userSid = Sid(token, 1), ownerSid = Sid(token, 4), integritySid = Sid(token, 25),
+          tokenType = Number(token, 8), elevationType = Number(token, 18), elevated = Number(token, 20) != 0,
+          administratorAttributes = AdministratorAttributes(token)
+        };
+      } finally { CloseHandle(token); }
+    } finally { CloseHandle(process); }
+  }
+}`;
+function ownerContextProbe(): string {
+  return `& {
+$task881Context = [ordered]@{schema=1;directoryOwnerSid=$old.GetOwner([Security.Principal.SecurityIdentifier]).Value;effectiveUserSid=$sid.Value;impersonationLevel=[Security.Principal.WindowsIdentity]::GetCurrent().ImpersonationLevel.ToString();directoryRulesProtected=$old.AreAccessRulesProtected;nodeProcessId=${process.pid};powerShellProcessId=$PID;nodeToken=$null;powerShellToken=$null;stage='COMPILE';errorCode=0}
+try {
+$task881Source = @'
+${ownerContextSource}
+'@
+Add-Type -TypeDefinition $task881Source -ErrorAction Stop
+$task881Context.stage='NODE_TOKEN'
+$task881Context.nodeToken=[Task881TokenReader]::Read(${process.pid})
+$task881Context.stage='POWERSHELL_TOKEN'
+$task881Context.powerShellToken=[Task881TokenReader]::Read($PID)
+$task881Context.stage='COMPLETE'
+} catch {
+$task881Exception=$_.Exception
+if($task881Exception.InnerException){$task881Exception=$task881Exception.InnerException}
+if($task881Exception -is [ComponentModel.Win32Exception]){$task881Context.errorCode=$task881Exception.NativeErrorCode}else{$task881Context.errorCode=$task881Exception.HResult}
+}
+$task881Json=$task881Context|ConvertTo-Json -Compress -Depth 5
+if($task881Json.Length -le 4096){[Console]::Error.WriteLine('SA_TASK881_OWNER_CONTEXT_V1 '+$task881Json)}else{[Console]::Error.WriteLine('SA_TASK881_OWNER_CONTEXT_V1 {"schema":1,"stage":"OUTPUT_LIMIT","errorCode":0}')}
+};`;
+}
+
 beforeAll(async () => {
   parent = fixture.create();
   if (process.platform === 'win32') {
     const { execFileSync } = await vi.importActual<typeof import('node:child_process')>('node:child_process');
     const script = "$ErrorActionPreference='Stop';[Console]::InputEncoding=[Text.UTF8Encoding]::new($false);$p=[Console]::In.ReadToEnd();$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User;$old=[IO.Directory]::GetAccessControl($p);if($old.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $sid.Value){throw 'Fixture owner mismatch'};$a=New-Object Security.AccessControl.DirectorySecurity;$a.SetAccessRuleProtection($true,$false);foreach($id in @($sid.Value,'S-1-5-18','S-1-5-32-544')){$s=New-Object Security.Principal.SecurityIdentifier($id);$r=New-Object Security.AccessControl.FileSystemAccessRule($s,'FullControl','ContainerInherit,ObjectInherit','None','Allow');$a.AddAccessRule($r)};[IO.Directory]::SetAccessControl($p,$a)";
-    execFileSync(join(process.env.SystemRoot!, 'System32/WindowsPowerShell/v1.0/powershell.exe'), ['-NoLogo','-NoProfile','-NonInteractive','-Command',script], { input: parent, encoding: 'utf8', timeout: 5000, windowsHide: true });
+    const collectOwnerContext = process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_REPOSITORY === 'ziyange/SuperAssistant'
+      && process.env.GITHUB_REF === 'refs/heads/codex/phase-007-recovery-observation' && process.env.GITHUB_EVENT_NAME === 'push'
+      && process.env.GITHUB_RUN_ATTEMPT === '1';
+    const command = collectOwnerContext ? script.replace('if($old.GetOwner', ownerContextProbe() + 'if($old.GetOwner') : script;
+    execFileSync(join(process.env.SystemRoot!, 'System32/WindowsPowerShell/v1.0/powershell.exe'), ['-NoLogo','-NoProfile','-NonInteractive','-Command',command], { input: parent, encoding: 'utf8', timeout: 5000, windowsHide: true });
   }
 });
 beforeEach(async () => {

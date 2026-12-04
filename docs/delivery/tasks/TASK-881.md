@@ -43,6 +43,8 @@ TASK-880仅Artifact读取及Owner守卫，其WAL未知／BLOCKED／第3轮MAX3�
 
 2026-12-04用户明确批准停止后有界修复例外：保持原22路径，仅在protected-start-diagnostics.test.ts修复诊断夹具独占目录创建及初始化失败后的安全清理，并在本Pack／同一DEV-881回填结果。原第3轮、MAX_ITERATIONS=3、全部旧失败及TASK-871／872／880阻断和MAX3不重置。本次先验证确定性回归及原43项诊断用例：唯一预期RED只证明新夹具边界缺陷，集中修复后一次针对性GREEN；通过后仅一次完整应用／顺序治理及实际SHA CI，任何非预期失败即停，不重跑刷绿。不改产品逻辑、原断言、时限、skip、Buffer／loader或冻结证据，不新增外部连通及系统权限；Windows仅为本次新建自有临时目录设置原有私有DACL。设计为规范系统TEMP下原子独占创建，记录目录身份；只有规范路径、父目录及dev／ino均吻合才递归清理，创建失败无已确认所有权时不删除，保留原初始化错误和不确定现场。
 
+2026-12-04用户明确批准一次停止后有界采证：保持22路径、原第3轮及全部MAX3、旧失败／BLOCKED，不猜改或放宽Owner／DACL。仅临时修改protected-start-diagnostics.test.ts，在原beforeAll的GetAccessControl与Owner判定之间读取目录Owner SID、实际Node及PowerShell进程的TokenUser／TokenOwner／TokenType／提升类型／完整性SID／管理员组有限属性及有效身份模拟级别；只用PROCESS_QUERY_LIMITED_INFORMATION与TOKEN_QUERY，不启用权限、不改Owner／令牌／ACL，不输出账户名、路径、完整组／权限列表、环境或凭据。固定前缀单条有界JSON，查询失败只记有限阶段和错误码，不改变原守卫、错误或5000ms；全部原测试和断言保持。先作编译／静态准备，不运行本地ACK、unit或完整门禁；现有工作流无单项入口且不扩大工作流路径，故仅推送一次采证提交复用原CI自动流程，伴随job及测试结果只记诊断，不用于修复验收或刷绿，不重跑。仅本仓库／本候选分支push首个attempt启用，beforeAll单次采样；未复现或字段不可用亦停止。采证后以c6db8e62b4ccc65934ecc4e7033e849b5dc228cb恢复测试文件SHA，只回填同一DEV-881，不触发第二次CI、不新开Task／第4轮，不合并main。Windows查询只针对当前测试进程及其自有PowerShell子进程；句柄和查询缓冲均finally释放。
+
 ### 本次实施设计与步骤
 2026-12-03用户在具体修正提案后回答“批准 继续”，明确允许一次停止后的单文件夹具修正及同一42项目标再验证：仅将新增测试中的Windows目录rename前置改为lstat身份变化的确定性注入，保留拒写／原日志不变并增加禁止新日志检查。不改生产逻辑、旧断言、时限或skip；仅此一次，再失败即停，不运行原58项、完整门禁或CI，不追加审查。原41/42失败、BLOCKED和本Pack／TASK-871／872／880原轮次及MAX3保持；通过也只证明受控诊断，不清除原ack未知或main阻断。
 
