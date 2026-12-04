@@ -141,6 +141,9 @@ reconcile保持原runtime及observe输入，新增只读返回数组；每项只
 原模块只读观察、有效反例及真实Electron正式IPC证据、完整门禁／实际CI与同一中文成果记录；旧WIP和用户资料保全。
 
 ## Current Gate
+BLOCKED — 本次采集器有界修正及唯一CI采证目标已完成，原第3轮／全部MAX3与22路径不重置。[采证CI](https://github.com/ziyange/SuperAssistant/actions/runs/47287183845)实际检出a0010b3cc0f6bb23f7215dc00e7bc5ad30b8657f；两份令牌快照均COMPLETE、errors为空，compile／Node／PowerShell错误码均0，本次未再报24。Node与PowerShell实测User SID均为S-1-5-21-3699051342-101845505-2735656583-500，TokenOwner均为S-1-5-32-544，提升标记true、ElevationType=1(Default)、Integrity SID=S-1-16-12288(High)、TokenType=1(Primary)、管理员组属性15；目录Owner与TokenOwner一致而不同于User SID，直接解释原Owner前置拒绝。这符合Windows默认对象Owner可取令牌中组SID的规则；夹具不能把默认Owner等同User SID，不能据此放宽Owner／DACL。原Fixture owner mismatch仍发生，49项诊断测试未运行，CI整体未过，不是修复验收。临时采集器已按4f3a09bd88766204ecde44ea789850273ed695f0逐字节恢复，apps／packages／services与采证前一致；本地零令牌查询／零测试／零完整门禁，无追加CI、权限调整或产品修正。旧24具体失败信息类未记录，继续保留未知，不反填旧证据；原ACK根因、旧BLOCKED和MAX3保留，main未合并。详细字段、局限与结果归[同一DEV-881](../development-log.md#记录-dev-881)及忽略目录owner-context-probe-v2/result.json、restore.json，单次采证额度已耗尽。
+
+### 上次部分Owner采证（保留）
 BLOCKED — 本次一次有界采证已耗尽并停止，22路径／原第3轮／全部MAX3不变。采证SHA bb5b7edf120bfea9f6d88c459ab668cc4f5a7746在[实际CI](https://github.com/ziyange/SuperAssistant/actions/runs/47281832005)检出日志核对一致；原Owner拒绝再次发生。单次上下文实测目录Owner为S-1-5-32-544，执行检查的PowerShell有效用户为S-1-5-21-3699051342-101845505-2735656583-500，模拟级别None、目录DACL仍继承。两者确实不等，直接解释原比较拒绝；未放宽守卫。Native采集停在NODE_TOKEN错误24，Node／PowerShell TokenOwner、提升／完整性及组属性未取得；采集器未记录失败信息类／所需长度，且快照仅在全部子查询成功后返回、Node错误后跳过PowerShell查询，因此不能声称令牌默认Owner链路已完整查清或据此修改。日志两次呈现相同PID／JSON，去重1组，不是重跑。测试源码已按c6db8e62b4ccc65934ecc4e7033e849b5dc228cb逐字节恢复，apps／packages／services与采证前一致；本地零令牌查询／零测试／零完整门禁，未追加CI或修复，未改权限策略。伴随CI结果不是验收，原ACK根因、旧失败／BLOCKED及MAX3保留，main未合并。原始日志、result.json与restore.json归同一忽略目录owner-context-probe；结论归[同一DEV-881](../development-log.md#记录-dev-881)。
 
 ### 上次停止后夹具修复例外（保留）
