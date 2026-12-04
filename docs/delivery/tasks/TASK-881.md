@@ -143,6 +143,9 @@ reconcile保持原runtime及observe输入，新增只读返回数组；每项只
 原模块只读观察、有效反例及真实Electron正式IPC证据、完整门禁／实际CI与同一中文成果记录；旧WIP和用户资料保全。
 
 ## Current Gate
+本次显式Owner夹具修复已实现并通过独立验收；原第3轮／MAX3=3与22路径保持，历史整体BLOCKED及TASK-871／872／880阻断不清除，main未合并。实现提交161bb04e0c64f33bf923b34388fc55d28844e614的[实际应用CI](https://github.com/ziyange/SuperAssistant/actions/runs/47296315347)与[治理CI](https://github.com/ziyange/SuperAssistant/actions/runs/47296315379)均success，三个job检出SHA已核对；诊断53/53零skip、unit205文件1809通过加原9延期（总1818）、contract50/50、PG16 13/13零skip、真实Electron20/20，打包444文件及原生凭据／进程检查通过。本地唯一完整应用门禁含浏览器13/13，顺序治理225包／99REQ／5份Schema／34段冻结历史／69单测及精确22路径通过。只在独占创建时指定当前用户Owner与原三主体私有DACL，不修改已有路径、令牌或产品判定；原Owner／DACL脚本、旧断言和时限保持。此次关闭已证明的夹具默认Owner假设错误，不证明原ACK首因或H1–H3验收，不追加CI／测试刷绿。收尾仅本地回填同一[DEV-881](../development-log.md#记录-dev-881)，不推送记录提交触发第二次CI；本例外预算已耗尽，旧失败及全部MAX3保留。
+
+### 上次完整Owner采证（保留）
 BLOCKED — 本次采集器有界修正及唯一CI采证目标已完成，原第3轮／全部MAX3与22路径不重置。[采证CI](https://github.com/ziyange/SuperAssistant/actions/runs/47287183845)实际检出a0010b3cc0f6bb23f7215dc00e7bc5ad30b8657f；两份令牌快照均COMPLETE、errors为空，compile／Node／PowerShell错误码均0，本次未再报24。Node与PowerShell实测User SID均为S-1-5-21-3699051342-101845505-2735656583-500，TokenOwner均为S-1-5-32-544，提升标记true、ElevationType=1(Default)、Integrity SID=S-1-16-12288(High)、TokenType=1(Primary)、管理员组属性15；目录Owner与TokenOwner一致而不同于User SID，直接解释原Owner前置拒绝。这符合Windows默认对象Owner可取令牌中组SID的规则；夹具不能把默认Owner等同User SID，不能据此放宽Owner／DACL。原Fixture owner mismatch仍发生，49项诊断测试未运行，CI整体未过，不是修复验收。临时采集器已按4f3a09bd88766204ecde44ea789850273ed695f0逐字节恢复，apps／packages／services与采证前一致；本地零令牌查询／零测试／零完整门禁，无追加CI、权限调整或产品修正。旧24具体失败信息类未记录，继续保留未知，不反填旧证据；原ACK根因、旧BLOCKED和MAX3保留，main未合并。详细字段、局限与结果归[同一DEV-881](../development-log.md#记录-dev-881)及忽略目录owner-context-probe-v2/result.json、restore.json，单次采证额度已耗尽。
 
 ### 上次部分Owner采证（保留）
