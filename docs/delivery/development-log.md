@@ -489,15 +489,13 @@ Function 错配夹具首次把两个相同名／版本目录放到同一 Agent�
 - 遗留：当前TASK-882第2轮BLOCKED／MAX3，原实际CI额度及本次用户另行批准的单次计时采证例外均已耗尽，禁止自动第3轮。现行6路径只记录本次临时采证及恢复的历史精确范围，不授予继续编辑该文件、测试或CI权限；原NOT_AUTHORIZED提案只属批准前快照。原5928ms失败未复现、具体慢点仍未知；不把本次诊断CI成功当作修复，不追加本地业务测试／完整门禁、产品修正或刷绿，源文件已按SHA恢复。旧TASK-871／872／880／881失败、BLOCKED、全部MAX3及原ACK／WAL未知保留，不借本项解除上限。可信安装、每Attempt效果约束、完整取消／终态／Lease事务及正式执行闭环仍未验收，Daybreak高风险不关闭。用户资料、旧脏工作树、冻结审计保全；恢复和事实回填只在本地提交，不触发第二次CI，main未合并，DSH及外部连通继续暂缓，集中UI/UX后置。
 
 2026-12-04用户批准一次停止后CI计时采证后，精确允许清单5→6，仅临时修改原reserved-payload-service.test.ts失败用例。批准时原文件SHA及补丁SHA均核对一致；静态语法树去除纯计时后与原断言／await／清理完全一致，其他测试文本保持，受影响lint／桌面typecheck及材料检查通过。没有运行本地业务测试或完整门禁。唯一诊断提交fcd91b370282d585cdfddf98c0535ff41f09d893的[应用与PG16 CI](https://github.com/ziyange/SuperAssistant/actions/runs/47313487728)及[治理CI](https://github.com/ziyange/SuperAssistant/actions/runs/47313487768)均completed／success，三个job检出完整SHA逐一核对。13条固定阶段JSON齐全、唯一且未触及20条上限，只含阶段／elapsed／delta数字；捕获函数体总164ms，其中规范临时根后持久库初始化126ms、幂等迁移复查2ms、seed8ms、payload创建2ms、双连接恢复3ms、原文读取／断言1ms、首连接关闭18ms、目录清理2ms。整数四舍五入有毫秒舍入差，不强造总和一致；second-open及second-close区间分别包含原mock恢复操作，0ms表示低于舍入精度，不表示未执行。默认报告未给出该快速通过单项的独立duration，164ms只属于本次函数体计时；目标文件28项全过。伴随unit205文件1813通过加原9延期（总1822）、必需合成凭据集成汇总、contract50/50、PG16 13/13零skip及治理69单测均成功，只记诊断上下文，不算修复验收。原5928ms超时没有复现，旧日志缺分段，不能用当前成功路径解释原慢点或归因锁／磁盘／反病毒，按批准条件停止。临时测试文件已按原SHA256 3fba76e177581a548d0ea3392861e55709130c796be001cb7ed8ccdcab16df83逐字节恢复，全部应用输入与采证前一致，恢复后零测试／零额外CI；原首轮空白及319f412失败、BLOCKED、轮次／MAX3保持，main未合并。原始job日志、13阶段、静态比对、唯一启动标记及恢复证据统一在recovery-timing-capture，ci-analysis.json／restore.json固定结果；未新开任务／报告或追加采集。
-
-
 ## 记录 DEV-883
 
 - 任务：TASK-883
 - 日期：2026-12-05
-- 类型：成果
+- 类型：阶段成果
 - 结论：PLANNED
-- 说明：首页和Task Detail已接到同一Decision原生审阅；共享跨导航待处理锁，只提交原ID。记录后按原ID重新读取主进程记录，核对Task／question／level及RESOLVED后更新两个投影；读失败明确提示并只读重试，不重放答案、不重置分页、不宣称执行恢复。主进程、IPC、原数据库事务及授权规则不改，原Protected metadata-only拒绝保留。用户已要求基于当前可运行版本继续独立功能，旧失败／BLOCKED／MAX3仍保留，不再以未复现旧首因阻止本项接线；DSH外部连通及集中UI/UX继续后置。
+- 说明：首次本地／远端治理均因本条类型误写为“成果”而在材料检查拒绝，允许枚举为“阶段成果／问题”；已定位并仅修正记录类型，不改校验器。原始7d1396b的治理失败及后续未执行项保留，当前第2轮只修记录，应用源码保持。首页和Task Detail已接到同一Decision原生审阅；共享跨导航待处理锁，只提交原ID。记录后按原ID重新读取主进程记录，核对Task／question／level及RESOLVED后更新两个投影；读失败明确提示并只读重试，不重放答案、不重置分页、不宣称执行恢复。主进程、IPC、原数据库事务及授权规则不改，原Protected metadata-only拒绝保留。用户已要求基于当前可运行版本继续独立功能，旧失败／BLOCKED／MAX3仍保留，不再以未复现旧首因阻止本项接线；DSH外部连通及集中UI/UX继续后置。
 - 验证状态：PLANNED
 - 验证：初始14项13个有效RED及1个拒绝控制通过；卸载后多余读取另1项有效RED后，以active守卫最小修复。最终16新项加原13项29/29零skip；原生权限／跨Workspace等既有主进程断言未改。真实Electron原范围及首页ALLOW／Task入口DENY两条新链3/3，通过正式preload、实际原生审阅窗口及原SQLite事务核对同一Decision／原Attempt、一条PENDING resume、Lease归属／fence／状态和重启同一记录；合成答案由测试替换最终系统对话返回，不冒称人工原生验收或resume已执行。浏览器实际App两入口2/2。一次只读审查0 Critical／0 Important／1 Minor；为避免本地提示掩盖原投影未更新，新增两处直接canonical status断言，两次有界缺陷注入均有效RED，App按原SHA恢复后同组GREEN，不追加审查。新测试ByRole选项及参数类型lint准备错误已修正，未改变项目规则／原断言／时限。renderer生产构建及受影响lint／类型检查通过，打包清单只同步实际新资产名。完整应用、顺序治理及实际代码SHA CI尚待完成，当前不报整体验收。
 - 证据：[本任务范围与计划](tasks/TASK-883.md)、[共享审阅控制与显示](../../apps/desktop/src/renderer/decision-center.tsx)、[正式App接线](../../apps/desktop/src/renderer/App.tsx)、[真实桌面双入口](../../apps/desktop/tests/real-desktop/decision-surfaces.spec.ts)。原始red、unmount-red、projection-proof、final-target及electron-target／browser-target日志和截图统一在忽略目录.superpowers/task883-evidence；不另建重复报告。
