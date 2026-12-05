@@ -412,27 +412,75 @@ test('concurrent recoveries authenticate and link the same payload idempotently'
     expect(await service.reconcile({ ...scope, kind: 'PROPOSAL' })).toBe('UNRESOLVED');
   } finally { vi.restoreAllMocks(); db.close(); }
 });
-test('two reopened SQLite connections recover the same record without extra key writes', async () => {
-  const folder = mkdtempSync(join(tmpdir(), 'sa-recover-'));
-  const path = join(folder, 'control.sqlite');
-  const first = createFoundationDatabase(path);
-  let second: Database.Database | undefined;
-  const vault = new TestVault();
+test('two reopened SQLite connections recover the same record without extra key writes', async ({ onTestFailed, onTestFinished, signal }) => {
+  let recording = process.env.CI === 'true' && process.env.GITHUB_REPOSITORY === 'ziyange/SuperAssistant'
+    && process.env.GITHUB_REF === 'refs/heads/codex/phase-007-recovery-observation'
+    && process.env.GITHUB_RUN_ATTEMPT === '1';
+  let startedMono = 0, startedWall = 0, bodyFinished = false, emitted = false;
+  const phases: Array<{ phase: string; monoMs: number; wallMs: number }> = [];
+  let atAbort: { bodyFinished: boolean; phaseCount: number; monoMs: number; wallMs: number } | null = null;
+  try { if (recording) { startedMono = globalThis.performance.now(); startedWall = Date.now(); } }
+  catch { recording = false; }
+  const mark = (phase: string) => {
+    if (!recording || phases.length >= 20) return;
+    try { phases.push({ phase, monoMs: Math.round(globalThis.performance.now() - startedMono), wallMs: Date.now() - startedWall }); } catch { /* Preserve original behavior. */ }
+  };
+  const captureAbort = () => {
+    if (!recording || atAbort) return;
+    try { atAbort = { bodyFinished, phaseCount: phases.length,
+      monoMs: Math.round(globalThis.performance.now() - startedMono), wallMs: Date.now() - startedWall }; } catch { /* Preserve original error. */ }
+  };
+  if (recording) try {
+    signal.addEventListener('abort', captureAbort, { once: true });
+    if (signal.aborted) captureAbort();
+    onTestFinished(() => { try { signal.removeEventListener('abort', captureAbort); } catch { /* No secondary failure. */ } });
+    onTestFailed(() => {
+      if (!recording || emitted) return;
+      emitted = true;
+      try {
+        const output = 'TASK882_RECOVERY_FAILURE ' + JSON.stringify({ version: 1, bodyFinished,
+          signalAborted: signal.aborted, atAbort, phases });
+        if (output.length < 4096) process.stderr.write(output + '\n');
+        else process.stderr.write('TASK882_RECOVERY_FAILURE {"version":1,"truncated":true}\n');
+      } catch { /* Evidence must not replace the original test error. */ }
+    });
+  } catch { recording = false; try { signal.removeEventListener('abort', captureAbort); } catch { /* No secondary failure. */ } }
   try {
-    applyMigrations(first);
-    first.prepare("INSERT INTO workspaces VALUES ('w','local-owner','Local','ACTIVE','2026','2026',1)").run();
-    first.prepare("INSERT INTO projects VALUES ('p','w','P','E:/fixture','e:/fixture','ACTIVE',NULL,1,'2026','2026',1)").run();
-    const journal = new ProtectedKeyReservations(first); const creator = new ReservedPayloadService(first, journal, vault);
-    vi.spyOn(journal, 'markLinked').mockImplementation(() => { throw new Error('simulated interruption'); });
-    await expect(creator.create(scope, 'text')).rejects.toThrow();
-    vi.restoreAllMocks();
-    second = new Database(path);
-    const recovery1 = new ReservedPayloadService(first, new ProtectedKeyReservations(first), vault);
-    const recovery2 = new ReservedPayloadService(second, new ProtectedKeyReservations(second), vault);
-    expect(await Promise.all([recovery1.reconcile(scope), recovery2.reconcile(scope)])).toEqual(['LINKED', 'LINKED']);
-    expect(await recovery2.read(scope)).toBe('text');
-    expect(vault.writes).toBe(1);
-  } finally { vi.restoreAllMocks(); second?.close(); first.close(); rmSync(folder, { recursive: true, force: true }); }
+    mark('begin');
+    const folder = mkdtempSync(join(tmpdir(), 'sa-recover-'));
+    const path = join(folder, 'control.sqlite');
+    mark('temporary-root-created');
+    const first = createFoundationDatabase(path);
+    mark('persistent-open-finished');
+    let second: Database.Database | undefined;
+    const vault = new TestVault();
+    try {
+      applyMigrations(first);
+      mark('migration-recheck-finished');
+      first.prepare("INSERT INTO workspaces VALUES ('w','local-owner','Local','ACTIVE','2026','2026',1)").run();
+      first.prepare("INSERT INTO projects VALUES ('p','w','P','E:/fixture','e:/fixture','ACTIVE',NULL,1,'2026','2026',1)").run();
+      mark('seed-finished');
+      const journal = new ProtectedKeyReservations(first); const creator = new ReservedPayloadService(first, journal, vault);
+      vi.spyOn(journal, 'markLinked').mockImplementation(() => { throw new Error('simulated interruption'); });
+      await expect(creator.create(scope, 'text')).rejects.toThrow();
+      mark('payload-creation-finished');
+      vi.restoreAllMocks();
+      second = new Database(path);
+      mark('second-open-finished');
+      const recovery1 = new ReservedPayloadService(first, new ProtectedKeyReservations(first), vault);
+      const recovery2 = new ReservedPayloadService(second, new ProtectedKeyReservations(second), vault);
+      expect(await Promise.all([recovery1.reconcile(scope), recovery2.reconcile(scope)])).toEqual(['LINKED', 'LINKED']);
+      mark('concurrent-recovery-finished');
+      expect(await recovery2.read(scope)).toBe('text');
+      expect(vault.writes).toBe(1);
+      mark('read-and-assertions-finished');
+    } finally {
+      mark('cleanup-started');
+      vi.restoreAllMocks(); second?.close(); mark('second-close-finished');
+      first.close(); mark('first-close-finished');
+      rmSync(folder, { recursive: true, force: true }); mark('directory-cleanup-finished');
+    }
+  } finally { bodyFinished = true; }
 });
 test('two worker connections contend to authenticate and recover one committed payload', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'sa-recovery-workers-'));
