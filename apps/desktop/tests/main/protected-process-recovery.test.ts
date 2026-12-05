@@ -12,9 +12,8 @@ import process from 'node:process';
 import { setTimeout, clearTimeout } from 'node:timers';
 import { fileURLToPath, URL } from 'node:url';
 import { isDeepStrictEqual, promisify } from 'node:util';
-import { runInNewContext } from 'node:vm';
 import Database from 'better-sqlite3';
-import { expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 
 const runner = fileURLToPath(new URL('../fixtures/protected-process-runner.mjs', import.meta.url));
 const loader = new URL('../fixtures/protected-process-loader.mjs', import.meta.url).href;
@@ -106,129 +105,6 @@ test.skipIf(process.platform !== 'win32').each(['manifest', 'directory'] as cons
     }
   }, 30000
 );
-
-type PreflightMode = 'fingerprint-script' | 'fingerprint-duplicate' | 'baseline-single' | 'baseline-duplicate';
-type PreflightOptions = { workerData: unknown; execArgv?: string[] };
-async function preflightBoundary<T>(mode: PreflightMode, action: (probe: {
-  options: PreflightOptions[]; publishedAfterClose: boolean[]; closeCalls: number; terminateCalls: number;
-  fingerprint: typeof import('../../src/main/local-goal-draft.js').fingerprintExecutable;
-  baseline: typeof import('../../src/main/async-project-baseline.js').readProjectHeadAsync;
-}) => Promise<T>, closeFails = false, exitCode = 0): Promise<T> {
-  vi.resetModules();
-  const probe = { options: [] as PreflightOptions[], publishedAfterClose: [] as boolean[], closeCalls: 0, terminateCalls: 0 };
-  const data = Buffer.from('approved-binary');
-  const metadata = () => ({ isFile: () => true, dev: 1n, ino: 2n, size: BigInt(data.length), mtimeNs: 3n, ctimeNs: 4n });
-  const value = { hash: createHash('sha256').update(data).digest('hex'), dev: '1', ino: '2', size: String(data.length), modified: '3', changed: '4' };
-  vi.doMock('node:worker_threads', async () => {
-    const actual = await vi.importActual<typeof import('node:worker_threads')>('node:worker_threads');
-    class BoundaryWorker extends EventEmitter {
-      readonly threadId = 101;
-      constructor(source: string, options: PreflightOptions) {
-        super();
-        probe.options.push(options);
-        void Promise.resolve().then(() => {
-          try {
-            if (mode === 'fingerprint-script') {
-              let closed = false;
-              runInNewContext(source, {
-                Buffer,
-                require: (name: string) => {
-                  if (name === 'node:worker_threads') return { workerData: options.workerData, parentPort: {
-                    postMessage: (message: unknown) => { probe.publishedAfterClose.push(closed); this.emit('message', message); }
-                  } };
-                  if (name === 'node:crypto') return { createHash };
-                  if (name === 'node:fs') return {
-                    realpathSync: (path: string) => path, openSync: () => 42, fstatSync: metadata, statSync: metadata,
-                    readSync: (_fd: number, output: Buffer, offset: number, length: number, position: number) => {
-                      const count = Math.min(length, data.length - position);
-                      data.copy(output, offset, position, position + count);
-                      return count;
-                    },
-                    closeSync: () => { probe.closeCalls++; if (closeFails) throw new Error('Injected close failure'); closed = true; }
-                  };
-                  throw new Error('Unexpected worker dependency');
-                }
-              }, { timeout: 1000 });
-            } else if (mode === 'fingerprint-duplicate') {
-              this.emit('message', value);
-              this.emit('message', null);
-            } else {
-              this.emit('message', 'a'.repeat(40));
-              if (mode === 'baseline-duplicate') this.emit('message', 'b'.repeat(40));
-            }
-            this.emit('exit', exitCode);
-          } catch (error) { this.emit('error', error); this.emit('exit', 1); }
-        });
-      }
-      async terminate(): Promise<number> { probe.terminateCalls++; return 1; }
-    }
-    return { ...actual, Worker: BoundaryWorker };
-  });
-  try {
-    const { fingerprintExecutable } = await import('../../src/main/local-goal-draft.js');
-    const { readProjectHeadAsync } = await import('../../src/main/async-project-baseline.js');
-    return await action({ ...probe, get closeCalls() { return probe.closeCalls; }, get terminateCalls() { return probe.terminateCalls; },
-      fingerprint: fingerprintExecutable, baseline: readProjectHeadAsync });
-  } finally {
-    vi.doUnmock('node:worker_threads');
-    vi.resetModules();
-  }
-}
-
-test('preflight boundary: fingerprint workers retain the host execArgv policy', async () => {
-  await preflightBoundary('fingerprint-script', async probe => {
-    await probe.fingerprint(join(tmpdir(), 'approved-agent.exe'));
-    expect(Object.hasOwn(probe.options[0] ?? {}, 'execArgv')).toBe(false);
-  });
-});
-test('preflight boundary: baseline workers retain the host execArgv policy', async () => {
-  await preflightBoundary('baseline-single', async probe => {
-    expect(await probe.baseline(tmpdir())).toBe('a'.repeat(40));
-    expect(Object.hasOwn(probe.options[0] ?? {}, 'execArgv')).toBe(false);
-  });
-});
-test('preflight boundary: fingerprint publishes only after its descriptor closes', async () => {
-  await preflightBoundary('fingerprint-script', async probe => {
-    const value = await probe.fingerprint(join(tmpdir(), 'approved-agent.exe'));
-    expect(value.hash).toBe(createHash('sha256').update('approved-binary').digest('hex'));
-    expect(probe.closeCalls).toBe(1);
-    expect(probe.publishedAfterClose).toEqual([true]);
-  });
-});
-test('preflight boundary: fingerprint descriptor close failure cannot publish success', async () => {
-  await preflightBoundary('fingerprint-script', async probe => {
-    await expect(probe.fingerprint(join(tmpdir(), 'approved-agent.exe'))).rejects.toThrow('GOAL_UNAVAILABLE');
-  }, true);
-});
-test('preflight boundary: fingerprint refuses a contradictory second result', async () => {
-  await preflightBoundary('fingerprint-duplicate', async probe => {
-    await expect(probe.fingerprint(join(tmpdir(), 'approved-agent.exe'))).rejects.toThrow('GOAL_UNAVAILABLE');
-    expect(probe.terminateCalls).toBe(1);
-  });
-});
-test('preflight boundary: baseline refuses a contradictory second result', async () => {
-  await preflightBoundary('baseline-duplicate', async probe => {
-    expect(await probe.baseline(tmpdir())).toBeNull();
-    expect(probe.terminateCalls).toBe(1);
-  });
-});
-test('preflight boundary: valid fingerprint retains every immutable identity field', async () => {
-  await preflightBoundary('fingerprint-script', async probe => {
-    expect(await probe.fingerprint(join(tmpdir(), 'approved-agent.exe'))).toEqual({
-      hash: createHash('sha256').update('approved-binary').digest('hex'), dev: '1', ino: '2', size: '15', modified: '3', changed: '4'
-    });
-  });
-});
-test('preflight boundary: fingerprint still refuses nonzero worker exit', async () => {
-  await preflightBoundary('fingerprint-script', async probe => {
-    await expect(probe.fingerprint(join(tmpdir(), 'approved-agent.exe'))).rejects.toThrow('GOAL_UNAVAILABLE');
-  }, false, 1);
-});
-test('preflight boundary: baseline still refuses nonzero worker exit', async () => {
-  await preflightBoundary('baseline-single', async probe => {
-    expect(await probe.baseline(tmpdir())).toBeNull();
-  }, false, 1);
-});
 
 async function verifyStopped(pid: number): Promise<void> {
   const deadline = performance.now() + 15000;

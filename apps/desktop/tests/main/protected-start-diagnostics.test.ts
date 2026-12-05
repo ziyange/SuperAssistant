@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars -- controlled OS/Worker boundaries preserve the original callers. */
 import { Buffer } from 'node:buffer';
-import { randomUUID } from 'node:crypto';
+import { EventEmitter } from 'node:events';
+import { createHash, randomUUID } from 'node:crypto';
 import { chmodSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -10,30 +11,37 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vi
 
 const state = vi.hoisted(() => ({
   workers: [] as { emit: (event: string, ...args: unknown[]) => boolean; threadId: number; terminate: ReturnType<typeof vi.fn> }[],
-  ctorError: false, acl: true, realAcl: false, aclCalls: 0, gitError: false, gitOutput: '',
+  ioError: false, ioHold: undefined as Promise<void> | undefined, closeError: false, acl: true, realAcl: false, aclCalls: 0, gitError: false, gitOutput: '',
   gitOptions: undefined as { timeout?: number } | undefined,
   writeError: false, shortWrite: false, openError: false, writes: 0,
   loggerFd: -1, replacementFd: -1, fdReused: false, rootIdentityChanged: false, identityRoot: '',
   dispatchPhase: '', verified: 0, project: ''
 }));
-vi.mock('node:worker_threads', async importOriginal => {
-  const actual = await importOriginal<typeof import('node:worker_threads')>();
-  const { EventEmitter } = await import('node:events');
-  class ControlledWorker extends EventEmitter {
-    threadId: number;
-    terminate = vi.fn(async () => 0);
-    constructor() {
-      super();
-      if (state.ctorError) throw Object.assign(new Error('DO_NOT_LOG_WORKER'), { code: 'ENOMEM' });
-      this.threadId = state.workers.length + 1;
-      state.workers.push(this);
-    }
-  }
-  return { ...actual, Worker: ControlledWorker, isMainThread: true, threadId: 0 };
-});
+vi.mock('node:worker_threads', async original => ({
+  ...await original<typeof import('node:worker_threads')>(), isMainThread: true, threadId: 0
+}));
+vi.mock('node:fs/promises', () => ({
+  realpath: async (path: string) => { await state.ioHold; if (state.ioError) throw Object.assign(new Error('DO_NOT_LOG_IO'), { code: 'ENOMEM' }); return path; },
+  stat: async () => ioMetadata(), lstat: async () => ioMetadata(),
+  open: async () => ({
+    stat: async () => ioMetadata(),
+    read: async (buffer: Buffer, offset: number, length: number, position: number) => {
+      await state.ioHold;
+      const data = Buffer.from('approved-binary'), count = Math.min(length, data.length - position);
+      data.copy(buffer, offset, position, position + count); return { bytesRead: count, buffer };
+    },
+    close: async () => { if (state.closeError) throw Object.assign(new Error('DO_NOT_LOG_CLOSE'), { code: 'ENOMEM' }); }
+  })
+}));
 vi.mock('node:child_process', async importOriginal => {
   const actual = await importOriginal<typeof import('node:child_process')>();
-  return { ...actual, execFileSync: vi.fn((file: string, args: string[], options: { timeout?: number } = {}) => {
+  return { ...actual, execFile: vi.fn((_file: string, _args: string[], options: { timeout?: number },
+    callback: (error: Error | null, stdout: string) => void) => {
+    state.gitOptions = options;
+    const child = new EventEmitter();
+    void Promise.resolve().then(() => { callback(state.gitError ? Object.assign(new Error('DO_NOT_LOG_GIT'), { code: 'ETIMEDOUT' }) : null, state.gitOutput); child.emit('close', state.gitError ? 1 : 0, null); });
+    return child;
+  }), execFileSync: vi.fn((file: string, args: string[], options: { timeout?: number } = {}) => {
     if (file.endsWith('powershell.exe')) {
       state.aclCalls++;
       if (state.realAcl) return actual.execFileSync(file, args, options);
@@ -165,7 +173,8 @@ let parent: string;
 let root: string;
 const ownedWorkers: import('node:worker_threads').Worker[] = [];
 const head = 'a'.repeat(40);
-const fingerprint = { hash: 'a'.repeat(64), dev: '1', ino: '2', size: '42', modified: '3', changed: '4' };
+const fingerprint = { hash: createHash('sha256').update('approved-binary').digest('hex'), dev: '1', ino: '2', size: '15', modified: '3', changed: '4' };
+const ioMetadata = () => ({ isFile: () => true, isDirectory: () => true, dev: 1n, ino: 2n, size: 15n, mtimeNs: 3n, ctimeNs: 4n });
 type Row = { event: string; component: string; [key: string]: unknown };
 function files(): string[] { return readdirSync(root).filter(name => /^protected-start-\d{3}\.jsonl$/.test(name)); }
 function rows(): Row[] {
@@ -192,7 +201,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   vi.resetModules();
-  Object.assign(state, { workers: [], ctorError: false, acl: true, realAcl: false, aclCalls: 0, gitError: false, gitOptions: undefined,
+  Object.assign(state, { workers: [], ioError: false, ioHold: undefined, closeError: false, acl: true, realAcl: false, aclCalls: 0, gitError: false, gitOptions: undefined,
     writeError: false, shortWrite: false, openError: false, writes: 0, loggerFd: -1, replacementFd: -1, fdReused: false, rootIdentityChanged: false, identityRoot: '', dispatchPhase: '', verified: 0 });
   const { setEnvironmentData } = await vi.importActual<typeof import('node:worker_threads')>('node:worker_threads');
   setEnvironmentData(key, undefined);
@@ -425,50 +434,47 @@ test('an actual Node Worker inherits only the validated capture configuration', 
   expect(rows().find(row => row.component === 'git-baseline')!.threadId).toBeGreaterThan(0);
 });
 
-test.each([0, 1])('baseline message waits for exit %s and retains original result', async code => {
+test.each(['valid', 'git-error', 'extra-output'] as const)('asynchronous baseline keeps %s and bounded stage evidence', async mode => {
+  state.gitError = mode === 'git-error';
+  if (mode === 'extra-output') state.gitOutput += 'unexpected-output\n';
   const { readProjectHeadAsync } = await import('../../src/main/async-project-baseline.js');
-  let settled = false; const op = readProjectHeadAsync(state.project).finally(() => { settled = true; });
-  const worker = state.workers.at(-1)!;
-  worker.emit('message', head); await Promise.resolve(); expect(settled).toBe(false);
-  const id = worker.threadId; worker.threadId = -1;
-  worker.emit('exit', code); expect(await op).toBe(code === 0 ? head : null);
-  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ component: 'baseline-worker', event: 'message', hasResult: true }), expect.objectContaining({ component: 'baseline-worker', event: 'exit', worker: id, code })]));
+  expect(await readProjectHeadAsync(state.project)).toBe(mode === 'valid' ? head : null);
+  expect(state.gitOptions?.timeout).toBe(4000);
+  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ component: 'baseline-read', event: mode === 'git-error' ? 'failed' : 'result' })]));
 });
-test('baseline error keeps null and records finite error identity', async () => {
+test('baseline still times out at exactly 6000ms without masking the result', async () => {
   const { readProjectHeadAsync } = await import('../../src/main/async-project-baseline.js');
-  const op = readProjectHeadAsync(state.project); const worker = state.workers.at(-1)!;
-  worker.emit('error', Object.assign(new Error('DO_NOT_LOG_WORKER'), { code: 'ENOMEM' }));
-  expect(await op).toBeNull(); worker.emit('exit', 1);
-  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ event: 'error', code: 'ENOMEM' })]));
-});
-test('baseline still times out at exactly 6000ms after a message without exit', async () => {
-  const { readProjectHeadAsync } = await import('../../src/main/async-project-baseline.js');
+  let release!: () => void; state.ioHold = new Promise(resolve => { release = resolve; });
   vi.useFakeTimers();
-  let settled = false; const op = readProjectHeadAsync(state.project).finally(() => { settled = true; }); const worker = state.workers.at(-1)!;
-  worker.emit('message', head); await vi.advanceTimersByTimeAsync(5999); expect(settled).toBe(false);
-  await vi.advanceTimersByTimeAsync(1); expect(await op).toBeNull(); expect(worker.terminate).toHaveBeenCalledTimes(1); worker.emit('exit',1);
-  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ event: 'timeout', timeoutMs: 6000, hasResult: true })]));
+  let settled = false; const op = readProjectHeadAsync(state.project).finally(() => { settled = true; });
+  await vi.advanceTimersByTimeAsync(5999); expect(settled).toBe(false);
+  await vi.advanceTimersByTimeAsync(1); expect(await op).toBeNull(); release();
+  for (let i = 0; i < 30; i++) await Promise.resolve();
+  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ event: 'timeout', timeoutMs: 6000 })]));
 });
-test.each(['baseline', 'fingerprint'] as const)('%s constructor failure retains its original rejection', async mode => {
-  state.ctorError = true;
+test.each(['baseline', 'fingerprint'] as const)('%s I/O failure retains rejection and only a fixed code', async mode => {
+  state.ioError = true;
   if (mode === 'baseline') expect(await (await import('../../src/main/async-project-baseline.js')).readProjectHeadAsync(state.project)).toBeNull();
   else await expect((await import('../../src/main/local-goal-draft.js')).fingerprintExecutable(state.project)).rejects.toThrow('GOAL_UNAVAILABLE');
-  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ event: 'create_error', code: 'ENOMEM' })]));
+  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ event: 'failed', code: 'ENOMEM' })]));
+  expect(JSON.stringify(rows())).not.toContain('DO_NOT_LOG');
 });
-test.each([0, 1])('fingerprint waits for exit %s without changing its result', async code => {
+test.each([false, true])('fingerprint close failure=%s preserves its result and safe evidence', async fails => {
+  state.closeError = fails;
   const { fingerprintExecutable } = await import('../../src/main/local-goal-draft.js');
-  const op = fingerprintExecutable(state.project); const checked = code ? expect(op).rejects.toThrow('GOAL_UNAVAILABLE') : expect(op).resolves.toEqual(fingerprint);
-  const worker = state.workers.at(-1)!; const id = worker.threadId; worker.emit('message', fingerprint); worker.threadId = -1; worker.emit('exit', code); await checked;
-  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ component: 'fingerprint-worker', event: 'exit', worker: id, code, hasResult: true })]));
+  if (fails) await expect(fingerprintExecutable(state.project)).rejects.toThrow('GOAL_UNAVAILABLE');
+  else expect(await fingerprintExecutable(state.project)).toEqual(fingerprint);
+  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ component: 'fingerprint-read', event: fails ? 'failed' : 'result' })]));
 });
 test('fingerprint still times out at exactly 5000ms without masking the error', async () => {
   const { fingerprintExecutable } = await import('../../src/main/local-goal-draft.js');
+  let release!: () => void; state.ioHold = new Promise(resolve => { release = resolve; });
   vi.useFakeTimers();
   let settled = false; const op = fingerprintExecutable(state.project); const checked = expect(op).rejects.toThrow('GOAL_UNAVAILABLE').finally(() => { settled = true; });
-  const worker = state.workers.at(-1)!; worker.emit('message', fingerprint);
   await vi.advanceTimersByTimeAsync(4999); expect(settled).toBe(false);
-  await vi.advanceTimersByTimeAsync(1); await checked; worker.emit('exit',1);
-  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ event: 'timeout', timeoutMs: 5000, hasResult: true })]));
+  await vi.advanceTimersByTimeAsync(1); await checked; release();
+  for (let i = 0; i < 30; i++) await Promise.resolve();
+  expect(rows()).toEqual(expect.arrayContaining([expect.objectContaining({ event: 'timeout', timeoutMs: 5000 })]));
 });
 test('Git failure keeps the 4000ms boundary and null result without raw error data', async () => {
   state.gitError = true;

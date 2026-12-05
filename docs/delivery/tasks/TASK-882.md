@@ -86,6 +86,8 @@ createVersionProbe启动后若stdout缺失，不直接遗留已启动子进程�
 版本探针最小修复、确定性反例、实际检查和同一中文结果；原61份资料与冻结审计保全。
 
 ## Current Gate
+BLOCKED／本轮结果更新 — 本轮诊断候选8ab41f480ca686e830cd4f48ab5f1e05a557bc00的[应用／PG16](https://github.com/ziyange/SuperAssistant/actions/runs/47467417565)与[治理](https://github.com/ziyange/SuperAssistant/actions/runs/47467417509)均实际success，三个job检出SHA已核对。unit205文件1813通过加原9延期（总1822），contract50/50零skip、Electron20/20、治理69单测通过；目标文件28项全过，文件总1687ms不是原单项duration。没有失败留痕，旧5928ms仍未复现，不能据成功认定根因已修复，也不能据此修改数据库格式、关闭外键或放宽5000ms。原始日志及结果在.superpowers/root-cause-20261205/ci-8ab41f4-*。用户随后授权的预检模块替代实现由同轮TASK-881独立验收，当前全量门禁进行中，以上CI不覆盖新代码。原第2轮BLOCKED／MAX3、旧失败和main条件保留。
+
 BLOCKED／本轮诊断进行中 — 用户2026-12-05明确“预算放开”，已在原Pack补记本轮诊断、修复与必要实际验证授权，替代当前运行预算为0的停止边界；原第2轮／MAX3、全部历史失败及main条件不重置。以下仅准备和既有诊断结果保留为历史，不代表当前诊断已成功。当前本地四文件100项未复现，安排带失败阶段留痕的实际CI以区分同一失败的初始化／恢复／清理／运行器时钟，成功不能解释原5928ms。
 
 BLOCKED — 2026-12-05仅准备留痕已实施，只作本地提交。桌面typecheck、受影响lint、原业务AST及其他测试字节比对、输出边界静态检查、两份文档链接、Task Pack结构及严格空白通过；另545项应用输入及61份保全资料不变。整仓check_delivery_records.py因原8份用户未跟踪文件在本Task允许范围外退出1，保留真实失败，不暂存／移动／删除这些资料，不放宽检查或报整仓门禁通过；独立调用原validate_materials确认记录与冻结材料无问题，实际受跟踪差异精确三路径。静态原始结果在failure-only-preparation，归同一DEV-882；hook运行行为未验证。测试／完整门禁／推送／CI均0，不增加预算，不自动进入第3轮。原5928ms失败及ACK／WAL根因仍未知，所有旧失败、BLOCKED、MAX3及main保持。下列旧采证结果与禁止续跑记录继续作为历史证据，本次只新增上述准备及本地提交许可。

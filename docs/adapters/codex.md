@@ -15,14 +15,19 @@ executable, provide effect confinement, or close historical ACK failures.
 ### TASK-800 review-time executable consistency
 
 Review-only goal drafts bind an in-memory fingerprint of the registered
-executable. A bounded worker reads the canonical file through a handle,
+executable. A bounded asynchronous read checks the canonical file through a handle,
 compares before/after metadata and SHA-256, and rechecks it before and after
 native review. Literal UNC and extended-device paths are rejected; mapped
 drives or reparse points can still reach remote storage. Two fingerprint
-workers are allowed concurrently; an I/O-stalled worker retains its slot
-until it actually exits, even after the request times out. TASK-801 moves
-review-only goal baseline checks to a bounded worker using the existing Git
-policy; other paths may still use synchronous checks.
+reads are allowed concurrently; an I/O-stalled or uncertain-close operation retains
+its slot until the handle is confirmed closed, even after the request times out.
+TASK-881 replaces temporary preflight Workers with host asynchronous I/O. Baseline
+queries use asynchronous Git with the existing policy, two-operation capacity,
+4000ms Git and 6000ms overall limits; fingerprints retain 5000ms, the 128MiB file
+limit, 256KiB buffer, immutable metadata and post-close publication. No new Worker
+permission is required. This replacement does not explain the historical ACK
+failure; its evidence is assessed independently. Other paths may still use
+synchronous checks.
 
 This observation is not publisher authentication, proof of the image loaded
 by a process, an atomic launch binding or proof of sandbox enforcement.

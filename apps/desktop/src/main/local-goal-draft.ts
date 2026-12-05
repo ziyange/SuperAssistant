@@ -1,8 +1,11 @@
 import { protectedStartDiagnostics, protectedStartDiagnosticError } from './protected-start-diagnostics.js';
 /* eslint-disable no-unused-vars -- constructor properties are used at runtime. */
 /* global setTimeout, clearTimeout, process */
-import { randomUUID } from 'node:crypto';
-import { Worker } from 'node:worker_threads';
+import { createHash, randomUUID } from 'node:crypto';
+import { Buffer } from 'node:buffer';
+import { open, realpath, stat } from 'node:fs/promises';
+import { performance } from 'node:perf_hooks';
+import type { BigIntStats } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type Database from 'better-sqlite3';
@@ -32,78 +35,59 @@ type Authority = { catalog: CatalogAuthority; binary: FileFingerprint };
 type Entry = { proposal: ProposalVersion; authority: Authority; expires: number; timer: ReturnType<typeof setTimeout> };
 const genuineDrafts = new WeakSet<LocalGoalDraft>();
 
-const workerSource = String.raw`
-const { parentPort, workerData } = require('node:worker_threads');
-const { createHash } = require('node:crypto');
-const { closeSync, fstatSync, openSync, readSync, realpathSync, statSync } = require('node:fs');
-let result = null;
-try {
-  const path = workerData;
-  if (realpathSync(path) !== path) throw new Error('invalid');
-  const descriptor = openSync(path, 'r');
-  try {
-    const before = fstatSync(descriptor, { bigint: true });
-    if (!before.isFile() || before.size <= 0n || before.size > 134217728n) throw new Error('invalid');
-    const hash = createHash('sha256');
-    const buffer = Buffer.allocUnsafe(262144);
-    const size = Number(before.size);
-    let position = 0;
-    while (position < size) {
-      const count = readSync(descriptor, buffer, 0, Math.min(buffer.length, size - position), position);
-      if (count <= 0) throw new Error('invalid');
-      hash.update(buffer.subarray(0, count));
-      position += count;
-    }
-    const after = fstatSync(descriptor, { bigint: true });
-    const pathStat = statSync(path, { bigint: true });
-    const same = other => other.isFile() && other.dev === before.dev && other.ino === before.ino
-      && other.size === before.size && other.mtimeNs === before.mtimeNs && other.ctimeNs === before.ctimeNs;
-    if (!same(after) || !same(pathStat) || realpathSync(path) !== path) throw new Error('invalid');
-    result = { hash: hash.digest('hex'), dev: String(before.dev), ino: String(before.ino),
-      size: String(before.size), modified: String(before.mtimeNs), changed: String(before.ctimeNs) };
-  } finally { closeSync(descriptor); }
-} catch { result = null; }
-parentPort.postMessage(result);
-`;
-
-let activeFingerprintWorkers = 0;
+let activeFingerprintReads = 0;
 export function fingerprintExecutable(path: string): Promise<FileFingerprint> {
-  const diagnostics = protectedStartDiagnostics('fingerprint-worker');
-  if (!isAbsolute(path) || path.startsWith('\\\\') || path.startsWith('//')
-    || (process.platform === 'win32' && !/^[a-z]:[\\/]/i.test(path)) || activeFingerprintWorkers >= 2) {
+  const diagnostics = protectedStartDiagnostics('fingerprint-read');
+  if (typeof path !== 'string' || path.length === 0 || path.length > 32767 || !isAbsolute(path)
+    || path.startsWith('\\') || path.startsWith('//')
+    || (process.platform === 'win32' && !/^[a-z]:[\\/]/i.test(path)) || activeFingerprintReads >= 2) {
     return Promise.reject(new Error('GOAL_UNAVAILABLE'));
   }
-  activeFingerprintWorkers += 1;
+  activeFingerprintReads++;
+  const deadline = performance.now() + 5000;
   return new Promise((resolve, reject) => {
-    let worker: Worker;
-    let diagnosticWorkerId = -1;
-    try { worker = new Worker(workerSource, { eval: true, workerData: path }); diagnosticWorkerId = worker.threadId; diagnostics.emit('created', { worker: diagnosticWorkerId }); }
-    catch (error) { diagnostics.emit('create_error', protectedStartDiagnosticError(error)); activeFingerprintWorkers -= 1; reject(new Error('GOAL_UNAVAILABLE')); return; }
     let settled = false;
-    let received = false;
-    let result: FileFingerprint | null = null;
-    const fail = () => { if (!settled) { settled = true; clearTimeout(timer); reject(new Error('GOAL_UNAVAILABLE')); } };
-    const timer = setTimeout(() => { diagnostics.emit('timeout', { worker: diagnosticWorkerId, hasResult: result !== null, timeoutMs: 5000 }); fail(); void worker.terminate().catch(() => undefined); }, 5000);
+    const fail = () => {
+      if (settled) return;
+      settled = true; clearTimeout(timer); reject(new Error('GOAL_UNAVAILABLE'));
+    };
+    const timer = setTimeout(() => { diagnostics.emit('timeout', { timeoutMs: 5000 }); fail(); }, 5000);
     timer.unref();
-    worker.on('message', (value: unknown) => {
-      diagnostics.emit('message', { worker: diagnosticWorkerId });
+    const read = async (): Promise<FileFingerprint> => {
+      let handle: Awaited<ReturnType<typeof open>> | undefined;
+      try {
+        diagnostics.emit('start');
+        if (await realpath(path) !== path) throw new Error('GOAL_UNAVAILABLE');
+        handle = await open(path, 'r');
+        const before = await handle.stat({ bigint: true });
+        if (!before.isFile() || before.size <= 0n || before.size > 134217728n) throw new Error('GOAL_UNAVAILABLE');
+        const hash = createHash('sha256'), buffer = Buffer.allocUnsafe(262144);
+        let position = 0;
+        while (position < Number(before.size)) {
+          const { bytesRead } = await handle.read(buffer, 0, Math.min(buffer.length, Number(before.size) - position), position);
+          if (!Number.isSafeInteger(bytesRead) || bytesRead <= 0 || bytesRead > Math.min(buffer.length, Number(before.size) - position)) throw new Error('GOAL_UNAVAILABLE');
+          hash.update(buffer.subarray(0, bytesRead)); position += bytesRead;
+        }
+        diagnostics.emit('read_ready');
+        const same = (other: BigIntStats) => other.isFile() && other.dev === before.dev && other.ino === before.ino
+          && other.size === before.size && other.mtimeNs === before.mtimeNs && other.ctimeNs === before.ctimeNs;
+        if (!same(await handle.stat({ bigint: true })) || !same(await stat(path, { bigint: true })) || await realpath(path) !== path) {
+          throw new Error('GOAL_UNAVAILABLE');
+        }
+        return { hash: hash.digest('hex'), dev: String(before.dev), ino: String(before.ino), size: String(before.size),
+          modified: String(before.mtimeNs), changed: String(before.ctimeNs) };
+      } finally {
+        // A stalled or failed close must retain its capacity, even after timeout.
+        if (handle) await handle.close();
+        activeFingerprintReads--;
+        diagnostics.emit('closed');
+      }
+    };
+    void read().then(value => {
       if (settled) return;
-      if (received) { fail(); void worker.terminate().catch(() => undefined); return; }
-      received = true;
-      if (!value || typeof value !== 'object') return;
-      const fields = value as Partial<FileFingerprint>;
-      if (typeof fields.hash === 'string' && /^[a-f0-9]{64}$/.test(fields.hash)
-        && typeof fields.dev === 'string' && typeof fields.ino === 'string' && typeof fields.size === 'string'
-        && typeof fields.modified === 'string' && typeof fields.changed === 'string') result = fields as FileFingerprint;
-    });
-    worker.once('error', error => { diagnostics.emit('error', { worker: diagnosticWorkerId, ...protectedStartDiagnosticError(error) }); fail(); });
-    worker.once('exit', code => {
-      diagnostics.emit('exit', { worker: diagnosticWorkerId, code, hasResult: result !== null, settled });
-      activeFingerprintWorkers -= 1;
-      if (settled) return;
-      if (code !== 0 || !result) { fail(); return; }
-      settled = true; clearTimeout(timer); resolve(result);
-    });
+      if (performance.now() >= deadline) { diagnostics.emit('timeout', { timeoutMs: 5000 }); fail(); return; }
+      settled = true; clearTimeout(timer); diagnostics.emit('result', { hasResult: true }); resolve(value);
+    }, error => { diagnostics.emit('failed', protectedStartDiagnosticError(error)); fail(); });
   });
 }
 

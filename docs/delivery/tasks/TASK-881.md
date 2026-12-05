@@ -60,9 +60,21 @@ TASK-880仅Artifact读取及Owner守卫，其WAL未知／BLOCKED／第3轮MAX3�
 
 2026-12-05用户对本轮明确指示“预算放开”，要求本轮查明根因并解决阻断，否则停止项目开发。本次在同一Pack继续，不新开任务规避旧记录；原第3轮／MAX3及TASK-871／872／880历史失败、状态、上限保留，另设本轮停止后诊断与因果修复授权，不重置旧轮次。解除此前本地采证／运行次数和时长额度，允许有目的的故障复现、最小因果实验、同范围修复及必要本地／实际CI验证；不以成功采样解除原阻断，不重复原样刷绿。先区分原ACK就绪超时、启动前拒绝及后续CI夹具失败，证实同一失败链后再修。初始范围沿现有22路径；需其他生产文件时先按本次授权记入精确范围及因果依据。不放宽断言、时限、skip、Owner／DACL、授权判定或外键，不导入旧Buffer／loader补丁，不调用真实凭据／Codex或延期外部连接；保全冻结材料与脏工作树。必要候选提交／推送仅用于实际验证，main仍须所有既定条件。完整门禁出现真实失败时停止该门禁并分析，不重复盲跑；本轮不能定位并解决阻断则停止开发，如实交接，不再新增独立功能。
 
+### 用户授权的故障模块重做兜底（2026-12-05，设计／计划）
+用户进一步要求“如果还是解决不了就直接重新做不要以前版本了”。采用局部替换方案：保留公开API、身份／基线／授权业务规则和数据库权威，替换预检所依赖的临时Worker执行机制；不重写整个产品、不回滚或清除用户数据。继续在原Pack内实施，不用新Task规避旧失败；旧根因若仍无证据，明确记为未知，新的替代实现须独立验收，不称旧失败已获解释。
+
+设计：fingerprintExecutable改用宿主的有界异步只读FileHandle，单次最多128MiB、256KiB缓冲，保留完整dev／ino／size／mtimeNs／ctimeNs、规范路径复核和成功前确认关闭；不创建Worker或加载目标程序。Git基线用Node异步execFile复用现有Git环境、参数、路径及输出校验，不再经动态import的临时Worker。每类仍最多2项，指纹5000ms、Git调用4000ms、基线6000ms不变；超时后晚到结果不发布，底层I/O／进程未真正结束不释放容量。关闭失败、身份变化、额外输出、非零Git或宿主权限拒绝均失败关闭。Worker隔离本身不是文件／命令效果约束证明，替换不提供执行权或终止／Lease证明。
+
+选择依据：只重复运行旧链路无法补回历史失败阶段；单纯统一旧Worker监督器仍保留线程／loader启动依赖。直接异步只读I/O消除该依赖并继续受宿主权限模型约束，能用真实拒绝权限、I/O故障及边界测试验证。最小权限实验已证明旧实现即使允许文件读取，缺少Worker许可仍返回不可用；该实验不是原ACK根因证明。
+
+- [x] 获取当前8ab41f4实际CI结果；仍未解释旧失败，按用户授权采用替代实现，不再原样累计成功样本。
+- [x] 新契约有效RED后完成替换；无需Worker权限的合法读取、关闭前不得发布、关闭失败／身份变化／读失败及双容量／超时拒绝均已验证，原真实恢复与业务断言保留。
+- [x] 在现有模块实施替换并同步Adapter／安全／测试事实；旧机制专属测试迁移，独立审查1 Important已以有效RED→GREEN修正Git callback先于close时的容量释放，不追加审查。
+- [ ] 验证精确5000／6000ms、晚到与双容量、原生宿主文件权限、真实Git、原ACK／重启整组；针对性审查后再完整应用、顺序治理及实际代码SHA CI。任一门禁失败先停止并定位，不盲重跑；main条件不变。
+
 ## Requirement IDs
-REQ-030, REQ-037, REQ-049, REQ-092, REQ-095, REQ-097, REQ-099
-SCN-RECOVERY-RECONCILE及SCN-ATTEMPT-IDENTITY的上游观察非终态证明子集。
+REQ-015, REQ-030, REQ-037, REQ-049, REQ-092, REQ-095, REQ-097, REQ-099
+SCN-RECOVERY-RECONCILE及SCN-ATTEMPT-IDENTITY的上游观察非终态证明子集；本轮REQ-015仅覆盖只读预检可用性与宿主权限约束，不代表可信安装、执行或完整H1验收。
 
 ## Objective
 阻止正式发现／重连路径仅凭同一App Server的COMPLETED／FAILED回报，把UNKNOWN／RECONCILING的原Attempt改为SUCCEEDED／FAILED。保留合法认证观察，返回原Attempt的main-only只读观察；缺少独立终止及效果／验收证据时保持隔离，不释放Lease、不重派。
@@ -111,11 +123,15 @@ main.ts正式codex:check在二进制一致时调用CodexAttemptRecovery.reconcil
 - apps/desktop/tests/main/protected-proposal-authority.test.ts
 - apps/desktop/packaging/runtime-manifest.json
 - apps/desktop/tests/main/runtime-package.test.ts
+- apps/desktop/tests/main/preflight-io.test.ts
+- apps/desktop/tests/main/async-project-baseline-timeout.test.ts
 
 ## Forbidden Files
 清单外应用／测试／迁移／依赖／配置／旧Task、冻结审计、用户八份资料及旧工作树。不得导入旧Buffer／loader／registerHooks／原生点击夹具修复，不增加skip、超时或放宽身份检查；不改生产发现执行、启动恢复、recordStart／markUnknown及取消事务，不调用真实Codex／凭据、DSH或新AppContainer探针，不更改系统设置。未通过完整门禁不得合并main。
 
 ## Interfaces / Contracts
+本轮fingerprintExecutable(path)的Promise<FileFingerprint>及readProjectHeadAsync(path)的Promise<string|null>保持。替代机制不创建预检Worker，仍受宿主权限约束；关闭不明或超时仅返回不可用，晚到结果不能发布。Git须同时取得回调与正常close，不能把错误回调单独当作进程结束；底层未结束时保留每类2项容量。指纹5000ms、Git4000ms、基线6000ms保持，不触碰授权、回执、取消、终态或Lease事务。
+
 reconcile保持原runtime及observe输入，新增只读返回数组；每项只有原attemptId及OBSERVED_COMPLETED／OBSERVED_FAILED。主进程现有await调用兼容，结果不进入Renderer、持久化或终态事务。输入runtime在入口捕获不可变值；原身份／回执资格和等待后状态／序列复核保留。未知、错配、锁定、额外resume、回执缺失或故障不产生终态／新Attempt。
 
 ## Data Constraints
@@ -136,6 +152,8 @@ reconcile保持原runtime及observe输入，新增只读返回数组；每项只
 同一上游、路径、哈希和账户都吻合时，也只能产生非权威观察，原UNKNOWN／RECONCILING及全部数据库字节不因观察改变。正式IPC证明确实读取原Turn，原Attempt不被终态声明升级、Lease不释放、不重派。不得据本项声称独立终态／可信安装／H1–H3或main合并条件已经满足。
 
 ## Done Definition
+本轮预检替代按现行24路径允许范围验收（实际改动另逐项比对），须完成新契约有效RED／GREEN、审查修正、完整应用、顺序治理和实际SHA CI；旧8路径观察成果及后来22路径子项的历史证据不改写。不以替代实现的通过解释旧首因或关闭其他安全门禁，main仍须全部既定条件。
+
 有效RED、定向GREEN、一次审查、一次完整应用门禁及顺序治理和实际CI后，才验收本窄范围缺口。保留旧失败和上限，当前MAX3不重置；本任务不关闭TASK-880的WAL、生产可信安装或原Attempt完整终态事务。
 
 ## Risks
@@ -145,6 +163,8 @@ reconcile保持原runtime及observe输入，新增只读返回数组；每项只
 原模块只读观察、有效反例及真实Electron正式IPC证据、完整门禁／实际CI与同一中文成果记录；旧WIP和用户资料保全。
 
 ## Current Gate
+BLOCKED／替代预检本地已验证，集成验收待完成 — 用户授权重做的有界宿主I/O已实现，新契约及独立审查修正均有有效RED／GREEN。固定源码八文件160/160后，Git容量反例1项有效RED及修正组17/17通过；同一最终输入的完整本地应用门禁通过：生产build、目录预算、lint／typecheck、206文件1828项（1819通过／原9延期）、contract50/50、非零Adapter全扫描、真实Electron20/20、浏览器13/13、444文件临时包及原生合成凭据／自有进程树／有界I/O检查。输入SHA不变，61份资料及冻结历史保全，原目标业务段与同步Git策略逐字保持。原ACK及SQLite历史首因仍未知，不把新实现通过反填为旧根因已查明；顺序治理与新实现实际SHA CI尚待完成，main未合并。证据在.superpowers/root-cause-20261205，结论归同一DEV-881，旧MAX3与失败保留。
+
 BLOCKED／本轮诊断进行中 — 用户2026-12-05明确放开本轮诊断与必要验证预算，沿原Pack续行；既有第3轮／MAX3及旧失败不重置。无外层Job的正常用户四文件100项基线通过，仅记未复现，不能清除原ACK或其余阻断。下列历史成果和已耗尽例外原样保留；本轮证据在.superpowers/root-cause-20261205，结束后更新同一DEV-881，不追加独立功能。
 
 本次显式Owner夹具修复已实现并通过独立验收；原第3轮／MAX3=3与22路径保持，历史整体BLOCKED及TASK-871／872／880阻断不清除，main未合并。实现提交161bb04e0c64f33bf923b34388fc55d28844e614的[实际应用CI](https://github.com/ziyange/SuperAssistant/actions/runs/47296315347)与[治理CI](https://github.com/ziyange/SuperAssistant/actions/runs/47296315379)均success，三个job检出SHA已核对；诊断53/53零skip、unit205文件1809通过加原9延期（总1818）、contract50/50、PG16 13/13零skip、真实Electron20/20，打包444文件及原生凭据／进程检查通过。本地唯一完整应用门禁含浏览器13/13，顺序治理225包／99REQ／5份Schema／34段冻结历史／69单测及精确22路径通过。只在独占创建时指定当前用户Owner与原三主体私有DACL，不修改已有路径、令牌或产品判定；原Owner／DACL脚本、旧断言和时限保持。此次关闭已证明的夹具默认Owner假设错误，不证明原ACK首因或H1–H3验收，不追加CI／测试刷绿。收尾仅本地回填同一[DEV-881](../development-log.md#记录-dev-881)，不推送记录提交触发第二次CI；本例外预算已耗尽，旧失败及全部MAX3保留。

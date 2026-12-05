@@ -9,12 +9,12 @@ import { getEnvironmentData, isMainThread, setEnvironmentData, threadId } from '
 
 const KEY = 'super-assistant:protected-start-diagnostics:v1';
 const MARKER = 'protected-start-diagnostics.json';
-const COMPONENTS = new Set(['dispatch','baseline-worker','fingerprint-worker','git-baseline','producer','wrapper','authority']);
+const COMPONENTS = new Set(['dispatch','baseline-worker','fingerprint-worker','git-baseline','producer','wrapper','authority','fingerprint-read','baseline-read']);
 const EVENTS = new Set(['start','worktree_ready','receipt_prepared','initial_verified','client_created','initialized',
   'current_verified','start_returned','receipt_recorded','created','message','exit','timeout','create_error','error',
   'git_start','git_returned','valid','reject','failed','producer_boot','native_start_begin','native_start_returned',
   'write_begin','write_done','write_failed','read_begin','read_done','read_failed','stop_begin','stop_done','stop_failed',
-  'bootstrap','spawn_returned','import_begin','import_end','uncaught']);
+  'bootstrap','spawn_returned','import_begin','import_end','uncaught','read_ready','closed','result']);
 const CODES = new Set(['ENOENT','EACCES','EPERM','ENOMEM','EMFILE','ENFILE','EAGAIN','ETIMEDOUT','ECONNRESET','EPIPE',
   'ERR_MODULE_NOT_FOUND','ERR_WORKER_OUT_OF_MEMORY','ERR_REQUIRE_ESM','ERR_CHILD_PROCESS_STDIO_MAXBUFFER','SQLITE_BUSY','SQLITE_LOCKED','OTHER']);
 const SIGNALS = new Set(['SIGTERM','SIGKILL','SIGABRT','SIGINT','OTHER']);

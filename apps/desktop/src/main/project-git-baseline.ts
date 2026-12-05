@@ -1,6 +1,8 @@
 import { protectedStartDiagnostics, protectedStartDiagnosticError } from './protected-start-diagnostics.js';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { lstatSync, realpathSync, statSync } from 'node:fs';
+import { lstat, realpath, stat } from 'node:fs/promises';
+import { performance } from 'node:perf_hooks';
 import { isAbsolute, join, parse, resolve } from 'node:path';
 import process from 'node:process';
 
@@ -45,4 +47,61 @@ export function readProjectHead(path: string): string | null {
     diagnostics.emit('failed', protectedStartDiagnosticError(error));
     return null;
   }
+}
+
+let activeBaselineReads = 0;
+/** Read-only baseline observation, with no temporary Worker or dynamic import. */
+export function readProjectHeadAsync(path: string): Promise<string | null> {
+  const diagnostics = protectedStartDiagnostics('baseline-read');
+  if (typeof path !== 'string' || path.length === 0 || path.length > 32767 || !isAbsoluteProjectPath(path)
+    || path.startsWith('\\') || path.startsWith('//') || activeBaselineReads >= 2) return Promise.resolve(null);
+  activeBaselineReads++;
+  const deadline = performance.now() + 6000;
+  return new Promise(resolveResult => {
+    let settled = false;
+    const finish = (value: string | null) => {
+      if (settled) return;
+      settled = true; globalThis.clearTimeout(timer); resolveResult(value);
+    };
+    const timer = globalThis.setTimeout(() => { diagnostics.emit('timeout', { timeoutMs: 6000 }); finish(null); }, 6000);
+    timer.unref();
+    const read = async (): Promise<string | null> => {
+      try {
+        diagnostics.emit('start');
+        const canonical = await realpath(path);
+        if (!isAbsoluteProjectPath(canonical) || resolve(path) !== canonical || canonical === parse(canonical).root
+          || !(await stat(canonical)).isDirectory()) return null;
+        const metadata = await lstat(join(canonical, '.git'));
+        if (!metadata.isDirectory() && !metadata.isFile()) return null;
+        diagnostics.emit('git_start');
+        const output = await new Promise<string>((resolveOutput, reject) => {
+          let callbackDone = false, closed = false;
+          let failure: Error | null = null, text = '', closeCode: number | null = null, closeSignal: string | null = null;
+          const finish = () => {
+            if (!callbackDone || !closed) return;
+            if (failure || closeCode !== 0 || closeSignal !== null) reject(failure ?? new Error('BASELINE_UNAVAILABLE'));
+            else resolveOutput(text);
+          };
+          const child = execFile('git', ['--no-optional-locks', '--no-replace-objects', '--no-lazy-fetch',
+            '-C', canonical, 'rev-parse', '--path-format=absolute', '--show-toplevel', '--verify', 'HEAD^{commit}'],
+          { encoding: 'utf8', env: projectGitEnvironment(), timeout: 4000, maxBuffer: 16_384, windowsHide: true,
+            shell: false }, (error, stdout) => { callbackDone = true; failure = error; text = stdout; finish(); });
+          // An error callback can precede process close (for example kill EPERM).
+          // Keep the slot occupied until close, including after the outer timeout.
+          child.once('close', (code, signal) => { closed = true; closeCode = code; closeSignal = signal; finish(); });
+        });
+        diagnostics.emit('git_returned');
+        const [top, commit, ...extra] = output.replace(/\r?\n$/, '').split(/\r?\n/);
+        if (!top || !commit || extra.length || !isAbsoluteProjectPath(top) || !isFullGitCommit(commit)) return null;
+        if (await realpath(top) !== await realpath(canonical)) return null;
+        return commit;
+      } catch (error) { diagnostics.emit('failed', protectedStartDiagnosticError(error)); return null; }
+      finally { activeBaselineReads--; diagnostics.emit('closed'); }
+    };
+    void read().then(value => {
+      if (settled) return;
+      if (performance.now() >= deadline) { diagnostics.emit('timeout', { timeoutMs: 6000 }); finish(null); return; }
+      diagnostics.emit('result', { hasResult: value !== null }); finish(value);
+    });
+  });
 }
