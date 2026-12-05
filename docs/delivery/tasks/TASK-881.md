@@ -70,7 +70,7 @@ TASK-880仅Artifact读取及Owner守卫，其WAL未知／BLOCKED／第3轮MAX3�
 - [x] 获取当前8ab41f4实际CI结果；仍未解释旧失败，按用户授权采用替代实现，不再原样累计成功样本。
 - [x] 新契约有效RED后完成替换；无需Worker权限的合法读取、关闭前不得发布、关闭失败／身份变化／读失败及双容量／超时拒绝均已验证，原真实恢复与业务断言保留。
 - [x] 在现有模块实施替换并同步Adapter／安全／测试事实；旧机制专属测试迁移，独立审查1 Important已以有效RED→GREEN修正Git callback先于close时的容量释放，不追加审查。
-- [ ] 验证精确5000／6000ms、晚到与双容量、原生宿主文件权限、真实Git、原ACK／重启整组；针对性审查后再完整应用、顺序治理及实际代码SHA CI。任一门禁失败先停止并定位，不盲重跑；main条件不变。
+- [x] 精确5000／6000ms、晚到与双容量、原生宿主文件权限、真实Git及原ACK／重启整组已实际验证；路径表示回归经同环境因果证据及有效RED修复后，固定fcf14cf完整本地、顺序治理及实际CI通过。旧首因仍未知，main条件不变，详见下方现行门禁及同一DEV-881。
 
 ## Requirement IDs
 REQ-015, REQ-030, REQ-037, REQ-049, REQ-092, REQ-095, REQ-097, REQ-099
@@ -166,6 +166,8 @@ reconcile保持原runtime及observe输入，新增只读返回数组；每项只
 原模块只读观察、有效反例及真实Electron正式IPC证据、完整门禁／实际CI与同一中文成果记录；旧WIP和用户资料保全。
 
 ## Current Gate
+本轮替代预检局部验收PASS／整体仍BLOCKED — 用户授权的机制重做及其路径兼容修复已实现、验证并接受为局部成果，代码fcf14cf65c99a3a4e89dd39d280376a49b5b7529已推送候选。一次完整本地应用门禁通过：生产build、原生预检、目录／详情p95为69.9850／1.2311ms且1万任务全部可达／数据库不变、lint及全部typecheck、206文件unit1824通过加原9延期（1833）、contract50/50零skip、两适配器非零全扫描、Electron20/20、浏览器13/13、444文件打包启动／篡改拒绝／清理、合成WinCred和自有进程树／有界I/O；验证输入SHA保持，必需同一Attempt凭据与只读Lease观察均恰好一次通过。顺序治理226包、99REQ、5份Schema、34段冻结历史、69单测及17精确路径通过。[实际应用／PG16](https://github.com/ziyange/SuperAssistant/actions/runs/47478484427)与[治理CI](https://github.com/ziyange/SuperAssistant/actions/runs/47478484472)均success，三个job检出完整SHA已逐一核对；远端unit同为1824加原9延期、contract50/50、Electron20/20、PG16 13/13零skip，必需凭据集成汇总通过。同环境仍存在classic／native表示差异，但两新API与原同步结果、完整指纹身份均正确，构成该新回归的修复证据。原ACK、5928ms及旧WAL首因仍未知；此次ACK5840.7564ms、双连接恢复116.8744ms及WAL180.7506ms只记本次执行。保留dc5a151的48失败、3a0914b探针失败、所有历史BLOCKED及MAX3；不清除TASK-871／872／880／882，不把unsigned／Job或PG16当可信安装／效果约束或PG17证据，不合并main。收尾仅回填本Pack及同一DEV-881、本地提交与受影响治理，不追加应用测试或第二次CI，DSH／外部连通继续暂缓。原始证据归root-cause-20261205的full-canonical-fix/PASS.json、governance-canonical-fix/PASS.json及ci-fcf14cf-result.json；61份用户／旧工作树资料和冻结审计保全。
+
 BLOCKED／路径兼容修复已定向通过，完整验证进行中 — 同环境证据及两项永久有效RED后，已在既有模块实现共享规范路径兼容读取；新增两个native权限拒绝控制与真正非规范基线控制均保留。定向组22/22零skip（预检20项、原Git与6000ms容量各1项）通过，真正文件权限正反例不扩权。原始3a0914b失败、dc5a151的48失败及历史ACK／SQLite未知均保留。一次只读规范路径专项复核为0 Critical／0 Important／0 Minor，未修改或运行测试；本地完整应用和实际CI可在同一固定代码提交上独立并行，顺序治理仍逐项按quality-gate执行，任一完整门禁失败先停并分析，不盲重跑、不合并main。
 
 BLOCKED／已取得本轮拒绝的同环境因果证据，进入定向修复 — 3a0914b9e08763b8d725d31aebe56a6b5eca50d4的原生CI探针在预定步骤拒绝并提前停止，未重复运行48项。原始记录确认同步／回调规范路径一致，Promise与native一致但不同于原输入；不是仅大小写／分隔符差异。目录／文件有效，完整dev／ino／size／mtimeNs／ctimeNs均一致且读取稳定，Git回调无错、两行输出合法、正常close0／null；旧同步基线成功，新异步基线及指纹均拒绝，恰好命中新增路径字符串守卫。此证据解释dc5a151的共同拒绝，是本轮重做引入的路径API语义回归，不冒称历史单个ACK或SQLite超时首因。
