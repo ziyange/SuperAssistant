@@ -130,7 +130,7 @@ main.ts正式codex:check在二进制一致时调用CodexAttemptRecovery.reconcil
 清单外应用／测试／迁移／依赖／配置／旧Task、冻结审计、用户八份资料及旧工作树。不得导入旧Buffer／loader／registerHooks／原生点击夹具修复，不增加skip、超时或放宽身份检查；不改生产发现执行、启动恢复、recordStart／markUnknown及取消事务，不调用真实Codex／凭据、DSH或新AppContainer探针，不更改系统设置。未通过完整门禁不得合并main。
 
 ## Interfaces / Contracts
-本轮fingerprintExecutable(path)的Promise<FileFingerprint>及readProjectHeadAsync(path)的Promise<string|null>保持。替代机制不创建预检Worker，仍受宿主权限约束；关闭不明或超时仅返回不可用，晚到结果不能发布。Git须同时取得回调与正常close，不能把错误回调单独当作进程结束；底层未结束时保留每类2项容量。指纹5000ms、Git4000ms、基线6000ms保持，不触碰授权、回执、取消、终态或Lease事务。
+本轮fingerprintExecutable(path)仍异步返回FileFingerprint或拒绝，readProjectHeadAsync(path)仍异步返回完整Git提交标识或null。替代机制不创建预检Worker，仍受宿主权限约束；关闭不明或超时仅返回不可用，晚到结果不能发布。Git须同时取得回调与正常close，不能把错误回调单独当作进程结束；底层未结束时保留每类2项容量。指纹5000ms、Git4000ms、基线6000ms保持，不触碰授权、回执、取消、终态或Lease事务。
 
 reconcile保持原runtime及observe输入，新增只读返回数组；每项只有原attemptId及OBSERVED_COMPLETED／OBSERVED_FAILED。主进程现有await调用兼容，结果不进入Renderer、持久化或终态事务。输入runtime在入口捕获不可变值；原身份／回执资格和等待后状态／序列复核保留。未知、错配、锁定、额外resume、回执缺失或故障不产生终态／新Attempt。
 
@@ -163,6 +163,8 @@ reconcile保持原runtime及observe输入，新增只读返回数组；每项只
 原模块只读观察、有效反例及真实Electron正式IPC证据、完整门禁／实际CI与同一中文成果记录；旧WIP和用户资料保全。
 
 ## Current Gate
+BLOCKED／治理文档修正中 — 替代实现完整应用门禁已通过；本地预检查及首次顺序治理均在Task Pack契约段失败，因为校验器将类型泛型的尖括号匹配为占位符。代码检查点ddca12b尚未推送，首次治理在pack-TASK-881退出1，后续追踪矩阵／Schema／材料／历史／治理单测未执行；不报治理绿。预检查失败后编排仍进入本地提交和治理的执行失误一并保留。现仅将原两种异步返回契约改为等义中文，双Pack预检查与严格空白已通过；生产及测试输入不变，不重跑已通过的应用门禁。后续必须对修正文档提交重新按序治理，再运行新实现实际CI；原失败及MAX3不改写。
+
 BLOCKED／替代预检本地已验证，集成验收待完成 — 用户授权重做的有界宿主I/O已实现，新契约及独立审查修正均有有效RED／GREEN。固定源码八文件160/160后，Git容量反例1项有效RED及修正组17/17通过；同一最终输入的完整本地应用门禁通过：生产build、目录预算、lint／typecheck、206文件1828项（1819通过／原9延期）、contract50/50、非零Adapter全扫描、真实Electron20/20、浏览器13/13、444文件临时包及原生合成凭据／自有进程树／有界I/O检查。输入SHA不变，61份资料及冻结历史保全，原目标业务段与同步Git策略逐字保持。原ACK及SQLite历史首因仍未知，不把新实现通过反填为旧根因已查明；顺序治理与新实现实际SHA CI尚待完成，main未合并。证据在.superpowers/root-cause-20261205，结论归同一DEV-881，旧MAX3与失败保留。
 
 BLOCKED／本轮诊断进行中 — 用户2026-12-05明确放开本轮诊断与必要验证预算，沿原Pack续行；既有第3轮／MAX3及旧失败不重置。无外层Job的正常用户四文件100项基线通过，仅记未复现，不能清除原ACK或其余阻断。下列历史成果和已耗尽例外原样保留；本轮证据在.superpowers/root-cause-20261205，结束后更新同一DEV-881，不追加独立功能。
