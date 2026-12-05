@@ -109,7 +109,7 @@ DB检查到外部写存在跨进程TOCTOU，必须由已批准执行Owner的独�
 - [x] 模型及协议反例RED，绑定迁移和客户端最小实现。
 - [x] 复用Outbox的主进程捕获／原生投递、通知与准确投影，目标GREEN。
 - [x] 独立只读安全审查及一次集中修正。
-- [ ] 固定代码完整应用、顺序治理和实际CI，原条目收尾。
+- [x] 固定代码完整应用、顺序治理和实际CI，原条目收尾。
 
 ## Scope Revision
 2026-12-05第1轮构建发现main直接类型导入Adapter源码越过rootDir。沿已授权内部集成范围，精确清单35→36，仅增加packages/codex-adapter/src/index.ts导出已有私有协议端口类型；不新增运行权限或扩大支持协议。其余构建／断言和旧上限不变。
@@ -121,4 +121,4 @@ DB检查到外部写存在跨进程TOCTOU，必须由已批准执行Owner的独�
 第2轮固定b20ad3e的unit1897（1888通过／原9延期）、contract50、Electron25、浏览器17均通过；严格打包在INVALID_RUNTIME_MANIFEST拒绝。已定位package-fixture只接受dist/main／preload／renderer，新增main运行时引用要求dist/shared而该目录未获准。第3轮／MAX3仅在原清单内修改main.ts、runtime-manifest.json及本Pack／DEV-884：main以类型导入及satisfies字面量遵守同一事件契约，preload继续打包规范常量，移除不再需要的shared运行输入。保持打包器路径策略、断言、超时和skip原样，不扩充脚本目录策略。先真实构建与原闭包／打包启动／篡改拒绝目标，再一次完整门禁及实际CI；本轮再拒绝即停止，旧失败／BLOCKED及全部MAX3不变，不追加独立审查或旧采证。
 
 ## Current Gate
-REQUEST_CHANGES — 当前第3轮／MAX3，第2轮打包结构拒绝已定位；实际CI未触发，后置原生检查未执行，同一[DEV-884](../development-log.md#记录-dev-884)保留真实结果。真实Codex及DSH未调用，main未合并。
+PASS — 当前第3轮／MAX3，本子集已实现、验证并验收。固定c6616ff3cc27811c4d3c370ca73d53adb39b17ed的完整本地应用／顺序治理及实际应用／PG16／治理CI均成功，三个检出完整SHA已核对；所有实际拒绝、修正和结果归并到[DEV-884](../development-log.md#记录-dev-884)。只覆盖本Pack的Legacy二选原请求答复投递，不能据请求关闭宣称执行或Lease终结。收尾只本地提交本Pack、原条目和追踪矩阵，复核顺序治理；应用560输入保持，无额外应用测试／推送／CI。原失败、旧阻断及所有MAX3不变，真实Codex／DSH／Electron沙箱安全延期，H1–H3未验收，main未合并。
