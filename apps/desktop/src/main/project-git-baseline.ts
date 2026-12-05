@@ -1,6 +1,6 @@
 import { protectedStartDiagnostics, protectedStartDiagnosticError } from './protected-start-diagnostics.js';
 import { execFile, execFileSync } from 'node:child_process';
-import { lstatSync, realpathSync, statSync } from 'node:fs';
+import { lstatSync, realpath as callbackRealpath, realpathSync, statSync } from 'node:fs';
 import { lstat, realpath, stat } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
 import { isAbsolute, join, parse, resolve } from 'node:path';
@@ -21,6 +21,18 @@ export function projectGitEnvironment() {
 
 function isAbsoluteProjectPath(path: string): boolean {
   return isAbsolute(path) && !Array.from(path).some(character => character.charCodeAt(0) < 32) && (process.platform !== 'win32' || /^[a-z]:[\\/]/i.test(path));
+}
+
+/** Preserve the registry's classic canonical form without broadening host permissions. */
+export async function readCanonicalPreflightPath(path: string): Promise<string> {
+  const native = await realpath(path);
+  if (native === path) return native;
+  // A successful native call may expand a Windows alias that the classic
+  // registry intentionally preserves. Errors, including permission denial,
+  // propagate above and must never trigger this compatibility path.
+  return new Promise((resolvePath, reject) => callbackRealpath(path, (error, canonical) => {
+    if (error) reject(error); else resolvePath(canonical);
+  }));
 }
 
 export function readProjectHead(path: string): string | null {
@@ -68,7 +80,7 @@ export function readProjectHeadAsync(path: string): Promise<string | null> {
     const read = async (): Promise<string | null> => {
       try {
         diagnostics.emit('start');
-        const canonical = await realpath(path);
+        const canonical = await readCanonicalPreflightPath(path);
         if (!isAbsoluteProjectPath(canonical) || resolve(path) !== canonical || canonical === parse(canonical).root
           || !(await stat(canonical)).isDirectory()) return null;
         const metadata = await lstat(join(canonical, '.git'));

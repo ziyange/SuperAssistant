@@ -8,11 +8,11 @@ import { fileURLToPath, URL } from 'node:url';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
-  data: undefined as unknown as Buffer, size: 15n, changed: false, alias: false, regular: true,
+  data: undefined as unknown as Buffer, size: 15n, changed: false, alias: false, nativeRepresentation: false, regular: true,
   closeError: false, readError: false, zeroRead: false, opened: 0, closed: 0, workerCalls: 0,
   reads: [] as number[], hold: undefined as Promise<void> | undefined,
   closeHold: undefined as Promise<void> | undefined, gitCalls: 0, gitError: false,
-  gitHoldClose: false, gitChildren: [] as EventEmitter[]
+  gitHoldClose: false, gitChildren: [] as EventEmitter[], nativeDenied: false, callbackCalls: 0
 }));
 const path = resolve('approved-agent.exe');
 const project = resolve('fixture-project');
@@ -23,9 +23,19 @@ vi.mock('node:worker_threads', async original => ({
   ...await original<typeof import('node:worker_threads')>(),
   Worker: class { constructor() { state.workerCalls++; throw new Error('Worker capability intentionally unavailable'); } }
 }));
+vi.mock('node:fs', async original => ({
+  ...await original<typeof import('node:fs')>(),
+  realpath: vi.fn((value: string, callback: (error: Error | null, canonical: string) => void) => {
+    state.callbackCalls++;
+    void Promise.resolve().then(() => callback(null, state.alias ? value + '-alias' : value));
+  })
+}));
 vi.mock('node:fs/promises', async original => ({
   ...await original<typeof import('node:fs/promises')>(),
-  realpath: vi.fn(async (value: string) => state.alias ? value + '-alias' : value),
+  realpath: vi.fn(async (value: string) => {
+    if (state.nativeDenied) throw Object.assign(new Error('Host policy denial'), { code: 'ERR_ACCESS_DENIED' });
+    return state.alias ? value + '-alias' : state.nativeRepresentation ? value + '-native' : value;
+  }),
   stat: vi.fn(async () => metadata()), lstat: vi.fn(async () => metadata()),
   open: vi.fn(async () => {
     state.opened++;
@@ -69,9 +79,9 @@ vi.mock('node:child_process', async original => {
 beforeEach(() => {
   vi.resetModules();
   Object.assign(state, { data: Buffer.from('approved-binary'), size: 15n, changed: false,
-    alias: false, regular: true, closeError: false, readError: false, zeroRead: false,
+    alias: false, nativeRepresentation: false, regular: true, closeError: false, readError: false, zeroRead: false,
     opened: 0, closed: 0, workerCalls: 0, reads: [], hold: undefined, closeHold: undefined,
-    gitCalls: 0, gitError: false, gitHoldClose: false, gitChildren: [] });
+    gitCalls: 0, gitError: false, gitHoldClose: false, gitChildren: [], nativeDenied: false, callbackCalls: 0 });
 });
 afterEach(() => { vi.useRealTimers(); });
 const fingerprint = async () => (await import('../../src/main/local-goal-draft.js')).fingerprintExecutable;
@@ -89,6 +99,26 @@ test('preflight IO: exact Git baseline needs no Worker capability', async () => 
   expect(await (await baseline())(project)).toBe('a'.repeat(40));
   expect(state.gitCalls).toBe(1);
   expect(state.workerCalls).toBe(0);
+});
+test('preflight IO: fingerprint preserves a legacy canonical path when native representation differs', async () => {
+  const fn = await fingerprint(); state.nativeRepresentation = true;
+  expect((await fn(path)).hash).toBe(createHash('sha256').update(state.data).digest('hex'));
+  expect(state.workerCalls).toBe(0); expect(state.closed).toBe(1);
+});
+test('preflight IO: baseline preserves a legacy canonical path when native representation differs', async () => {
+  const fn = await baseline(); state.nativeRepresentation = true;
+  expect(await fn(project)).toBe('a'.repeat(40));
+  expect(state.gitCalls).toBe(1); expect(state.workerCalls).toBe(0);
+});
+test.each(['fingerprint', 'baseline'] as const)('preflight IO: native permission denial cannot trigger %s compatibility fallback', async mode => {
+  state.nativeDenied = true;
+  if (mode === 'fingerprint') await expect((await fingerprint())(path)).rejects.toThrow('GOAL_UNAVAILABLE');
+  else expect(await (await baseline())(project)).toBeNull();
+  expect(state.callbackCalls).toBe(0);
+});
+test('preflight IO: a noncanonical baseline remains rejected before Git', async () => {
+  const fn = await baseline(); state.alias = true;
+  expect(await fn(project)).toBeNull(); expect(state.gitCalls).toBe(0);
 });
 test('preflight IO: fingerprint cannot publish before descriptor close', async () => {
   const fn = await fingerprint();

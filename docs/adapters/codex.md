@@ -29,6 +29,15 @@ permission is required. This replacement does not explain the historical ACK
 failure; its evidence is assessed independently. Other paths may still use
 synchronous checks.
 
+Preflight input canonicalization preserves the classic registry representation:
+use a successful native result directly only when it exactly equals the input;
+otherwise use the classic callback implementation asynchronously. Native errors,
+including permission denial, propagate without trying an alternative authority.
+The original exact input checks remain. Git output/project root equivalence still
+compares both native forms, matching the synchronous policy. This distinction is
+required on Windows where native and classic APIs can name the same entity
+differently; file identity, resource limits and approval bindings are unchanged.
+
 This observation is not publisher authentication, proof of the image loaded
 by a process, an atomic launch binding or proof of sandbox enforcement.
 Authorization and execution remain disabled until those independently

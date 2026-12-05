@@ -3,7 +3,7 @@ import { protectedStartDiagnostics, protectedStartDiagnosticError } from './prot
 /* global setTimeout, clearTimeout, process */
 import { createHash, randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
-import { open, realpath, stat } from 'node:fs/promises';
+import { open, stat } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
 import type { BigIntStats } from 'node:fs';
 import { isAbsolute } from 'node:path';
@@ -13,6 +13,7 @@ import { createH1ReviewedProposal, type ProposalVersion } from '@super-assistant
 import { builtinCodexFunctionId, isBuiltinCodexFunction } from './local-codex-function.js';
 import { findLocalWorkspace } from './local-workspace.js';
 import { readProjectHeadAsync } from './async-project-baseline.js';
+import { readCanonicalPreflightPath as realpath } from './project-git-baseline.js';
 
 export interface GoalDraftInput { projectId: string; objective: string; criterion: string; }
 
