@@ -1,3 +1,7 @@
+## TASK-884 原请求答复投递契约
+
+主进程只接入已有授权Owner持有的原启动claim及回执会话；捕获受支持的二选输入后，原子创建Decision和不可变来源，原Attempt等待用户。原事务保存后定向领取该Decision的resume，异步证明后及写流前复核原身份／Grant／Lease；只向原会话请求回复。serverRequest/resolved只使Outbox确认投递，不能把Attempt升级RUNNING／终态或释放Lease。缺连接不领取，未知结果隔离且不重发；默认桌面服务不创建进程或执行权。
+
 # Task and WorkItem orchestration
 # TASK-818 Decision resume boundary
 

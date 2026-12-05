@@ -43,8 +43,46 @@ export function App() {
   const [codexRegistration, setCodexRegistration] = useState<CodexRegistrationProjection>();
   const [codexChecking, setCodexChecking] = useState(false);
   const [decisions, setDecisions] = useState<readonly DecisionCenterModel[]>([]);
+  const decisionHints = useRef(new Map<string, { observed: DecisionCenterModel; version: number }>());
+  const decisionClock = useRef(0), decisionDirectoryStarts = useRef(new Map<string, number>());
+  const currentDecisions = useRef(decisions); currentDecisions.current = decisions;
+  const mergeHints = (items: readonly DecisionCenterModel[], taskIds: ReadonlySet<string>, started: number) => {
+    const merged = new Map(items.map(item => [item.decisionId, item]));
+    for (const [id, hint] of decisionHints.current) {
+      if (hint.version <= started) continue;
+      const observed = hint.observed;
+      const old = merged.get(id);
+      if (taskIds.has(observed.taskId) && (!old || sameDecisionIdentity(old, observed))) merged.set(id, observed);
+    }
+    return [...merged.values()];
+  };
+  useEffect(() => {
+    const api = window.superAssistant;
+    if (!api?.onDecisionChanged || !api.getDecision) return;
+    let active = true;
+    const sequence = new Map<string, number>();
+    const dispose = api.onDecisionChanged(id => {
+      if (!/^[a-z0-9_-]{1,128}$/i.test(id)) return;
+      const version = ++decisionClock.current, generation = taskGeneration.current; sequence.set(id, version);
+      const expected = currentDecisions.current.find(item => item.decisionId === id);
+      void api.getDecision(id).then(response => {
+        if (!active || sequence.get(id) !== version || generation !== taskGeneration.current) return;
+        if (!('decision' in response) || response.decision.decisionId !== id) throw Error('DECISION_READ_UNAVAILABLE');
+        const observed = response.decision;
+        const current = currentDecisions.current.find(item => item.decisionId === id);
+        if (version <= (decisionDirectoryStarts.current.get(observed.taskId) ?? 0)
+          || (current && !sameDecisionIdentity(current, observed)) || (expected && !sameDecisionIdentity(expected, observed))) return;
+        decisionHints.current.set(id, { observed, version });
+        setDecisions(previous => [...previous.filter(item => item.decisionId !== id), observed]);
+        setTasks(previous => previous.map(task => task.taskId === observed.taskId ? { ...task,
+          decisions: [...(task.decisions ?? []).filter(item => item.decisionId !== id), observed] } : task));
+      }).catch(() => { if (active) setTaskRead('DECISION_ERROR'); });
+    });
+    return () => { active = false; dispose(); };
+  }, []);
   const [team, setTeam] = useState<TeamWorkspaceProjection>({ state: 'DEGRADED', members: [], approvals: [] });
   const decisionReview = useDecisionReviews(decisions, (expected, observed) => {
+    decisionHints.current.set(observed.decisionId, { observed, version: ++decisionClock.current });
     const update = (item: DecisionCenterModel) => sameDecisionIdentity(item, expected) ? observed : item;
     setDecisions(previous => previous.map(update));
     setTasks(previous => previous.map(task => task.taskId === expected.taskId ? { ...task, decisions: task.decisions?.map(update) ?? [] } : task));
@@ -143,6 +181,8 @@ export function App() {
       try {
         const protectedIds=new Set(cards.filter(task=>task.protectedMetadataOnly).map(task=>task.taskId));
         const ids=(list.taskPage?.decisionTaskIds??cards.filter(task=>!task.protectedMetadataOnly).map(task=>task.taskId)).filter(id=>!protectedIds.has(id));
+        const decisionRead = ++decisionClock.current;
+        for (const id of ids) decisionDirectoryStarts.current.set(id, decisionRead);
         const groups = await Promise.all(ids.map(async taskId => {
           const result = await api.listDecisions(taskId);
           if (!('decisions' in result)) throw new Error('DECISION_READ_UNAVAILABLE');
@@ -150,9 +190,9 @@ export function App() {
         }));
         if (!currentRead) return;
         const initialIds=new Set(ids);
-        setDecisions(previous=>[...previous.filter(decision=>!initialIds.has(decision.taskId)),...groups.flat()]);
+        setDecisions(previous=>[...previous.filter(decision=>!initialIds.has(decision.taskId)),...mergeHints(groups.flat(),initialIds,decisionRead)]);
         const byTask=new Map(ids.map((id,index)=>[id,groups[index]??[]]));
-        setTasks(previous=>previous.map(card=>byTask.has(card.taskId)?{...card,decisions:byTask.get(card.taskId)??[]}:card));
+        setTasks(previous=>previous.map(card=>byTask.has(card.taskId)?{...card,decisions:mergeHints(byTask.get(card.taskId)??[],new Set([card.taskId]),decisionRead)}:card));
       } catch { if (currentRead) setTaskRead('DECISION_ERROR'); }
     })().catch(() => { if (currentRead) { setTasks([]); setTaskRead('TASK_ERROR'); } });
     return () => { currentRead = false; taskGeneration.current++; };
@@ -172,11 +212,13 @@ export function App() {
       setTaskPage(result.taskPage);
       pageBusy.current=false;setPageLoading(false);
       try {
+        const decisionRead = ++decisionClock.current;
+        for (const task of cards) decisionDirectoryStarts.current.set(task.taskId, decisionRead);
         const groups=await Promise.all(cards.map(async task=>{if(task.protectedMetadataOnly)return [];const value=await api.listDecisions(task.taskId);if(!('decisions'in value))throw Error();return value.decisions;}));
         if (generation!==taskGeneration.current) return;
         const byTask=new Map(cards.map((task,index)=>[task.taskId,groups[index]??[]]));
-        setTasks(previous=>previous.map(task=>byTask.has(task.taskId)?{...task,decisions:byTask.get(task.taskId)??[]}:task));
-        setDecisions(previous=>{const known=new Set(previous.map(d=>d.decisionId));return [...previous,...groups.flat().filter(d=>!known.has(d.decisionId))];});
+        setTasks(previous=>previous.map(task=>byTask.has(task.taskId)?{...task,decisions:mergeHints(byTask.get(task.taskId)??[],new Set([task.taskId]),decisionRead)}:task));
+        setDecisions(previous=>{const known=new Set(previous.map(d=>d.decisionId));return [...previous,...mergeHints(groups.flat(),new Set(cards.map(task=>task.taskId)),decisionRead).filter(d=>!known.has(d.decisionId))];});
       } catch {if(generation===taskGeneration.current)setTaskRead('DECISION_ERROR');}
     } catch {if(generation===taskGeneration.current)setPageError('任务页读取失败，请重试或重新读取目录。');}
     finally {if(generation===taskGeneration.current&&request===pageRequest.current){pageBusy.current=false;setPageLoading(false);}}

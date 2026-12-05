@@ -50,7 +50,7 @@ test('rebuilds Proposal foreign keys without losing legacy data or child referen
     expect(db.pragma('foreign_key_check')).toEqual([]);
     expect(db.pragma('integrity_check', { simple: true })).toBe('ok');
     expect(() => db.prepare("INSERT INTO tasks VALUES ('second','w','p','proposal','grant','QUEUED','2026')").run()).toThrow();
-    expect(db.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 35 });
+    expect(db.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 36 });
   } finally { db.close(); }
 });
 
@@ -177,7 +177,7 @@ test('opening a persistent v31 database creates a backup and migrates without lo
     backup = new Database(join(folder, names[0]!), { readonly: true });
     expect(backup.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 31 });
     expect(backup.prepare('SELECT count(*) AS n FROM tasks').get()).toEqual({ n: 1 });
-    expect(migrated.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 35 });
+    expect(migrated.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 36 });
     expect(parent(migrated, 'tasks')).toBe('proposal_authority_refs');
     expect(migrated.pragma('foreign_key_check')).toEqual([]);
   } finally { backup?.close(); migrated?.close(); rmSync(folder, { recursive: true, force: true }); }
@@ -236,7 +236,7 @@ test('online backup preserves a sparse rowid in an unindexed custom table during
     expect(names).toHaveLength(1);
     backup = new Database(join(folder, names[0]!, 'backup.sqlite'), { readonly: true });
     for (const db of [migrated, backup]) expect(db.prepare('SELECT rowid,value FROM user_notes').all()).toEqual([{ rowid: 101, value: 'keep' }]);
-    expect(migrated.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 35 });
+    expect(migrated.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 36 });
     expect(backup.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 31 });
   } finally { backup?.close(); migrated?.close(); rmSync(folder, { recursive: true, force: true }); }
 });
@@ -311,7 +311,7 @@ test('reports post-commit WAL configuration failure without claiming a rollback 
     expect(() => { opened = createFoundationDatabase(path, { configureJournalMode() { throw new Error('injected WAL failure'); } }); }).toThrow('MIGRATION_COMMITTED_CONFIGURATION_FAILED');
     const check = new Database(path, { readonly: true });
     try {
-      expect(check.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 35 });
+      expect(check.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 36 });
       expect(check.prepare('SELECT count(*) AS n FROM tasks').get()).toEqual({ n: 1 });
       expect(parent(check, 'tasks')).toBe('proposal_authority_refs');
     } finally { check.close(); }
@@ -321,7 +321,7 @@ test('reports post-commit WAL configuration failure without claiming a rollback 
     try { expect(backup.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 31 }); }
     finally { backup.close(); }
     reopened = createFoundationDatabase(path);
-    expect(reopened.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 35 });
+    expect(reopened.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 36 });
     expect(reopened.pragma('foreign_key_check')).toEqual([]);
   } finally { opened?.close(); reopened?.close(); rmSync(folder, { recursive: true, force: true }); }
 });
@@ -446,7 +446,7 @@ test('reports a foreign-key restoration failure after commit as committed, not r
   });
   try {
     expect(() => applyMigrations(db)).toThrow('MIGRATION_COMMITTED_CONFIGURATION_FAILED');
-    expect(db.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 35 });
+    expect(db.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 36 });
     expect(parent(db, 'tasks')).toBe('proposal_authority_refs');
   } finally { spy.mockRestore(); db.pragma('foreign_keys = ON'); db.close(); }
 });
@@ -461,7 +461,7 @@ test('still restores foreign keys if legacy alter restoration fails after commit
   try {
     expect(() => applyMigrations(db)).toThrow('MIGRATION_COMMITTED_CONFIGURATION_FAILED');
     expect(db.pragma('foreign_keys', { simple: true })).toBe(1);
-    expect(db.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 35 });
+    expect(db.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 36 });
   } finally { spy.mockRestore(); db.pragma('legacy_alter_table = OFF'); db.close(); }
 });
 

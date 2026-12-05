@@ -1,3 +1,5 @@
+import { LocalDecisionResume, installDesktopDecisionResume } from './decision-resume.js';
+import { DECISION_CHANGED_EVENT } from '../shared/ipc-contract.js';
 import { LocalProjectMonitoring } from './monitoring-status-ipc.js';
 import { LocalTaskCatalog } from './task-ipc.js';
 import { LocalDecisionCatalog } from './decision-ipc.js';
@@ -63,6 +65,12 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
   const onboardingPort = new SqliteOnboardingRepository(database);
   const taskPort = new LocalTaskCatalog(database);
   const artifactPort = new LocalTaskArtifacts(database);
+  const decisionResume = new LocalDecisionResume(localDatabase, id => {
+    const window = applicationWindow;
+    if (window && !window.isDestroyed() && !window.webContents.isDestroyed()
+      && isTrustedIpcSender(window.webContents.getURL(), rendererUrl, true, true)) window.webContents.send(DECISION_CHANGED_EVENT, id);
+  });
+  installDesktopDecisionResume(decisionResume);
   const decisionPort = new LocalDecisionCatalog(database);
   const decisionReview = new NativeDecisionResolution(database, new SqliteDecisionRepository(database, () => 'local-owner'), async context => {
     const parent = applicationWindow;
@@ -74,11 +82,11 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
     if (!reviewed || parent.isDestroyed()) return null;
     const answer = await dialog.showMessageBox(parent, {
       type: 'question', message: 'Review this Decision',
-      detail: [`Task: ${context.taskId}`, `Decision: ${context.decisionId}`, 'Choose an answer for the Decision you just reviewed. The answer is recorded only; execution will not resume yet.'].join('\n'),
+      detail: [`Task: ${context.taskId}`, `Decision: ${context.decisionId}`, context.input ? 'Choose an answer for this original request. Delivery is revalidated against the original authorization; verified execution progress is separate.' : 'Choose an answer for the Decision you just reviewed. The answer is recorded only; execution will not resume yet.'].join('\n'),
       buttons: ['Allow', 'Deny', 'Cancel'], defaultId: 2, cancelId: 2, noLink: true
     });
     return answer.response === 0 ? 'ALLOW' : answer.response === 1 ? 'DENY' : null;
-  });
+  }, undefined, decisionResume);
   const historyPort = new LocalTaskHistory(database);
   const changePort = new LocalProjectChanges(database);
   const acceptancePort = new LocalTaskAcceptance(database);

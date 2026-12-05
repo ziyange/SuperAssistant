@@ -17,7 +17,8 @@ export type QueuedCancellationStatus = 'CANCELLED' | 'DISMISSED' | 'NOT_CANCELLA
 export type ArtifactRendererProjection = Readonly<{ logicalName: string; mimeType: string; checksum: string; state: 'AVAILABLE' | 'QUARANTINED' | 'DOWNLOAD_ONLY' }>;
 export type ArtifactMetadataProjection = Readonly<{ artifactVersionId: string; workItemId: string; attemptId: string; logicalName: string; mimeType: string; byteSize: number; checksum: string; createdAt: string; state: 'METADATA_ONLY' }>;
 export type ArtifactListProjection = Readonly<{ items: readonly ArtifactMetadataProjection[]; truncated: boolean }>;
-export type DecisionRendererProjection = Readonly<{ decisionId: string; taskId: string; question: string; level: 'L3' | 'L4'; status: 'OPEN' | 'RESOLVED' }>;
+export const DECISION_CHANGED_EVENT = 'decision:changed';
+export type DecisionRendererProjection = Readonly<{ resumeDelivery?: 'QUEUED' | 'DELIVERING' | 'DELIVERED' | 'RECONCILING'; decisionId: string; taskId: string; question: string; level: 'L3' | 'L4'; status: 'OPEN' | 'RESOLVED' }>;
 export type HistoryRendererProjection = Readonly<{ truncated?: boolean; activity: readonly Readonly<{ activityId: string; attemptId: string; sequence: number; eventType: string; occurredAt: string }>[]; human: readonly Readonly<{ historyId: string; decisionId?: string; actorId: string; action: string; occurredAt: string }>[] }>;
 export type ProjectChangeRendererProjection = Readonly<{ changeId: string; taskId: string; workItemId: string; attemptId: string; resourceKey: string; baselineRevision: string; resultRevision: string; status: string; originalChangeId?: string; createdAt: string }>;
 export type AcceptanceRendererProjection = Readonly<{ evidenceId: string; workItemId: string; attemptId: string; artifactVersionId: string; evaluatorId: string; outcome: 'ACCEPTED' | 'REJECTED'; createdAt: string }>;
@@ -91,6 +92,7 @@ export type IpcResponse =
   | Readonly<{ team: TeamRendererProjection }>;
 
 export interface SuperAssistantDesktopApi {
+  onDecisionChanged?(listener: (decisionId: string) => void): () => void;
   getDisplaySettings?(): Promise<IpcResponse>;
   setDisplaySettings?(input: DisplaySettingsInput): Promise<IpcResponse>;
   getOnboarding(): Promise<IpcResponse>;

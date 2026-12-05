@@ -2,11 +2,12 @@
 /* eslint-disable no-unused-vars -- callback names describe the private protocol port. */
 import type { ChildProcess } from 'node:child_process';
 import type { EventEmitter } from 'node:events';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { isAbsolute } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
+import { parseUserInput, type UserInputRequest, type UserInputView } from './app-server-user-input.js';
 
-type State = 'NEW' | 'INITIALIZING' | 'READY' | 'STARTING' | 'RUNNING' | 'INTERRUPTING' | 'UNKNOWN' | 'CLOSED';
+type State = 'NEW' | 'INITIALIZING' | 'READY' | 'STARTING' | 'RUNNING' | 'WAITING_USER' | 'ANSWERING' | 'INTERRUPTING' | 'UNKNOWN' | 'CLOSED';
 type Pending = { resolve: (value: Record<string, unknown>) => void; reject: (reason: Error) => void;
   timer: ReturnType<typeof setTimeout>; accept?: (value: Record<string, unknown>) => void };
 type StartReceipt = Readonly<{ threadId: string; turnId: string; cwd: string; principalHash: string }>;
@@ -58,6 +59,64 @@ export class AppServerExecutionClient<T extends AppServerTransport = ChildProces
   private threadId = '';
   private turnId = '';
   private disposed = false;
+  private cwd = '';
+  private readonly inputKey = randomBytes(32);
+  private inputReceiver?: (input: UserInputView) => boolean;
+  private inputLost?: () => void;
+  private inputRequest: UserInputRequest | undefined;
+  private readonly seenInputs = new Set<string>();
+  private answering: { option: 'ALLOW' | 'DENY'; promise: Promise<void>; sent: boolean;
+    resolve: () => void; reject: (reason: Error) => void; timer: ReturnType<typeof setTimeout> | undefined } | undefined;
+
+  bindUserInput(receive: (input: UserInputView) => boolean, lost: () => void): void {
+    if (this.inputReceiver || !['NEW', 'READY'].includes(this.#state) || typeof receive !== 'function' || typeof lost !== 'function') throw failure();
+    this.inputReceiver = receive; this.inputLost = lost;
+  }
+  pendingUserInput(): UserInputView | null { return this.inputRequest?.view ?? null; }
+  activeContext(): (StartReceipt & { version: string; sessionHash: string }) | null {
+    if (!['RUNNING', 'WAITING_USER', 'ANSWERING'].includes(this.#state)) return null;
+    return Object.freeze({ threadId: this.threadId, turnId: this.turnId, cwd: this.cwd, principalHash: this.principalHash,
+      version: this.version, sessionHash: createHash('sha256').update(this.inputKey).digest('hex') });
+  }
+  answerUserInput(requestHash: string, payloadHash: string, option: 'ALLOW' | 'DENY', authorize: () => boolean): Promise<void> {
+    const input = this.inputRequest;
+    if (!input || input.view.requestHash !== requestHash || input.view.payloadHash !== payloadHash || !['ALLOW', 'DENY'].includes(option)) return Promise.reject(failure());
+    if (this.answering) return this.answering.option === option ? this.answering.promise : Promise.reject(failure());
+    if (this.#state !== 'WAITING_USER') return Promise.reject(failure());
+    let resolve!: () => void, reject!: (reason: Error) => void;
+    const promise = new Promise<void>((yes, no) => { resolve = yes; reject = no; });
+    const answer = { option, promise, sent: false, resolve, reject, timer: undefined as ReturnType<typeof setTimeout> | undefined };
+    this.answering = answer; this.#state = 'ANSWERING';
+    void (async () => {
+      try {
+        if (await this.account() !== this.principalHash || this.status() !== 'ANSWERING'
+          || await this.confinement(this.cwd) !== true || this.status() !== 'ANSWERING'
+          || this.inputRequest !== input || authorize() !== true || this.status() !== 'ANSWERING') throw failure();
+        answer.sent = true;
+        answer.timer = setTimeout(() => this.fail(), this.timeoutMs);
+        this.#write({ id: input.id, result: { answers: { [input.questionId]: { answers: [option === 'ALLOW' ? 'Allow' : 'Deny'] } } } });
+      } catch { this.fail(); }
+    })();
+    return promise;
+  }
+  private receiveInput(message: Record<string, unknown>): void {
+    if (!this.inputReceiver || !['RUNNING', 'WAITING_USER', 'ANSWERING'].includes(this.#state)) throw failure();
+    const request = parseUserInput(message, this.threadId, this.turnId, this.inputKey);
+    if (this.inputRequest) {
+      if (request.view.requestHash !== this.inputRequest.view.requestHash || request.view.payloadHash !== this.inputRequest.view.payloadHash) throw failure();
+      return;
+    }
+    if (this.#state !== 'RUNNING' || this.seenInputs.has(request.view.requestHash) || this.seenInputs.size >= 256) throw failure();
+    this.seenInputs.add(request.view.requestHash); this.inputRequest = request; this.#state = 'WAITING_USER';
+    if (this.inputReceiver(request.view) !== true) throw failure();
+  }
+  private resolveInput(params: unknown): void {
+    const input = this.inputRequest, answer = this.answering;
+    if (!input || !answer || !answer.sent || this.#state !== 'ANSWERING' || !record(params)
+      || Object.keys(params).sort().join(',') !== 'requestId,threadId' || params.threadId !== input.threadId || params.requestId !== input.id) throw failure();
+    clearTimeout(answer.timer); this.inputRequest = undefined; this.answering = undefined;
+    this.#state = 'RUNNING'; answer.resolve();
+  }
   private notificationFailed = false;
   private readonly ignoreLateError = () => {};
 
@@ -105,10 +164,18 @@ export class AppServerExecutionClient<T extends AppServerTransport = ChildProces
       let message: unknown;
       try { message = JSON.parse(line); } catch { this.fail(); return; }
       if (!record(message)) { this.fail(); return; }
+      if ('id' in message && 'method' in message) {
+        try { this.receiveInput(message); } catch { this.fail(); return; }
+        continue;
+      }
       if (!('id' in message) && typeof message.method === 'string') {
+        if (message.method === 'serverRequest/resolved') {
+          try { this.resolveInput(message.params); } catch { this.fail(); return; }
+          continue;
+        }
         // Until a durable ordered event bridge exists, terminal signals cannot
         // be dropped and must trigger original-Attempt reconciliation.
-        if (message.method === 'turn/completed' && ['STARTING', 'RUNNING', 'INTERRUPTING'].includes(this.#state)) {
+        if (message.method === 'turn/completed' && ['STARTING', 'RUNNING', 'WAITING_USER', 'ANSWERING', 'INTERRUPTING'].includes(this.#state)) {
           this.fail();
           return;
         }
@@ -129,7 +196,7 @@ export class AppServerExecutionClient<T extends AppServerTransport = ChildProces
 
   private fail(): void {
     if (this.#state === 'CLOSED' || this.#state === 'UNKNOWN') return;
-    this.#state = ['STARTING', 'RUNNING', 'INTERRUPTING'].includes(this.#state) ? 'UNKNOWN' : 'CLOSED';
+    this.#state = ['STARTING', 'RUNNING', 'WAITING_USER', 'ANSWERING', 'INTERRUPTING'].includes(this.#state) ? 'UNKNOWN' : 'CLOSED';
     if (this.#state === 'UNKNOWN') {
       // The owner must synchronously persist the original Attempt's unknown
       // state; failure remains visible and cannot turn into success.
@@ -141,6 +208,9 @@ export class AppServerExecutionClient<T extends AppServerTransport = ChildProces
     void Promise.resolve().then(() => this.child.onProtocolFailure?.()).catch(() => { /* remain closed/unknown */ });
     for (const pending of this.pending.values()) { clearTimeout(pending.timer); pending.reject(failure()); }
     this.pending.clear();
+    if (this.answering) { clearTimeout(this.answering.timer); this.answering.reject(failure()); }
+    if (this.inputRequest) { try { this.inputLost?.(); } catch { this.notificationFailed = true; } }
+    this.inputRequest = undefined; this.answering = undefined; this.inputKey.fill(0);
     this.buffer = '';
   }
 
@@ -211,19 +281,19 @@ export class AppServerExecutionClient<T extends AppServerTransport = ChildProces
       await this.#request('turn/start', { threadId: this.threadId, cwd, approvalPolicy: 'on-request', approvalsReviewer: 'user',
         sandboxPolicy: policy(cwd), input: [{ type: 'text', text: objective, text_elements: [] }] }, turn => {
         if (this.#state !== 'STARTING' || !record(turn.turn) || !validId(turn.turn.id) || turn.turn.status !== 'inProgress') throw failure();
-        this.turnId = turn.turn.id;
+        this.turnId = turn.turn.id; this.cwd = cwd;
         const observed = Object.freeze({ threadId: this.threadId, turnId: this.turnId, cwd, principalHash: this.principalHash });
         if (this.recordStart(observed) !== true || this.status() !== 'STARTING') throw failure();
         receipt = observed;
         this.#state = 'RUNNING';
       });
-      if (this.status() !== 'RUNNING' || !receipt) throw failure();
+      if (!['RUNNING', 'WAITING_USER'].includes(this.status()) || !receipt) throw failure();
       return receipt;
     } catch { this.fail(); throw failure(); }
   }
 
   async interrupt(): Promise<boolean> {
-    if (this.#state !== 'RUNNING') return false;
+    if (!['RUNNING', 'WAITING_USER'].includes(this.#state)) return false;
     this.#state = 'INTERRUPTING';
     try {
       await this.#request('turn/interrupt', { threadId: this.threadId, turnId: this.turnId });

@@ -58,7 +58,7 @@ function indexes(db: Database.Database) {
 test('fresh current schema installs nonunique covering identity indexes without changing table constraints', () => {
   const db = createFoundationDatabase(':memory:');
   try {
-    expect(db.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 35 });
+    expect(db.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 36 });
     expect(indexes(db)).toEqual([attemptIndex, workIndex]);
     for (const [table, name, columns] of [
       ['work_items', workIndex, ['task_id','work_item_id','agent_id','function_id']],
@@ -77,7 +77,7 @@ test('production async opening upgrades 034, restores its actual backup and does
   const rows = content(source), schema = existingSchema(source); source.close();
   const db = await createFoundationDatabaseAsync(path);
   try {
-    expect(db.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 35 });
+    expect(db.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 36 });
     expect(indexes(db)).toEqual([attemptIndex, workIndex]);
     expect(existingSchema(db)).toEqual(schema); expect(content(db)).toEqual(rows);
     expect(db.prepare('SELECT rowid FROM tasks').get()).toEqual({ rowid: 707 });

@@ -1,3 +1,7 @@
+## TASK-884 固定版本用户输入回复契约
+
+依据[0.121.0协议类型](https://github.com/openai/codex/blob/rust-v0.121.0/codex-rs/app-server-protocol/src/protocol/v2.rs)及[处理顺序](https://github.com/openai/codex/blob/rust-v0.121.0/codex-rs/app-server/src/bespoke_event_handling.rs)，item/tool/requestUserInput使用原JSON-RPC ID返回answers映射，不发送虚构turn/resume。当前支持原会话单个非secret／非other的Allow、Deny选项；其他类型不被转换为宽泛允许。serverRequest/resolved可能早于内部处理输入，只证明请求关闭，不证明执行继续。重复／改内容／跨会话／晚到请求及缺确认失败关闭。真实Codex执行保持延期。
+
 # Codex Adapter
 
 ### TASK-882 version-probe failure cleanup

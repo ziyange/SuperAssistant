@@ -307,8 +307,8 @@
       "kind": "build"
     },
     {
-      "from": "apps/desktop/dist/renderer/assets/index-D9SM62vg.js",
-      "to": "dist/renderer/assets/index-D9SM62vg.js",
+      "from": "apps/desktop/dist/renderer/assets/index-BhbRu2kR.js",
+      "to": "dist/renderer/assets/index-BhbRu2kR.js",
       "kind": "build"
     },
     {
@@ -2439,6 +2439,21 @@
     {
       "from": "packages/persistence/dist/sqlite/migrations/035-task-identity-indexes.sql",
       "to": "node_modules/@super-assistant/persistence/dist/sqlite/migrations/035-task-identity-indexes.sql",
+      "kind": "build"
+    },
+    {
+      "from": "apps/desktop/dist/main/decision-resume.js",
+      "to": "dist/main/decision-resume.js",
+      "kind": "build"
+    },
+    {
+      "from": "packages/codex-adapter/dist/app-server-user-input.js",
+      "to": "node_modules/@super-assistant/codex-adapter/dist/app-server-user-input.js",
+      "kind": "build"
+    },
+    {
+      "from": "packages/persistence/dist/sqlite/migrations/036-decision-request-bindings.sql",
+      "to": "node_modules/@super-assistant/persistence/dist/sqlite/migrations/036-decision-request-bindings.sql",
       "kind": "build"
     }
   ]

@@ -1,3 +1,7 @@
+## TASK-884 请求绑定实现契约
+
+迁移036增加decision_request_bindings不可变身份元数据，不含业务状态或请求正文。它绑定Decision、原Attempt、会话摘要、请求／载荷会话HMAC及原授权摘要，禁止更新、删除和REPLACE；同一会话请求唯一。旧Decision不补造来源。原生保存仍由原Decision事务及Outbox负责，客户端不确定后保持UNKNOWN／RECONCILING，重启不重新绑定或重派。
+
 # Super Assistant data model
 # TASK-820 protected Proposal authority boundary
 # TASK-821 Proposal authority identity

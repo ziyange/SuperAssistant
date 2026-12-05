@@ -1,3 +1,7 @@
+## TASK-884 原问题回传边界
+
+请求文本及选项只保留内存并在原生只读窗口完整审阅，renderer和SQLite只见通用提示／ID及会话HMAC。内存会话密钥不持久化，丢失会话不猜测原请求；字符串解除引用不宣称零化。新元数据不是权限源，复用原Owner、明确Legacy来源、不可变回执／启动claim、完整Proposal及Grant／Lease；Protected绑定持续否决通用路径。写流前同步重验，答复不扩展动作、网络或会话权限。生产可信安装和效果约束验证器仍未提供，注入guard及fake子进程只作受控内部证据。
+
 # Super Assistant security model
 
 TASK-866 将正式 history:list 收紧为仅接受 Task ID。主进程在一致读事务中推导唯一活动本地 Workspace 和 Project；外部、缺失、锁定或歧义身份拒绝。Activity 必须关联同一 Task 的原 Attempt，人工记录必须对应同一 Proposal 或已解决 Decision，且归属本地 Owner。未知事件类型只返回通用标签；每流最多投影最近 100 条并明确截断。该读取不授予执行、恢复或修改历史的权限。
@@ -691,3 +695,5 @@ TASK-881禁止通用Codex发现／重连把同一App Server的COMPLETED／FAILED
 
 
 受控启动诊断在原默认关闭／私有根／去敏／独占与容量边界内新增authority组件，仅在授权复核及回执准备失败时记录有限检查点与既有有限错误码。内部更早的失败先于外层通用异常记录；不包含raw message／stack、路径、payload、账户、密钥或业务身份，不进入IPC／数据库，不作为授权或恢复证据。所有原检查、短路及await顺序、事务、返回／抛错和清理保持；正常TEMP仍不查询文件或ACL。该诊断不证明原ACK根因或可信安装，定向验证与审查结果统一见DEV-881。
+
+TASK-884：Lease观察的拒绝结果在原水位事务提交后报告；原生快照在自有读事务前观察，保存回调的嵌套事务只做身份校验，随后由原Decision事务观察时间，防止回滚抹去到期事实。接入／问题捕获保留到期水位，新Decision及绑定另用原事务savepoint原子写入，失败不产生半条问题。续期可改变窗口，不改变不可变Lease身份／fence／状态。

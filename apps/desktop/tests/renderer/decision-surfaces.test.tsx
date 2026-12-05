@@ -159,3 +159,67 @@ test('an unmounted App does not start a status read when its old native review f
   await act(async () => { finish({ decisionReview: 'RECORDED' }); });
   expect(f.getDecision).not.toHaveBeenCalled();
 });
+
+
+test.each([
+  ['QUEUED', '答案已记录并排队；尚未确认投递。'],
+  ['DELIVERING', '答案已记录；正在投递至原请求。'],
+  ['DELIVERED', '答案已投递至原请求；正在等待经验证的执行进度。'],
+  ['RECONCILING', '答案已记录；投递结果待对账，不会自动重发。']
+] as const)('projects %s without claiming execution resumed', (resumeDelivery, message) => {
+  render(<DecisionCenter decision={{ decisionId: 'd', taskId: 't', question: 'Generic prompt', level: 'L3', status: 'RESOLVED', resumeDelivery }} />);
+  expect(screen.getByRole('status').textContent).toBe(message);
+  expect(screen.queryByRole('button', { name: 'Review decision' })).toBeNull();
+});
+
+test('a Decision ID notification rereads authority, updates both surfaces and unsubscribes', async () => {
+  const f = setup();
+  // eslint-disable-next-line no-unused-vars -- event callback describes the preload subscription contract.
+  let listener: ((id: string) => void) | undefined;
+  const unsubscribe = vi.fn();
+  Object.assign(f.api, { onDecisionChanged: (receive: typeof listener) => { listener = receive; return unsubscribe; } });
+  const rendered = render(<App />); await screen.findByText('Use network?');
+  f.decision.status = 'RESOLVED'; f.decision.resumeDelivery = 'RECONCILING';
+  await act(async () => { listener!('decision-1'); });
+  await screen.findByText('答案已记录；投递结果待对账，不会自动重发。');
+  fireEvent.click(screen.getByRole('button', { name: 'Task Center' }));
+  await screen.findByText('答案已记录；投递结果待对账，不会自动重发。');
+  expect(f.getDecision).toHaveBeenCalledWith('decision-1'); expect(f.reviewDecision).not.toHaveBeenCalled();
+  const before = f.getDecision.mock.calls.length; listener!('../invalid'); expect(f.getDecision).toHaveBeenCalledTimes(before);
+  rendered.unmount(); expect(unsubscribe).toHaveBeenCalledOnce();
+});
+
+
+test('a fresh directory projection replaces an old hint when the ACK hint was lost', async () => {
+  const f = setup();
+  // eslint-disable-next-line no-unused-vars -- preload callback signature.
+  let notify!: (id: string) => void;
+  Object.assign(f.api, { onDecisionChanged: (listener: typeof notify) => { notify = listener; return () => {}; } });
+  render(<App />); await screen.findByText('Use network?');
+  f.decision.status = 'RESOLVED'; f.decision.resumeDelivery = 'DELIVERING';
+  await act(async () => notify('decision-1'));
+  await screen.findByText('答案已记录；正在投递至原请求。');
+  f.decision.resumeDelivery = 'DELIVERED';
+  fireEvent.click(screen.getByRole('button', { name: 'Task Center' }));
+  fireEvent.click(screen.getByRole('button', { name: '重新读取任务目录' }));
+  await screen.findByText('答案已投递至原请求；正在等待经验证的执行进度。');
+  expect(screen.queryByRole('button', { name: 'Review decision' })).toBeNull();
+});
+
+test('a late hint read cannot replace a refreshed Decision identity', async () => {
+  const f = setup();
+  // eslint-disable-next-line no-unused-vars -- preload callback signature.
+  let notify!: (id: string) => void;
+  // eslint-disable-next-line no-unused-vars -- deferred read result signature.
+  let finish!: (result: IpcResponse) => void;
+  Object.assign(f.api, { onDecisionChanged: (listener: typeof notify) => { notify = listener; return () => {}; } });
+  f.getDecision.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  render(<App />); await screen.findByText('Use network?');
+  act(() => notify('decision-1')); const old = { ...f.decision };
+  f.decision.question = 'New authoritative question';
+  fireEvent.click(screen.getByRole('button', { name: 'Task Center' }));
+  fireEvent.click(screen.getByRole('button', { name: '重新读取任务目录' }));
+  await screen.findByText('New authoritative question');
+  await act(async () => finish({ decision: old }));
+  expect(screen.getByText('New authoritative question')).toBeTruthy(); expect(screen.queryByText('Use network?')).toBeNull();
+});

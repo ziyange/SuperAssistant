@@ -1,8 +1,8 @@
 /* eslint-disable no-unused-vars -- parameter names document the renderer port. */
 import { useEffect, useRef, useState } from 'react';
-import type { IpcResponse } from '../shared/ipc-contract.js';
+import type { DecisionRendererProjection, IpcResponse } from '../shared/ipc-contract.js';
 
-export interface DecisionCenterModel { decisionId: string; taskId: string; question: string; level: 'L3' | 'L4'; status: 'OPEN' | 'RESOLVED'; }
+export type DecisionCenterModel = { -readonly [P in keyof DecisionRendererProjection]: DecisionRendererProjection[P] };
 
 type ReviewPhase = 'IDLE' | 'PENDING' | 'RECORDED' | 'SYNC_ERROR' | 'DISMISSED' | 'UNAVAILABLE';
 export interface DecisionReviewController {
@@ -84,12 +84,15 @@ export function DecisionCenter({ decision, reviewDecision, controller }: Readonl
       setState('decisionReview' in result ? result.decisionReview : 'UNAVAILABLE');
     }).catch(() => setState('UNAVAILABLE'));
   };
-  const phase = controller?.phase(decision) ?? state;
+  const phase = decision.status === 'RESOLVED' ? 'RECORDED' : controller?.phase(decision) ?? state;
   const answered = decision.status === 'RESOLVED' || phase === 'RECORDED' || phase === 'SYNC_ERROR';
   return <section aria-label="Decision"><h2>Decision</h2><p>{decision.question}</p><p>Risk: {decision.level}</p>
     <p>{answered ? 'Decision recorded; execution may still be waiting or reconciling.' : 'Waiting for your decision. AI recommendation is not authorization.'}</p>
     {!answered && (controller ? controller.available : reviewDecision) && <button type="button" disabled={controller ? controller.pending : state === 'PENDING'} onClick={controller ? () => void controller.review(decision.decisionId) : review}>Review decision</button>}
-    {phase === 'RECORDED' && <p role="status">Answer recorded; execution has not resumed.</p>}
+    {phase === 'RECORDED' && <p role="status">{decision.resumeDelivery === 'DELIVERED' ? '答案已投递至原请求；正在等待经验证的执行进度。'
+      : decision.resumeDelivery === 'RECONCILING' ? '答案已记录；投递结果待对账，不会自动重发。'
+      : decision.resumeDelivery === 'DELIVERING' ? '答案已记录；正在投递至原请求。'
+      : decision.resumeDelivery === 'QUEUED' ? '答案已记录并排队；尚未确认投递。' : 'Answer recorded; execution has not resumed.'}</p>}
     {phase === 'SYNC_ERROR' && <><p role="alert">答案已记录，但状态同步失败。请刷新决策状态。</p><button type="button" disabled={controller?.pending} onClick={() => void controller?.refresh(decision.decisionId)}>刷新决策状态</button></>}
     {phase === 'DISMISSED' && <p role="status">Decision review cancelled.</p>}
     {phase === 'UNAVAILABLE' && <p role="alert">Decision could not be recorded.</p>}

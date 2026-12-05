@@ -3,9 +3,10 @@ import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import type { SqliteDecisionRepository } from '@super-assistant/persistence';
 import { findLocalWorkspace } from './local-workspace.js';
+import type { DecisionResumePort, DecisionInputReview } from './decision-resume.js';
 import { LocalDecisionCatalog } from './decision-ipc.js';
 
-export type NativeDecisionContext = Readonly<{ decisionId: string; taskId: string; project: string; goal: string; question: string; level: 'L3' | 'L4' }>;
+export type NativeDecisionContext = Readonly<{ decisionId: string; taskId: string; project: string; goal: string; question: string; level: 'L3' | 'L4'; input?: DecisionInputReview }>;
 export type DecisionReviewStatus = 'RECORDED' | 'DISMISSED' | 'UNAVAILABLE';
 type DecisionSnapshot={view:NativeDecisionContext;binding:readonly unknown[]};
 
@@ -18,7 +19,7 @@ let activePrompt = false;
 export class NativeDecisionResolution {
   constructor(private readonly db: Database.Database, private readonly repository: SqliteDecisionRepository,
     private readonly present: (context: NativeDecisionContext) => Promise<'ALLOW' | 'DENY' | null>,
-    private readonly clock: () => string = () => new Date().toISOString()) {}
+    private readonly clock: () => string = () => new Date().toISOString(), private readonly resume?: DecisionResumePort) {}
 
   async review(decisionId: string): Promise<DecisionReviewStatus> {
     if (typeof decisionId !== 'string' || !/^[a-z0-9_-]{1,128}$/i.test(decisionId) || activePrompt) return 'UNAVAILABLE';
@@ -35,11 +36,17 @@ export class NativeDecisionResolution {
       this.repository.resolveAndEnqueueResume(decisionId, {
         resolutionId: randomUUID(), idempotencyKey: randomUUID(), actorId: 'local-owner', option: choice, resolvedAt: this.clock()
       }, () => JSON.stringify(this.snapshot(decisionId)) === before);
+      try { await this.resume?.deliver(decisionId); } catch { /* Saved is distinct from delivery; Outbox remains authoritative. */ }
       return 'RECORDED';
     } catch { return 'UNAVAILABLE'; } finally { activePrompt = false; }
   }
 
   private snapshot(decisionId: string): DecisionSnapshot | null {
+    // Own the Lease observation before opening the view transaction. During
+    // the repository's final callback its outer transaction retains ownership.
+    const bound = this.db.prepare('SELECT 1 FROM decision_request_bindings WHERE decision_id=?').get(decisionId);
+    const input = bound ? this.resume?.review(decisionId) : undefined;
+    if (bound && !input) return null;
     return this.db.transaction(():DecisionSnapshot|null=>{
     const decision=new LocalDecisionCatalog(this.db).get(decisionId);
     if(!decision||decision.status!=='OPEN')return null;
@@ -59,7 +66,9 @@ export class NativeDecisionResolution {
     const row = rows[0];
     if (rows.length !== 1 || !row || !/^[a-z0-9_-]{1,128}$/i.test(row.task_id) || !safeText(row.project, 200)
       || !safeText(row.goal, 500) || !safeText(row.question, 1000) || (row.level !== 'L3' && row.level !== 'L4')) return null;
-    return { view: { decisionId: row.decision_id, taskId: row.task_id, project: row.project, goal: row.goal, question: row.question, level: row.level },
+    const currentBound = this.db.prepare('SELECT session_hash,request_hash,payload_hash,authority_hash FROM decision_request_bindings WHERE decision_id=?').get(decisionId) as Record<string,string> | undefined;
+    if (!!currentBound !== !!bound || (currentBound && JSON.stringify(Object.values(currentBound)) !== JSON.stringify(input?.requestBinding))) return null;
+    return { view: { ...(input ? { input } : {}), decisionId: row.decision_id, taskId: row.task_id, project: row.project, goal: row.goal, question: row.question, level: row.level },
       binding: [row.fingerprint, row.workspace_id, row.project_id, row.work_item_id, row.attempt_id, row.request_id, row.idempotency_key,
         row.authorization_grant_id, row.proposal_version_id, row.digest, row.agent_id, row.function_id] };
     })();

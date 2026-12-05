@@ -36,7 +36,7 @@ describe('migration runner', () => {
     try {
       opened = await createFoundationDatabaseAsync(file);
       expect(backupStats).toBe(2);
-      expect(opened.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 35 });
+      expect(opened.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 36 });
     } finally { opened?.close(); fakeStat.mockImplementation(originalStat); }
   });
 
@@ -112,7 +112,7 @@ describe('migration runner', () => {
         backupPath = destination;
         source.prepare('VACUUM INTO ?').run(destination);
       } });
-      expect(opened.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 35 });
+      expect(opened.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 36 });
     } finally { opened?.close(); fakeStat.mockImplementation(originalStat); }
   });
   test('rejects a hard link as a migration backup without changing the source', () => {
@@ -253,7 +253,7 @@ describe('migration runner', () => {
     const file = pathFor('fresh.sqlite');
     const opened = createFoundationDatabase(file);
     try {
-      expect(opened.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 35 });
+      expect(opened.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 36 });
       const backups = readdirSync(dirname(file)).filter(name => name.startsWith('fresh.sqlite.pre-migration-') && name.endsWith('.sqlite'));
       expect(backups).toHaveLength(1);
       const backup = new Database(join(dirname(file), backups[0]!), { readonly: true, fileMustExist: true });
@@ -282,7 +282,7 @@ describe('migration runner', () => {
       const upgraded = timed('backup and upgrade', () => createFoundationDatabase(file));
       try {
         timed('verify upgraded version and row', () => {
-          expect(upgraded.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 35 });
+          expect(upgraded.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 36 });
           expect(upgraded.prepare("SELECT name FROM workspaces WHERE workspace_id = 'w'").get()).toEqual({ name: 'WAL' });
         });
         const backups = timed('find backup', () => readdirSync(dirname(file)).filter(name => name.startsWith('wal.sqlite.pre-migration-') && name.endsWith('.sqlite')));
@@ -340,14 +340,14 @@ describe('migration runner', () => {
         expect(backup.prepare("SELECT name FROM workspaces WHERE workspace_id = 'w'").get()).toEqual({ name: 'Before' });
         expect(backup.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 18 });
       } finally { backup.close(); }
-      expect(upgraded.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 35 });
+      expect(upgraded.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 36 });
       expect(upgraded.prepare("SELECT name FROM workspaces WHERE workspace_id = 'w'").get()).toEqual({ name: 'Before' });
     } finally { upgraded.close(); }
     const reopened = createFoundationDatabase(file);
     try {
       const backups = readdirSync(dirname(file)).filter(name => name.startsWith('existing.sqlite.pre-migration-') && name.endsWith('.sqlite'));
       expect(backups).toHaveLength(1);
-      expect(reopened.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 35 });
+      expect(reopened.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 36 });
     } finally { reopened.close(); }
   });
 

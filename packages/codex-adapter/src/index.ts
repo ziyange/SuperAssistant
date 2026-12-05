@@ -8,3 +8,5 @@ export * from './execution.js';
 export * from './reconciliation.js';
 export { ReadOnlyAppServerClient } from './app-server-client.js';
 export { createReadOnlyCodexLaunch, codexDiscoveryEnvironment, terminateProcessTree } from './worker.js';
+export type { AppServerExecutionClient, AppServerTransport } from './app-server-execution-client.js';
+export type { UserInputView } from './app-server-user-input.js';

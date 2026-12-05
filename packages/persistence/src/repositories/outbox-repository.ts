@@ -115,14 +115,28 @@ export class SqliteOutboxRepository {
     } catch { return null; }
   }
   enqueue(input: { messageId: string; attemptId: string; requestId: string; idempotencyKey: string; messageType: string; payload: string; createdAt: string }): void { this.database.prepare('INSERT INTO outbox (message_id, attempt_id, request_id, idempotency_key, message_type, payload_json, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(input.messageId, input.attemptId, input.requestId, input.idempotencyKey, input.messageType, input.payload, 'PENDING', input.createdAt); }
-  claimNext(): ClaimedMessage | null {
+  claimResume(decisionId: string, attemptId: string): Extract<ClaimedMessage, { kind: 'resume' }> | null {
+    if (!validIdentifier(decisionId) || !validIdentifier(attemptId)) return null;
+    return this.database.transaction(() => {
+      const row = this.database.prepare("SELECT message_id FROM outbox WHERE message_id=? AND attempt_id=? AND message_type='resume' AND state='PENDING'")
+        .get('resume:' + decisionId, attemptId) as { message_id: string } | undefined;
+      if (!row) return null;
+      const claimed = this.claimPending(row.message_id);
+      if (claimed && claimed.kind !== 'resume') throw new Error('INVALID_OUTBOX_MESSAGE');
+      return claimed;
+    }).immediate();
+  }
+  claimNext(): ClaimedMessage | null { return this.claimPending(); }
+  private claimPending(messageId?: string): ClaimedMessage | null {
     // Registry 031 is required at runtime; missing identity is never legacy authority.
     // Repeat this predicate on mutation so a concurrent scope change cannot bypass it.
     const legacy = `SELECT 1 FROM execution_attempts a JOIN work_items w ON w.work_item_id=a.work_item_id
       JOIN tasks t ON t.task_id=w.task_id JOIN proposal_authority_refs p ON p.proposal_version_id=t.proposal_version_id
         AND p.workspace_id=t.workspace_id AND p.project_id=t.project_id AND p.source_kind='LEGACY'
-      WHERE a.attempt_id=outbox.attempt_id`;
-    const row = this.database.prepare(`SELECT message_id FROM outbox WHERE state = 'PENDING' AND EXISTS (${legacy}) ORDER BY created_at LIMIT 1`).get() as { message_id: string } | undefined;
+      WHERE a.attempt_id=outbox.attempt_id
+      AND NOT EXISTS (SELECT 1 FROM protected_execution_bindings b WHERE b.task_id=t.task_id
+        OR b.work_item_id=w.work_item_id OR b.attempt_id=a.attempt_id OR b.grant_id=t.authorization_grant_id)`;
+    const row = this.database.prepare(`SELECT message_id FROM outbox WHERE state = 'PENDING' AND EXISTS (${legacy})${messageId === undefined ? '' : ' AND message_id=?'} ORDER BY created_at LIMIT 1`).get(...(messageId === undefined ? [] : [messageId])) as { message_id: string } | undefined;
     if (!row) return null;
     const claimToken = randomUUID();
     const eligible = "SELECT 1 FROM execution_attempts a WHERE a.attempt_id = outbox.attempt_id AND a.state NOT IN ('UNKNOWN', 'RECONCILING') AND (outbox.message_type NOT IN ('start', 'resume') OR (outbox.message_type = 'start' AND a.state = 'DISPATCH_PENDING') OR (outbox.message_type = 'resume' AND a.state IN ('WAITING_USER', 'WAITING_INPUT')))";

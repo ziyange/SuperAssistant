@@ -1,8 +1,17 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { OnboardingProjection, SuperAssistantDesktopApi } from '../shared/ipc-contract.js';
+import { DECISION_CHANGED_EVENT } from '../shared/ipc-contract.js';
 import { teamApi } from './team-api.js';
 
 const api: SuperAssistantDesktopApi = {
+  onDecisionChanged: listener => {
+    if (typeof listener !== 'function') throw Error('INVALID_LISTENER');
+    const changed = (_event: unknown, id: unknown) => {
+      if (typeof id === 'string' && /^[a-z0-9_-]{1,128}$/i.test(id)) listener(id);
+    };
+    ipcRenderer.on(DECISION_CHANGED_EVENT, changed);
+    return () => { ipcRenderer.removeListener(DECISION_CHANGED_EVENT, changed); };
+  },
   getDisplaySettings: () => ipcRenderer.invoke('settings:display:get', {}),
   setDisplaySettings: input => ipcRenderer.invoke('settings:display:set', input),
   getOnboarding: () => ipcRenderer.invoke('onboarding:get', {}),

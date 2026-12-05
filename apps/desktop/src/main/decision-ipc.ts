@@ -1,9 +1,10 @@
 /* eslint-disable no-unused-vars -- interface parameter names describe the public port contract. */
 import type { Decision } from '@super-assistant/domain';
+import type { DecisionRendererProjection } from '../shared/ipc-contract.js';
 import type Database from 'better-sqlite3';
 import {findLocalWorkspace,requireLocalTaskAuthority} from './local-workspace.js';
 
-type DecisionView=Pick<Decision,'decisionId'|'taskId'|'question'|'level'|'status'>;
+type DecisionView=Pick<Decision,'decisionId'|'taskId'|'question'|'level'|'status'> & Pick<DecisionRendererProjection,'resumeDelivery'>;
 export interface DecisionReadPort { get(decisionId: string): DecisionView | null; listForTask?(taskId: string): readonly DecisionView[]; }
 
 const identity=(value:unknown):value is string=>typeof value==='string'&&/^[a-z0-9_-]{1,128}$/i.test(value);
@@ -63,18 +64,24 @@ export class LocalDecisionCatalog implements DecisionReadPort {
    const row=read.get(header.decision_id) as {question:unknown;level:unknown;status:unknown}|undefined;
    if(!row||typeof row.question!=='string'||row.question.length===0||row.question.trim()!==row.question
       ||/[\p{Cc}\p{Bidi_Control}]/u.test(row.question.replace(/[\t\n\r]/g,''))||(row.level!=='L3'&&row.level!=='L4')||(row.status!=='OPEN'&&row.status!=='RESOLVED'))throw Error('DECISION_UNAVAILABLE');
-   return{decisionId:header.decision_id,taskId:header.task_id,question:row.question,level:row.level,status:row.status};
+   const binding = this.database.prepare(`SELECT a.state AS attempt_state,o.state AS outbox_state FROM decision_request_bindings b
+     JOIN execution_attempts a ON a.attempt_id=b.attempt_id LEFT JOIN outbox o ON o.message_id='resume:'||b.decision_id AND o.attempt_id=b.attempt_id
+     WHERE b.decision_id=?`).get(header.decision_id) as { attempt_state: string; outbox_state: string | null } | undefined;
+   const delivery: DecisionRendererProjection['resumeDelivery'] = !binding || row.status === 'OPEN' ? undefined
+     : binding.outbox_state === 'ACKNOWLEDGED' ? 'DELIVERED'
+     : ['UNKNOWN','RECONCILING'].includes(binding.attempt_state) || binding.outbox_state === 'RECONCILING' ? 'RECONCILING' : binding.outbox_state === 'DISPATCHING' ? 'DELIVERING' : 'QUEUED';
+   return{...(delivery ? {resumeDelivery:delivery} : {}),decisionId:header.decision_id,taskId:header.task_id,question:row.question,level:row.level,status:row.status};
   });
  }
 }
 
-export function projectDecisionForRenderer(port: DecisionReadPort, input: { decisionId: string }): { decisionId: string; taskId: string; question: string; level: 'L3' | 'L4'; status: 'OPEN' | 'RESOLVED' } {
+export function projectDecisionForRenderer(port: DecisionReadPort, input: { decisionId: string }): DecisionRendererProjection {
   const decision = port.get(input.decisionId);
   if (!decision) throw new Error('DECISION_NOT_FOUND');
-  return { decisionId: decision.decisionId, taskId: decision.taskId, question: decision.question, level: decision.level, status: decision.status };
+  return { ...(decision.resumeDelivery ? { resumeDelivery: decision.resumeDelivery } : {}), decisionId: decision.decisionId, taskId: decision.taskId, question: decision.question, level: decision.level, status: decision.status };
 }
 
-export function listDecisionsForRenderer(port: DecisionReadPort, input: { taskId: string }): readonly { decisionId: string; taskId: string; question: string; level: 'L3' | 'L4'; status: 'OPEN' | 'RESOLVED' }[] {
+export function listDecisionsForRenderer(port: DecisionReadPort, input: { taskId: string }): readonly DecisionRendererProjection[] {
   if (!port.listForTask) throw new Error('Decision list is unavailable.');
-  return port.listForTask(input.taskId).map((decision) => ({ decisionId: decision.decisionId, taskId: decision.taskId, question: decision.question, level: decision.level, status: decision.status }));
+  return port.listForTask(input.taskId).map((decision) => ({ ...(decision.resumeDelivery ? { resumeDelivery: decision.resumeDelivery } : {}), decisionId: decision.decisionId, taskId: decision.taskId, question: decision.question, level: decision.level, status: decision.status }));
 }
