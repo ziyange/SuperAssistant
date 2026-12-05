@@ -1,8 +1,11 @@
 /* global setImmediate */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { mkdtempSync, realpath, realpathSync, rmSync } from 'node:fs';
+import { realpath as nativeRealpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import process from 'node:process';
+import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
 import { readProjectHeadAsync } from '../../src/main/async-project-baseline.js';
 import { projectGitEnvironment } from '../../src/main/project-git-baseline.js';
@@ -18,6 +21,18 @@ test('queries the exact Git baseline without blocking the caller event loop', as
     let eventLoopRan = false;
     await new Promise<void>(resolve => setImmediate(() => { eventLoopRan = true; resolve(); }));
     expect(eventLoopRan).toBe(true);
+    const observed = await pending;
+    if (observed === null) {
+      try {
+        const path = realpathSync(project), native = await nativeRealpath(path), callback = await promisify(realpath)(path);
+        process.stderr.write('PREFLIGHT_CANONICAL_FAILURE ' + JSON.stringify({
+          syncEqualsNative: path === native, syncEqualsCallback: path === callback,
+          nativeEqualsSyncNative: native === realpathSync.native(path),
+          caseOnlyDifference: path.toLowerCase() === native.toLowerCase(),
+          differentDrive: path.slice(0, 2).toLowerCase() !== native.slice(0, 2).toLowerCase()
+        }) + '\n');
+      } catch { process.stderr.write('PREFLIGHT_CANONICAL_FAILURE {"captureFailed":true}\n'); }
+    }
     expect(await pending).toBe(expected);
     expect(await readProjectHeadAsync(root)).toBeNull();
     expect(await readProjectHeadAsync(join(root, 'missing'))).toBeNull();

@@ -35,6 +35,8 @@ jobs:
         run: npm ci
       - name: Build application
         run: npm run build
+      - name: Verify native readonly preflight on runner filesystem
+        run: node apps/desktop/tests/native/preflight-io-probe.mjs
       - name: Verify unsigned disposable package integrity
         shell: pwsh
         run: |

@@ -125,6 +125,9 @@ main.ts正式codex:check在二进制一致时调用CodexAttemptRecovery.reconcil
 - apps/desktop/tests/main/runtime-package.test.ts
 - apps/desktop/tests/main/preflight-io.test.ts
 - apps/desktop/tests/main/async-project-baseline-timeout.test.ts
+- apps/desktop/tests/native/preflight-io-probe.mjs
+- .github/workflows/application-gates.yml
+- apps/desktop/tests/main/async-project-baseline.test.ts
 
 ## Forbidden Files
 清单外应用／测试／迁移／依赖／配置／旧Task、冻结审计、用户八份资料及旧工作树。不得导入旧Buffer／loader／registerHooks／原生点击夹具修复，不增加skip、超时或放宽身份检查；不改生产发现执行、启动恢复、recordStart／markUnknown及取消事务，不调用真实Codex／凭据、DSH或新AppContainer探针，不更改系统设置。未通过完整门禁不得合并main。
@@ -152,7 +155,7 @@ reconcile保持原runtime及observe输入，新增只读返回数组；每项只
 同一上游、路径、哈希和账户都吻合时，也只能产生非权威观察，原UNKNOWN／RECONCILING及全部数据库字节不因观察改变。正式IPC证明确实读取原Turn，原Attempt不被终态声明升级、Lease不释放、不重派。不得据本项声称独立终态／可信安装／H1–H3或main合并条件已经满足。
 
 ## Done Definition
-本轮预检替代按现行24路径允许范围验收（实际改动另逐项比对），须完成新契约有效RED／GREEN、审查修正、完整应用、顺序治理和实际SHA CI；旧8路径观察成果及后来22路径子项的历史证据不改写。不以替代实现的通过解释旧首因或关闭其他安全门禁，main仍须全部既定条件。
+本轮预检替代及失败采证按现行27路径允许范围验收（实际改动另逐项比对），须完成新契约有效RED／GREEN、审查修正、完整应用、顺序治理和实际SHA CI；旧8路径观察成果及后来22路径子项的历史证据不改写。不以替代实现的通过解释旧首因或关闭其他安全门禁，main仍须全部既定条件。
 
 有效RED、定向GREEN、一次审查、一次完整应用门禁及顺序治理和实际CI后，才验收本窄范围缺口。保留旧失败和上限，当前MAX3不重置；本任务不关闭TASK-880的WAL、生产可信安装或原Attempt完整终态事务。
 
@@ -163,6 +166,10 @@ reconcile保持原runtime及observe输入，新增只读返回数组；每项只
 原模块只读观察、有效反例及真实Electron正式IPC证据、完整门禁／实际CI与同一中文成果记录；旧WIP和用户资料保全。
 
 ## Current Gate
+BLOCKED／本轮实际CI失败，已停止门禁推进 — dc5a151c73383c4ddb761d9bced1c2a9c1554b58的[Windows／PG16 CI](https://github.com/ziyange/SuperAssistant/actions/runs/47473042112)中Windows unit为4文件失败／202通过，48失败／1771通过／原9延期（1828）；严格unit摘要、必需凭据集成汇总及远端contract未运行。build、444文件打包、原生检查、真实Electron、lint／typecheck此前通过只属局部证据；PG16 13/13零skip及[治理CI](https://github.com/ziyange/SuperAssistant/actions/runs/47473042047)成功，三个job检出SHA均已核对。本地完整绿不覆盖此次失败。失败集中在真实Git异步基线返回null、Goal／授权前置拒绝，七个生产者模式均在确认阶段拒绝，形态不同于历史单个ACK就绪前不确定。SQLite目标文件28项通过，旧5928ms未复现。原因暂未证实，不猜改路径或放宽权限。
+
+本轮采证范围24→27，精确新增应用CI工作流的一项原生预检校验、apps/desktop/tests/native/preflight-io-probe.mjs及原真实Git测试的失败留痕。原build后、包／unit之前，在当前runner TEMP盘按旧调用方同步规范路径创建自有小文件和Git仓库，输出不超过4KiB的同步／回调／Promise路径等价、类型／元数据相等布尔值、有限Git状态及当前两API结果；不含原始路径／文件内容／payload／密钥，按父目录与dev／ino身份验证后只清理自己的夹具。若当前API拒绝该合法夹具则早停该次CI，原门禁不删、不改、不跳过为成功；若探针通过但原真实Git仍拒绝，仅在该测试失败时输出同路径语义布尔值，原断言／30000ms保持。作用是同环境定位共同拒绝点，不重复跑48项刷绿。保持生产拒绝规则／时限／Owner／DACL，未获失败因果证据前不改产品逻辑。旧失败／MAX3及main条件保留。
+
 BLOCKED／治理文档修正中 — 替代实现完整应用门禁已通过；本地预检查及首次顺序治理均在Task Pack契约段失败，因为校验器将类型泛型的尖括号匹配为占位符。代码检查点ddca12b尚未推送，首次治理在pack-TASK-881退出1，后续追踪矩阵／Schema／材料／历史／治理单测未执行；不报治理绿。预检查失败后编排仍进入本地提交和治理的执行失误一并保留。现仅将原两种异步返回契约改为等义中文，双Pack预检查与严格空白已通过；生产及测试输入不变，不重跑已通过的应用门禁。后续必须对修正文档提交重新按序治理，再运行新实现实际CI；原失败及MAX3不改写。
 
 BLOCKED／替代预检本地已验证，集成验收待完成 — 用户授权重做的有界宿主I/O已实现，新契约及独立审查修正均有有效RED／GREEN。固定源码八文件160/160后，Git容量反例1项有效RED及修正组17/17通过；同一最终输入的完整本地应用门禁通过：生产build、目录预算、lint／typecheck、206文件1828项（1819通过／原9延期）、contract50/50、非零Adapter全扫描、真实Electron20/20、浏览器13/13、444文件临时包及原生合成凭据／自有进程树／有界I/O检查。输入SHA不变，61份资料及冻结历史保全，原目标业务段与同步Git策略逐字保持。原ACK及SQLite历史首因仍未知，不把新实现通过反填为旧根因已查明；顺序治理与新实现实际SHA CI尚待完成，main未合并。证据在.superpowers/root-cause-20261205，结论归同一DEV-881，旧MAX3与失败保留。
