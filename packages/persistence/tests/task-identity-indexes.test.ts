@@ -75,11 +75,25 @@ test('fresh current schema installs nonunique covering identity indexes without 
 test('production async opening upgrades 034, restores its actual backup and does not remigrate on reopen', async () => {
   const { folder, path } = ownedPath(), source = legacy(path);
   const rows = content(source), schema = existingSchema(source); source.close();
+  // Current-head upgrade adds exactly the declared 036 objects. Keep every
+  // original schema object/row in the expected snapshot, including user tables.
+  const declared = new Set(['decision_request_bindings', 'bound_decision_identity_immutable',
+    'decision_request_binding_scope', 'decision_request_binding_no_replace', 'decision_request_binding_no_update', 'decision_request_binding_no_delete',
+    'sqlite_autoindex_decision_request_bindings_1', 'sqlite_autoindex_decision_request_bindings_2']);
+  const reference = createFoundationDatabase(':memory:');
+  let added: Array<{ type: string; name: string; tbl_name: string; sql: string | null }>;
+  try {
+    added = (existingSchema(reference) as Array<{ type: string; name: string; tbl_name: string; sql: string | null }>).filter(row => declared.has(row.name));
+    expect(added.map(row => row.name).sort()).toEqual([...declared].sort());
+  } finally { reference.close(); }
+  const compare = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
+  const expectedSchema = [...schema as typeof added, ...added].sort((a,b) => compare(a.type,b.type) || compare(a.name,b.name));
+  const expectedRows = [...rows, { name: 'decision_request_bindings', rows: [] }].sort((a,b) => compare(a.name,b.name));
   const db = await createFoundationDatabaseAsync(path);
   try {
     expect(db.prepare('SELECT max(version) AS version FROM schema_migrations').get()).toEqual({ version: 36 });
     expect(indexes(db)).toEqual([attemptIndex, workIndex]);
-    expect(existingSchema(db)).toEqual(schema); expect(content(db)).toEqual(rows);
+    expect(existingSchema(db)).toEqual(expectedSchema); expect(content(db)).toEqual(expectedRows);
     expect(db.prepare('SELECT rowid FROM tasks').get()).toEqual({ rowid: 707 });
     expect(db.prepare('SELECT rowid,hex(value) AS value FROM user_notes').get()).toEqual({ rowid: 101, value: '00FF42' });
     check(db);
@@ -98,8 +112,8 @@ test('production async opening upgrades 034, restores its actual backup and does
   const reopened = await createFoundationDatabaseAsync(path);
   try {
     expect(reopened.prepare('SELECT version FROM schema_migrations ORDER BY version').all())
-      .toEqual(Array.from({ length: 35 }, (_, index) => ({ version: index + 1 })));
-    expect(content(reopened)).toEqual(rows);
+      .toEqual(Array.from({ length: 36 }, (_, index) => ({ version: index + 1 })));
+    expect(content(reopened)).toEqual(expectedRows);
     const before = reopened.serialize(); applyMigrations(reopened); deepStrictEqual(reopened.serialize(), before);
     expect(readdirSync(folder).filter(name => name.startsWith('control.sqlite.pre-migration-'))).toEqual(backups);
   } finally { reopened.close(); }

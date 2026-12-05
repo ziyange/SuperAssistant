@@ -223,3 +223,25 @@ test('a late hint read cannot replace a refreshed Decision identity', async () =
   await act(async () => finish({ decision: old }));
   expect(screen.getByText('New authoritative question')).toBeTruthy(); expect(screen.queryByText('Use network?')).toBeNull();
 });
+
+
+test.each(['old result','old error'] as const)('a late notification %s cannot undo the newer native confirmation read', async mode => {
+  const f = setup();
+  // eslint-disable-next-line no-unused-vars -- preload callback signature.
+  let notify!: (id: string) => void;
+  // eslint-disable-next-line no-unused-vars -- deferred read signature.
+  let finish!: (result: IpcResponse) => void;
+  // eslint-disable-next-line no-unused-vars -- deferred error signature.
+  let reject!: (error: Error) => void;
+  Object.assign(f.api, { onDecisionChanged: (listener: typeof notify) => { notify = listener; return () => {}; } });
+  f.getDecision.mockImplementationOnce(() => new Promise((yes, no) => { finish = yes; reject = no; }));
+  render(<App />); await screen.findByText('Use network?'); const old = { ...f.decision };
+  act(() => notify('decision-1'));
+  fireEvent.click(screen.getByRole('button', { name: 'Review decision' }));
+  await waitFor(() => expect(screen.getByTestId('canonical-decision').getAttribute('data-state')).toBe('RESOLVED'));
+  expect(f.getDecision).toHaveBeenCalledTimes(2);
+  await act(async () => { if (mode === 'old result') finish({ decision: old }); else reject(Error('old read unavailable')); });
+  expect(screen.getByTestId('canonical-decision').getAttribute('data-state')).toBe('RESOLVED');
+  expect(screen.queryByText('Decision status could not be loaded.')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Review decision' })).toBeNull();
+});

@@ -70,13 +70,17 @@ export function App() {
         if (!('decision' in response) || response.decision.decisionId !== id) throw Error('DECISION_READ_UNAVAILABLE');
         const observed = response.decision;
         const current = currentDecisions.current.find(item => item.decisionId === id);
-        if (version <= (decisionDirectoryStarts.current.get(observed.taskId) ?? 0)
+        if (version < (decisionHints.current.get(id)?.version ?? 0)
+          || version <= (decisionDirectoryStarts.current.get(observed.taskId) ?? 0)
           || (current && !sameDecisionIdentity(current, observed)) || (expected && !sameDecisionIdentity(expected, observed))) return;
         decisionHints.current.set(id, { observed, version });
         setDecisions(previous => [...previous.filter(item => item.decisionId !== id), observed]);
         setTasks(previous => previous.map(task => task.taskId === observed.taskId ? { ...task,
           decisions: [...(task.decisions ?? []).filter(item => item.decisionId !== id), observed] } : task));
-      }).catch(() => { if (active) setTaskRead('DECISION_ERROR'); });
+      }).catch(() => {
+        if (active && sequence.get(id) === version && generation === taskGeneration.current
+          && version >= (decisionHints.current.get(id)?.version ?? 0)) setTaskRead('DECISION_ERROR');
+      });
     });
     return () => { active = false; dispose(); };
   }, []);

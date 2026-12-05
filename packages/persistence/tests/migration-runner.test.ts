@@ -389,14 +389,14 @@ describe('migration runner', () => {
   });
   test('creates and repeats foundation migration without changing its version', () => {
     const db = createFoundationDatabase(pathFor('foundation.sqlite')); applyMigrations(db);
-    expect(db.prepare('select version from schema_migrations').all()).toEqual(Array.from({ length: 35 }, (_, index) => ({ version: index + 1 })));
+    expect(db.prepare('select version from schema_migrations').all()).toEqual(Array.from({ length: 36 }, (_, index) => ({ version: index + 1 })));
     expect(db.prepare("select name from sqlite_master where type = 'table' and name = 'workspaces'").get()).toBeTruthy(); db.close();
   });
   test('rolls back a failed migration and leaves the prior schema usable', () => {
     const db = new Database(':memory:'); applyMigrations(db);
     const nextVersion = (foundationMigrations.at(-1)?.version ?? 0) + 1;
     expect(() => applyMigrations(db, [{ version: nextVersion, name: 'bad', sql: 'create table impossible (;' }])).toThrow();
-    expect(db.prepare('select version from schema_migrations').all()).toEqual(Array.from({ length: 35 }, (_, index) => ({ version: index + 1 })));
+    expect(db.prepare('select version from schema_migrations').all()).toEqual(Array.from({ length: 36 }, (_, index) => ({ version: index + 1 })));
     expect(db.prepare('select count(*) as count from workspaces').get()).toEqual({ count: 0 }); db.close();
   });
 });
