@@ -1,5 +1,9 @@
 # Super Assistant UX contract
 
+### TASK-883 Decision 双入口与同步
+
+首页及Task Detail使用同一原生审阅入口，只传Decision ID；跨导航共享待处理锁。收到RECORDED后按原ID重新读取主进程记录，必须匹配原Task、question及level且为RESOLVED，才同步两个投影；不重置已加载任务页。记录成功而同步失败时明确提示并提供只读刷新，不再提交答案。取消或不可用可由用户显式再审阅，迟到／错配记录不覆盖当前对象。答案记录不表示执行恢复或Lease释放；现有Protected身份拒绝和原生完整审阅保持。集中UI/UX样式阶段尚未开始。
+
 TASK-866 在 Task 卡片提供“加载最近历史”，按需读取正式主进程数据。Activity 与人工历史分开显示，未加载、加载中、空记录和错误重试分别呈现；每流最多 100 条，截断时明确提示，完整分页／审计导出不由本视图替代。离开页面后到达的旧响应不得覆盖新 Task，读取不触发执行或恢复。
 # TASK-819 local Decision review
 

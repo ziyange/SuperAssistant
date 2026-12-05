@@ -307,8 +307,8 @@
       "kind": "build"
     },
     {
-      "from": "apps/desktop/dist/renderer/assets/index-Be0BZb8g.js",
-      "to": "dist/renderer/assets/index-Be0BZb8g.js",
+      "from": "apps/desktop/dist/renderer/assets/index-D9SM62vg.js",
+      "to": "dist/renderer/assets/index-D9SM62vg.js",
       "kind": "build"
     },
     {
