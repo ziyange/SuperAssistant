@@ -1,5 +1,5 @@
 import { LocalDecisionResume, installDesktopDecisionResume } from './decision-resume.js';
-import { DECISION_CHANGED_EVENT } from '../shared/ipc-contract.js';
+import type { DECISION_CHANGED_EVENT } from '../shared/ipc-contract.js';
 import { LocalProjectMonitoring } from './monitoring-status-ipc.js';
 import { LocalTaskCatalog } from './task-ipc.js';
 import { LocalDecisionCatalog } from './decision-ipc.js';
@@ -68,7 +68,7 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
   const decisionResume = new LocalDecisionResume(localDatabase, id => {
     const window = applicationWindow;
     if (window && !window.isDestroyed() && !window.webContents.isDestroyed()
-      && isTrustedIpcSender(window.webContents.getURL(), rendererUrl, true, true)) window.webContents.send(DECISION_CHANGED_EVENT, id);
+      && isTrustedIpcSender(window.webContents.getURL(), rendererUrl, true, true)) window.webContents.send('decision:changed' satisfies typeof DECISION_CHANGED_EVENT, id);
   });
   installDesktopDecisionResume(decisionResume);
   const decisionPort = new LocalDecisionCatalog(database);

@@ -2455,11 +2455,6 @@
       "from": "packages/persistence/dist/sqlite/migrations/036-decision-request-bindings.sql",
       "to": "node_modules/@super-assistant/persistence/dist/sqlite/migrations/036-decision-request-bindings.sql",
       "kind": "build"
-    },
-    {
-      "from": "apps/desktop/dist/shared/ipc-contract.js",
-      "to": "dist/shared/ipc-contract.js",
-      "kind": "build"
     }
   ]
 }

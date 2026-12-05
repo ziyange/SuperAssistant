@@ -5,7 +5,7 @@ APPROVED
 PHASE: PHASE-007
 MAX_ITERATIONS: 3
 user_confirmed: true
-用户2026-12-05明确“授权”，承接已验收TASK-883后的原Attempt授权内恢复；沿此前内部闭环自主开发授权实施，不重复确认普通选择。基线71268048e9be2b500367523cd97f5fccc6731233，主目录codex/phase-007-decision-resume，当前第2轮；第1轮完整unit拒绝保留。旧失败／BLOCKED／MAX3保留，不用本项续跑旧采证；DSH／外部连通、真实Codex执行及Electron沙箱验证继续暂缓。
+用户2026-12-05明确“授权”，承接已验收TASK-883后的原Attempt授权内恢复；沿此前内部闭环自主开发授权实施，不重复确认普通选择。基线71268048e9be2b500367523cd97f5fccc6731233，主目录codex/phase-007-decision-resume，当前第3轮；第1轮完整unit及第2轮打包拒绝保留。旧失败／BLOCKED／MAX3保留，不用本项续跑旧采证；DSH／外部连通、真实Codex执行及Electron沙箱验证继续暂缓。
 
 ## Requirement IDs
 REQ-015, REQ-037, REQ-041, REQ-043, REQ-044, REQ-049, REQ-092, REQ-094, REQ-095, REQ-098, REQ-099
@@ -117,5 +117,8 @@ DB检查到外部写存在跨进程TOCTOU，必须由已批准执行Owner的独�
 ## Round 2 Bounded Revision
 第1轮4edb449完整unit在三处遗漏新增36的严格数组断言、main新常量运行依赖未入打包清单处拒绝，共4项；1882通过加原9延期。按已有内部开发／普通修复授权在原36路径内进行第2轮收尾：仅维护三个版本数组末项及精确运行依赖；v34→现行链的保全断言明确加入036的一张空表、五个触发器、两个自动索引，仍全量比较原schema／业务行及精确新增集合，不删断言、不使用宽泛过滤；并补同类通知与原生正式重读交错回归，必要时最小事件顺序守卫。保留原断言、关闭逻辑、超时、全部旧失败／BLOCKED／MAX3；不追加独立审查（原一次上限不变），允许一次同类有界集中收尾及完整验证，不原样刷绿或启动旧采证。首轮后续完整contract／桌面／打包等未执行，不计通过。
 
+## Round 3 Bounded Revision
+第2轮固定b20ad3e的unit1897（1888通过／原9延期）、contract50、Electron25、浏览器17均通过；严格打包在INVALID_RUNTIME_MANIFEST拒绝。已定位package-fixture只接受dist/main／preload／renderer，新增main运行时引用要求dist/shared而该目录未获准。第3轮／MAX3仅在原清单内修改main.ts、runtime-manifest.json及本Pack／DEV-884：main以类型导入及satisfies字面量遵守同一事件契约，preload继续打包规范常量，移除不再需要的shared运行输入。保持打包器路径策略、断言、超时和skip原样，不扩充脚本目录策略。先真实构建与原闭包／打包启动／篡改拒绝目标，再一次完整门禁及实际CI；本轮再拒绝即停止，旧失败／BLOCKED及全部MAX3不变，不追加独立审查或旧采证。
+
 ## Current Gate
-REQUEST_CHANGES — 当前第2轮／MAX3，首轮完整门禁unit拒绝已定位；完整后续及实际CI尚未执行，同一[DEV-884](../development-log.md#记录-dev-884)保留实际结果。真实Codex及DSH未调用，main未合并。
+REQUEST_CHANGES — 当前第3轮／MAX3，第2轮打包结构拒绝已定位；实际CI未触发，后置原生检查未执行，同一[DEV-884](../development-log.md#记录-dev-884)保留真实结果。真实Codex及DSH未调用，main未合并。
