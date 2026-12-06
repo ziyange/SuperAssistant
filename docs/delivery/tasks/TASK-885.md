@@ -5,7 +5,7 @@ APPROVED
 PHASE: PHASE-007
 MAX_ITERATIONS: 3
 user_confirmed: true
-用户2026-12-06“继续”，沿内部功能自主实施授权执行。基线a4b63266761271e912928efe3f884bada79419d7；主目录codex/phase-007-running-cancellation，当前第2轮，第1轮lint拒绝保留。旧TASK-871／872／881／882失败、BLOCKED及全部MAX3保留，不续跑旧采证。DSH／外部连通、真实Codex及Electron沙箱安全验证延期。
+用户2026-12-06“继续”，沿内部功能自主实施授权执行。基线a4b63266761271e912928efe3f884bada79419d7；主目录codex/phase-007-running-cancellation，当前第3轮，第1轮lint及第2轮运行清单拒绝保留。旧TASK-871／872／881／882失败、BLOCKED及全部MAX3保留，不续跑旧采证。DSH／外部连通、真实Codex及Electron沙箱安全验证延期。
 
 ## Requirement IDs
 REQ-030, REQ-037, REQ-038, REQ-045, REQ-092, REQ-095, REQ-098, REQ-099
@@ -57,6 +57,7 @@ TASK-884已验收原请求二选答复。正式桌面只有排队取消，现有
 - apps/desktop/tests/real-desktop/running-task-cancellation.spec.ts
 - apps/desktop/tests/e2e/running-task-cancellation.spec.ts
 - apps/desktop/tests/fixtures/cancellable-app-server.mjs
+- apps/desktop/packaging/runtime-manifest.json
 
 ## Forbidden Files
 清单外路径、旧夹具Buffer／loader、旧Task／审计历史、真实数据库和凭据、系统权限及脏工作树；不建新worktree／克隆、不改main、不放宽断言／时限／skip。现有native Owner与打包边界不变，不把本项扩为可信安装或效果约束实现。
@@ -80,7 +81,7 @@ TASK-884已验收原请求二选答复。正式桌面只有排队取消，现有
 正式用户停止请求只到原会话／进程树，持久原Attempt隔离及请求历史可读；重放、改身份和重启不发送新执行。实际受控进程停止证据可验证，应用仍诚实保留UNKNOWN与Lease，不把本子集当完整REQ-030或H1–H3完成。
 
 ## Done Definition
-精确21路径内完成实现、有效RED／GREEN、独立审查及完整本地／实际CI，同一DEV-885收尾。未取得生产终止／效果证明前不合并main，不自动发布。
+精确22路径内完成实现、有效RED／GREEN、独立审查及完整本地／实际CI，同一DEV-885收尾。未取得生产终止／效果证明前不合并main，不自动发布。
 
 ## Risks
 stopOwned由主进程已认证执行Owner提供，本项不创造生产验证器。异步interrupt可能与协议断开或已有停止交错，Owner停止必须幂等。进程树停止报告不是安装或效果约束证明，故没有终态与Lease释放；失联或授权过期后本入口拒绝，需独立对账／应急设计。
@@ -97,10 +98,13 @@ stopOwned由主进程已认证执行Owner提供，本项不创造生产验证器
 确认与异步校验期间变化、重复与Decision答复交错、UNKNOWN不重派、事务回滚时无外部I/O；活连接不得替代权限源，stop报告不得释放Lease或变CANCELLED。检查单Task多Attempt拒绝、Protected不可变绑定、无关进程保全，以及renderer晚到结果不伪造状态。
 
 ## Current Gate
-REQUEST_CHANGES — 第1轮完整应用门禁在新测试类型参数no-unused-vars处拒绝；构建／原生预检／目录预算通过，后续typecheck／unit／contract／桌面等均未运行。保留原失败，当前第2轮／MAX3，尚未验收。收尾链接同一[DEV-885](../development-log.md#记录-dev-885)。
+REQUEST_CHANGES — 第1轮lint拒绝保留；第2轮完整unit为1930通过、原9延期、1失败（运行清单指向旧renderer构建资产），其后应用检查未执行。当前第3轮／MAX3，尚未验收。收尾链接同一[DEV-885](../development-log.md#记录-dev-885)。
 
 ## Review Revision
 独立审查0 Critical／3 Important／2 Minor。三个Important由8项有效RED确认后在原21路径集中修正：连接原身份固化、Protected Lease／Request否决、所有结果重读与迟到反馈隔离。通用待对账卡片误称资源必定未释放，按实际用户影响重评为事实准确性Important，改为终止及释放未确认；只有本次停止回执及确定活动描述本操作保留Lease。直接deliver的异步领取交错覆盖建议记为Minor延期；现有待定回复隔离与原投递写流前守卫仍须完整回归。生产信任、完整取消及实际门禁由本Pack边界独立判断，不因审查免责。
 
 ## Round 2 Bounded Revision
 第1轮03424c72cf2892affabd9cbcf1b774b1252fa7ec完整应用门禁在新增renderer测试的回调类型参数触发no-unused-vars后停止，未运行后续应用检查。根因明确为类型签名被基础eslint规则当作运行时未使用变量，并非产品状态或执行逻辑。沿用户普通修复自主授权，在原21路径内第2轮仅拆分该声明并加单行类型参数说明，保持运行时、全部断言／时限／skip、原失败和旧BLOCKED／全部MAX3不变；先复查lint及相关测试，再固定代码一次完整门禁及实际CI。不追加独立审查，不扩大精确范围或重置轮次，失败继续按门禁停止定位。
+
+## Round 3 Bounded Revision
+第2轮8974435df34e897df8eeda445a9c6c4351f9f686的构建、原生预检、目录200ms预算、lint／typecheck通过，完整212文件unit为1930通过／原9延期／1失败。原runtime-package闭包测试读取清单中的index-B8YaM40o.js出现ENOENT，实际新renderer资产为index-DTPML7Kq.js，CSS名保持；并非运行授权或原ACK故障。按用户既有“若需清单外文件先修订精确范围”与普通内部修复自主授权，编辑前本修订明确清单21→22，仅增加apps/desktop/packaging/runtime-manifest.json，更新该JS资产from／to为实际产物。保持打包目录政策、原依赖闭包断言、全部产品源码／时限／skip及历史失败／旧阻断／所有MAX3；先验证原闭包3项和HTML引用，再固定代码最后一次完整门禁及实际CI。本第3轮再失败即停止，不重置或借新任务续跑，不追加独立审查。
