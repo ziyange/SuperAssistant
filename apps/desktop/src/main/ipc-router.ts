@@ -22,7 +22,7 @@ export interface OnboardingPort {
   set(projection: OnboardingProjection): Promise<OnboardingProjection>;
 }
 
-export async function routeIpc(request: unknown, onboarding: OnboardingPort, proposal?: ProposalIpcPort, task?: TaskReadPort, artifact?: ArtifactReadPort, decision?: DecisionReadPort, history?: Pick<LocalTaskHistory, 'read'>, changes?: Pick<LocalProjectChanges, 'read'>, acceptance?: AcceptanceReadPort, auditExport?: Pick<LocalAuditExports, 'list' | 'create'>, monitoring?: MonitoringStatusReadPort, team?: TeamWorkspacePort, projects?: Pick<LocalProjectCatalog, 'list' | 'choose'> & Partial<Pick<LocalProjectCatalog, 'assignCodex'>>, codex?: () => Promise<CodexCheck>, codexRegistration?: () => CodexRegistrationProjection, proposalContext?: (projectId: string) => ProposalContextProjection, queuedCancellation?: Pick<QueuedTaskCancellation, 'cancel'>, reviewProposal?: (draftId: string) => Promise<boolean>, createDraft?: (input: GoalDraftInput) => string | Promise<string>, reviewDecision?: Pick<NativeDecisionResolution, 'review'>, displaySettings?: Pick<LocalDisplaySettings, 'get' | 'set'>): Promise<IpcResponse> {
+export async function routeIpc(request: unknown, onboarding: OnboardingPort, proposal?: ProposalIpcPort, task?: TaskReadPort, artifact?: ArtifactReadPort, decision?: DecisionReadPort, history?: Pick<LocalTaskHistory, 'read'>, changes?: Pick<LocalProjectChanges, 'read'>, acceptance?: AcceptanceReadPort, auditExport?: Pick<LocalAuditExports, 'list' | 'create'>, monitoring?: MonitoringStatusReadPort, team?: TeamWorkspacePort, projects?: Pick<LocalProjectCatalog, 'list' | 'choose'> & Partial<Pick<LocalProjectCatalog, 'assignCodex'>>, codex?: () => Promise<CodexCheck>, codexRegistration?: () => CodexRegistrationProjection, proposalContext?: (projectId: string) => ProposalContextProjection, queuedCancellation?: Pick<QueuedTaskCancellation, 'cancel'>, reviewProposal?: (draftId: string) => Promise<boolean>, createDraft?: (input: GoalDraftInput) => string | Promise<string>, reviewDecision?: Pick<NativeDecisionResolution, 'review'>, displaySettings?: Pick<LocalDisplaySettings, 'get' | 'set'>, runningCancellation?: { cancel(taskId: string): Promise<import('../shared/ipc-contract.js').RunningCancellationStatus> }): Promise<IpcResponse> {
   const valid: IpcRequest = validateRequest(request);
   if (valid.channel === 'settings:display:get' || valid.channel === 'settings:display:set') {
     if (!displaySettings) throw Error('DISPLAY_SETTINGS_UNAVAILABLE');
@@ -65,6 +65,9 @@ export async function routeIpc(request: unknown, onboarding: OnboardingPort, pro
     }
     if (valid.payload.afterTaskId !== undefined) throw new Error('TASK_LIST_UNAVAILABLE');
     return { tasks: listTasksForRenderer(task) };
+  }
+  if (valid.channel === 'task:cancel-running') {
+    return { runningCancellation: await runningCancellation?.cancel(valid.payload.taskId) ?? 'UNAVAILABLE' };
   }
   if (valid.channel === 'task:cancel-queued') {
     return { queuedCancellation: await queuedCancellation?.cancel(valid.payload.taskId) ?? 'NOT_CANCELLABLE' };

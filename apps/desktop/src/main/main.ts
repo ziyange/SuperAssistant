@@ -203,11 +203,21 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
   };
   const promptGate = sharedPromptGate;
   const guardedCancellation = { cancel: (taskId: string) => promptGate.run(() => queuedCancellation.cancel(taskId), 'NOT_CANCELLABLE' as const) };
+  const guardedRunningCancellation = { cancel: (taskId: string) => promptGate.run(() => decisionResume.requestCancellation(taskId, async () => {
+    const parent = applicationWindow;
+    if (!parent || parent.isDestroyed()) return false;
+    const answer = await dialog.showMessageBox(parent, {
+      type: 'question', message: '请求停止原任务的运行？',
+      detail: `Task: ${taskId}\n只操作已登记的原会话及其自有进程树。停止结果仍需对账，资源不会据此释放。`,
+      buttons: ['请求停止运行', '继续运行'], defaultId: 1, cancelId: 1, noLink: true
+    });
+    return answer.response === 0 && applicationWindow === parent && !parent.isDestroyed();
+  }), 'UNAVAILABLE' as const) };
   const guardedDecision = { review: (decisionId: string) => promptGate.run(() => decisionReview.review(decisionId), 'UNAVAILABLE' as const) };
   const guardedReview = (draftId: string) => promptGate.run(() => reviewDraft(draftId), false);
   const routeTrustedIpc = (event: IpcMainInvokeEvent, channel: string, payload: unknown) => {
     if (!isTrustedIpcSender(event.senderFrame?.url ?? '', rendererUrl, event.sender === applicationWindow?.webContents, event.senderFrame === event.sender.mainFrame)) throw new Error('Untrusted IPC sender.');
-    return routeIpc({ channel, payload }, onboardingPort, undefined, taskPort, artifactPort, decisionPort, historyPort, changePort, acceptancePort, auditExportPort, monitoringStatusPort, teamPort, projectPort, runCodexCheck, () => codexRegistration.get(), projectId => readLocalProposalContext(localDatabase, projectId), guardedCancellation, guardedReview, input => goalDraft.create(input), guardedDecision, displaySettingsPort);
+    return routeIpc({ channel, payload }, onboardingPort, undefined, taskPort, artifactPort, decisionPort, historyPort, changePort, acceptancePort, auditExportPort, monitoringStatusPort, teamPort, projectPort, runCodexCheck, () => codexRegistration.get(), projectId => readLocalProposalContext(localDatabase, projectId), guardedCancellation, guardedReview, input => goalDraft.create(input), guardedDecision, displaySettingsPort, guardedRunningCancellation);
   };
   ipcMain.handle('settings:display:get', (event, payload) => routeTrustedIpc(event, 'settings:display:get', payload));
   ipcMain.handle('settings:display:set', (event, payload) => routeTrustedIpc(event, 'settings:display:set', payload));
@@ -227,6 +237,7 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
   ipcMain.handle('proposal:review', (event, payload) => routeTrustedIpc(event, 'proposal:review', payload));
   ipcMain.handle('task:get', (event, payload) => routeTrustedIpc(event, 'task:get', payload));
   ipcMain.handle('task:list', (event, payload) => routeTrustedIpc(event, 'task:list', payload));
+  ipcMain.handle('task:cancel-running', (event, payload) => routeTrustedIpc(event, 'task:cancel-running', payload));
   ipcMain.handle('task:cancel-queued', (event, payload) => routeTrustedIpc(event, 'task:cancel-queued', payload));
   ipcMain.handle('artifact:list', (event, payload) => routeTrustedIpc(event, 'artifact:list', payload));
   ipcMain.handle('artifact:get', (event, payload) => routeTrustedIpc(event, 'artifact:get', payload));

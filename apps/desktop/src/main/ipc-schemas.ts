@@ -71,9 +71,9 @@ export function validateRequest(value: unknown): IpcRequest {
   if (value.channel === 'task:list' && hasOnlyKeys(value.payload, ['afterTaskId']) && typeof value.payload.afterTaskId === 'string' && /^[a-z0-9_-]{1,128}$/i.test(value.payload.afterTaskId)) {
     return { channel: 'task:list', payload: { afterTaskId: value.payload.afterTaskId } };
   }
-  if (value.channel === 'task:cancel-queued' && hasOnlyKeys(value.payload, ['taskId']) && typeof value.payload.taskId === 'string'
+  if ((value.channel === 'task:cancel-queued' || value.channel === 'task:cancel-running') && hasOnlyKeys(value.payload, ['taskId']) && typeof value.payload.taskId === 'string'
     && value.payload.taskId.length >= 1 && value.payload.taskId.length <= 128 && !/[^a-z0-9_-]/i.test(value.payload.taskId)) {
-    return { channel: 'task:cancel-queued', payload: { taskId: value.payload.taskId } };
+    return { channel: value.channel, payload: { taskId: value.payload.taskId } };
   }
   if (value.channel === 'artifact:list' && hasOnlyKeys(value.payload, ['taskId'])
     && typeof value.payload.taskId === 'string' && /^[a-z0-9_-]{1,128}$/i.test(value.payload.taskId)) {

@@ -1,5 +1,5 @@
 /* eslint-disable no-unused-vars -- projection is a type-only interface parameter. */
-export const IPC_CHANNELS = ['settings:display:get', 'settings:display:set', 'onboarding:get', 'onboarding:set', 'project:list', 'project:choose', 'project:assign-codex', 'codex:check', 'codex:registration', 'proposal:context', 'proposal:draft', 'proposal:review', 'proposal:classify', 'proposal:preflight', 'task:get', 'task:list', 'task:cancel-queued', 'artifact:get', 'artifact:list', 'decision:get', 'decision:list', 'decision:review', 'history:list', 'project-change:list', 'acceptance:list', 'audit-export:create', 'audit-export:list', 'monitoring:status', 'team:workspace'] as const;
+export const IPC_CHANNELS = ['settings:display:get', 'settings:display:set', 'onboarding:get', 'onboarding:set', 'project:list', 'project:choose', 'project:assign-codex', 'codex:check', 'codex:registration', 'proposal:context', 'proposal:draft', 'proposal:review', 'proposal:classify', 'proposal:preflight', 'task:get', 'task:list', 'task:cancel-queued', 'task:cancel-running', 'artifact:get', 'artifact:list', 'decision:get', 'decision:list', 'decision:review', 'history:list', 'project-change:list', 'acceptance:list', 'audit-export:create', 'audit-export:list', 'monitoring:status', 'team:workspace'] as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[number];
 
@@ -14,6 +14,7 @@ export type ProjectRendererProjection = Readonly<{ id: string; name: string; sta
 export type TaskRendererProjection = Readonly<{ activitiesLoaded?: boolean; protectedMetadataOnly?: true; recordedAttemptState?: string; taskId: string; goal: string; projectName: string; agentName: string; updatedAt: string; state: string; activity: readonly string[] }>;
 export type TaskPageMetadata = Readonly<{ total: number; nextTaskId?: string; decisionTaskIds?: readonly string[] }>;
 export type QueuedCancellationStatus = 'CANCELLED' | 'DISMISSED' | 'NOT_CANCELLABLE';
+export type RunningCancellationStatus = 'DISMISSED' | 'UNAVAILABLE' | 'RECONCILING';
 export type ArtifactRendererProjection = Readonly<{ logicalName: string; mimeType: string; checksum: string; state: 'AVAILABLE' | 'QUARANTINED' | 'DOWNLOAD_ONLY' }>;
 export type ArtifactMetadataProjection = Readonly<{ artifactVersionId: string; workItemId: string; attemptId: string; logicalName: string; mimeType: string; byteSize: number; checksum: string; createdAt: string; state: 'METADATA_ONLY' }>;
 export type ArtifactListProjection = Readonly<{ items: readonly ArtifactMetadataProjection[]; truncated: boolean }>;
@@ -51,6 +52,7 @@ export type IpcRequest =
   | Readonly<{ channel: 'task:get'; payload: Readonly<{ taskId: string }> }>
   | Readonly<{ channel: 'task:list'; payload: Readonly<{ afterTaskId?: string }> }>
   | Readonly<{ channel: 'task:cancel-queued'; payload: Readonly<{ taskId: string }> }>
+  | Readonly<{ channel: 'task:cancel-running'; payload: Readonly<{ taskId: string }> }>
   | Readonly<{ channel: 'artifact:list'; payload: Readonly<{ taskId: string }> }>
   | Readonly<{ channel: 'artifact:get'; payload: Readonly<{ artifactVersionId: string; authorizationGrantId: string; checksum: string }> }>
   | Readonly<{ channel: 'decision:get'; payload: Readonly<{ decisionId: string }> }>
@@ -77,6 +79,7 @@ export type IpcResponse =
   | Readonly<{ task: TaskRendererProjection }>
   | Readonly<{ tasks: readonly TaskRendererProjection[]; taskPage?: TaskPageMetadata }>
   | Readonly<{ queuedCancellation: QueuedCancellationStatus }>
+  | Readonly<{ runningCancellation: RunningCancellationStatus }>
   | Readonly<{ artifact: ArtifactRendererProjection }>
   | Readonly<{ artifacts: ArtifactListProjection }>
   | Readonly<{ decision: DecisionRendererProjection }>
@@ -107,6 +110,7 @@ export interface SuperAssistantDesktopApi {
   reviewProposal?(draftId: string): Promise<IpcResponse>;
   getTask(taskId: string): Promise<IpcResponse>;
   listTasks(afterTaskId?: string): Promise<IpcResponse>;
+  cancelRunningTask?(taskId: string): Promise<IpcResponse>;
   cancelQueuedTask?(taskId: string): Promise<IpcResponse>;
   listArtifacts?(input: Readonly<{ taskId: string }>): Promise<IpcResponse>;
   getArtifact(input: Readonly<{ artifactVersionId: string; authorizationGrantId: string; checksum: string }>): Promise<IpcResponse>;

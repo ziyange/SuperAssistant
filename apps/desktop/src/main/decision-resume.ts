@@ -8,9 +8,12 @@ import { findLocalWorkspace, requireLocalTaskAuthority } from './local-workspace
 import { CodexAttemptRecovery } from './codex-attempt-recovery.js';
 import { OutboxDispatcher, type ResumeOutboxMessage } from './outbox-dispatcher.js';
 
-type Client = Pick<AppServerExecutionClient<AppServerTransport>, 'bindUserInput' | 'pendingUserInput' | 'activeContext' | 'answerUserInput' | 'status'>;
+type Client = Pick<AppServerExecutionClient<AppServerTransport>, 'bindUserInput' | 'pendingUserInput' | 'activeContext' | 'answerUserInput' | 'status'>
+  & Partial<Pick<AppServerExecutionClient<AppServerTransport>, 'interrupt'>>;
 type Owner = Readonly<{ attemptId: string; claim: string; runtime: Readonly<{ executable: string; binaryHash: string; version: string; principalHash: string }>;
-  client: Client; verify: () => Promise<boolean> }>;
+  client: Client; verify: () => Promise<boolean>; stopOwned?: () => Promise<'TERMINATED_UNVERIFIED' | 'UNKNOWN'> }>;
+type ConnectedOwner = Owner & Readonly<{ origin: string }>;
+export type RunningCancellationStatus = 'DISMISSED' | 'UNAVAILABLE' | 'RECONCILING';
 type Binding = { decision_id: string; attempt_id: string; session_hash: string; request_hash: string; payload_hash: string; authority_hash: string };
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const unavailable = () => Error('DECISION_RESUME_UNAVAILABLE');
@@ -22,25 +25,27 @@ export interface DecisionResumePort {
 
 /** Ephemeral exact-child ownership only. Decision/Outbox/Attempt retain all durable state. */
 export class LocalDecisionResume implements DecisionResumePort {
-  private readonly owners = new Map<string, Owner>();
+  private readonly owners = new Map<string, ConnectedOwner>();
   private readonly deliveries = new Map<string, Promise<void>>();
+  private readonly cancellations = new Map<string, Promise<RunningCancellationStatus>>();
   constructor(private readonly db: Database.Database, private readonly changed: (id: string) => void = () => {},
     private readonly clock: () => string = () => new Date().toISOString()) {}
 
   connect(input: Owner): void {
     if (this.owners.has(input.attemptId) || typeof input.verify !== 'function') throw unavailable();
-    const owner = Object.freeze({ ...input, runtime: Object.freeze({ ...input.runtime }) });
+    const candidate = Object.freeze({ ...input, runtime: Object.freeze({ ...input.runtime }) });
     const connected = this.db.transaction(() => {
       try {
       const row = this.db.prepare(`SELECT a.state,o.state AS outbox_state,o.claim_token FROM execution_attempts a
         JOIN outbox o ON o.attempt_id=a.attempt_id AND o.message_id='outbox:'||a.attempt_id AND o.message_type='start'
-        WHERE a.attempt_id=?`).get(owner.attemptId) as { state: string; outbox_state: string; claim_token: string | null } | undefined;
-      if (!row || row.state !== 'DISPATCH_PENDING' || row.outbox_state !== 'DISPATCHING' || row.claim_token !== owner.claim
-        || !['NEW', 'READY'].includes(owner.client.status())) throw unavailable();
-      this.authority(owner, false); return true;
-      } catch { return false; }
+        WHERE a.attempt_id=?`).get(candidate.attemptId) as { state: string; outbox_state: string; claim_token: string | null } | undefined;
+      if (!row || row.state !== 'DISPATCH_PENDING' || row.outbox_state !== 'DISPATCHING' || row.claim_token !== candidate.claim
+        || !['NEW', 'READY'].includes(candidate.client.status())) throw unavailable();
+      this.authority(candidate, false); return this.originalIdentity(candidate);
+      } catch { return null; }
     }).immediate();
     if (!connected) throw unavailable();
+    const owner = Object.freeze({ ...candidate, origin: connected });
     owner.client.bindUserInput(value => this.capture(owner, value), () => {
       new CodexAttemptRecovery(this.db).markUnknown(owner.runtime, { attemptId: owner.attemptId, claim: owner.claim });
       this.notifyAttempt(owner.attemptId);
@@ -49,6 +54,64 @@ export class LocalDecisionResume implements DecisionResumePort {
   }
 
   private notify(id: string): void { try { this.changed(id); } catch { /* A lost hint never changes durable state. */ } }
+  private originalIdentity(owner: Owner): string {
+    const row = this.db.prepare(`SELECT a.attempt_id,a.request_id,a.idempotency_key,a.work_item_id,w.task_id,w.agent_id,w.function_id,
+      t.workspace_id,t.project_id,t.proposal_version_id,t.authorization_grant_id,g.actor_id,g.proposal_digest,g.actions_json,g.issued_at,g.expires_at
+      FROM execution_attempts a JOIN work_items w USING(work_item_id) JOIN tasks t USING(task_id)
+      JOIN authorization_grants g ON g.grant_id=t.authorization_grant_id WHERE a.attempt_id=?`).get(owner.attemptId);
+    const leases = this.db.prepare("SELECT lease_id,resource_key,attempt_id,fencing_token FROM resource_leases WHERE attempt_id=? AND state<>'RELEASED'").all(owner.attemptId);
+    if (!row || leases.length !== 1) throw unavailable();
+    // A deny-only origin fingerprint, never a substitute for current SQLite authority.
+    // Renewal windows, start ACK and protocol sequence are intentionally excluded.
+    return hash([row, leases[0]]);
+  }
+  /** Native consent stops only the original registered owner; no stop report settles execution. */
+  requestCancellation(taskId: string, confirmInMain: () => Promise<boolean>): Promise<RunningCancellationStatus> {
+    const pending = this.cancellations.get(taskId); if (pending) return pending;
+    const run = this.cancelRunning(taskId, confirmInMain).finally(() => this.cancellations.delete(taskId));
+    this.cancellations.set(taskId, run); return run;
+  }
+  private cancellationAuthority(taskId: string): { owner: Owner; digest: string; taskId: string; workItemId: string; workspaceId: string; projectId: string } | null {
+    return this.db.transaction(() => {
+      try {
+        // Ambiguous Task/Attempt selection must never choose the first process.
+        const rows = this.db.prepare(`SELECT a.attempt_id FROM execution_attempts a JOIN work_items w USING(work_item_id) WHERE w.task_id=?`).all(taskId) as { attempt_id: string }[];
+        if (rows.length !== 1 || this.db.prepare('SELECT count(*) FROM work_items WHERE task_id=?').pluck().get(taskId) !== 1) return null;
+        const owner = this.owners.get(rows[0]!.attempt_id);
+        if (!owner?.stopOwned || typeof owner.client.interrupt !== 'function') return null;
+        const current = this.authority(owner);
+        if (this.originalIdentity(owner) !== owner.origin || this.db.prepare(`SELECT 1 FROM protected_execution_bindings b
+          WHERE b.request_id=(SELECT request_id FROM execution_attempts WHERE attempt_id=?)
+          OR b.lease_id IN (SELECT lease_id FROM resource_leases WHERE attempt_id=?) LIMIT 1`).get(owner.attemptId, owner.attemptId)) return null;
+        return current.taskId === taskId ? { owner, ...current } : null;
+      } catch { return null; }
+    }).immediate();
+  }
+  private async cancelRunning(taskId: string, confirmInMain: () => Promise<boolean>): Promise<RunningCancellationStatus> {
+    try {
+      const before = this.cancellationAuthority(taskId); if (!before) return 'UNAVAILABLE';
+      if (await confirmInMain() !== true) return 'DISMISSED';
+      if (await before.owner.verify() !== true) return 'UNAVAILABLE';
+      const saved = this.db.transaction(() => {
+        const current = this.cancellationAuthority(taskId);
+        if (!current || current.owner !== before.owner || current.digest !== before.digest) return false;
+        try { return this.db.transaction(() => {
+          if (!new CodexAttemptRecovery(this.db).markUnknown(current.owner.runtime, { attemptId: current.owner.attemptId, claim: current.owner.claim })) throw unavailable();
+          const row = this.db.prepare('SELECT last_sequence FROM execution_attempts WHERE attempt_id=?').get(current.owner.attemptId) as { last_sequence: number };
+          if (!Number.isSafeInteger(row.last_sequence) || row.last_sequence >= Number.MAX_SAFE_INTEGER) throw unavailable();
+          this.db.prepare('UPDATE execution_attempts SET last_sequence=last_sequence+1 WHERE attempt_id=?').run(current.owner.attemptId);
+          this.db.prepare('INSERT INTO activity_history VALUES (?,?,?,?,?,?,?,?)').run('cancel-request:' + current.owner.attemptId,
+            current.workspaceId, current.projectId, taskId, current.owner.attemptId, row.last_sequence + 1, 'LOCAL_OWNER_CANCEL_REQUESTED', this.clock());
+          return true;
+        })(); } catch { return false; }
+      }).immediate();
+      if (!saved) return 'UNAVAILABLE';
+      try { this.notifyAttempt(before.owner.attemptId); } catch { /* A lost UI hint cannot suppress committed stop intent. */ }
+      try { await before.owner.client.interrupt!(); } catch { /* Still stop the original owner after an uncertain interrupt. */ }
+      try { await before.owner.stopOwned!(); } catch { /* No termination evidence: UNKNOWN and Lease remain. */ }
+      return 'RECONCILING';
+    } catch { return 'UNAVAILABLE'; }
+  }
   private notifyAttempt(attemptId: string): void {
     for (const row of this.db.prepare('SELECT decision_id FROM decision_request_bindings WHERE attempt_id=?').all(attemptId) as { decision_id: string }[]) this.notify(row.decision_id);
   }

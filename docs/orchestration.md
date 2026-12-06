@@ -449,3 +449,7 @@ rechecks the original snapshot, Attempt and ACTIVE Lease. Concurrent same-scope
 requests share one observation. A completed or failed provider observation is
 non-authoritative: it does not update the Attempt to terminal, release the
 Lease, redispatch, or prove process-tree death. This is not wired to IPC.
+
+## TASK-885：原活连接的停止请求
+
+正式IPC `task:cancel-running`只接收Task ID，主进程复用LocalDecisionResume原连接索引、完整Proposal／Grant、原启动claim／回执及Lease身份。单Task／WorkItem／Attempt的活Legacy连接才可确认；原Protected不可变绑定、失联、UNKNOWN／RECONCILING、缺停止端口或权限／基线变化均拒绝。原生确认及异步Owner检查后再次同步核对，在同一事务将原Attempt隔离为UNKNOWN、待定resume隔离并写固定LOCAL_OWNER_CANCEL_REQUESTED活动。提交之后才interrupt原Thread／Turn并等待原stopOwned，不产生新Attempt／Grant或重新派发。此为请求停止子集；任何停止报告仍未认证，Lease不释放，取消未完成。重启没有连接时不重发，现有生产启动仍未启用。

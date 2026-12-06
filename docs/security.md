@@ -697,3 +697,7 @@ TASK-881禁止通用Codex发现／重连把同一App Server的COMPLETED／FAILED
 受控启动诊断在原默认关闭／私有根／去敏／独占与容量边界内新增authority组件，仅在授权复核及回执准备失败时记录有限检查点与既有有限错误码。内部更早的失败先于外层通用异常记录；不包含raw message／stack、路径、payload、账户、密钥或业务身份，不进入IPC／数据库，不作为授权或恢复证据。所有原检查、短路及await顺序、事务、返回／抛错和清理保持；正常TEMP仍不查询文件或ACL。该诊断不证明原ACK根因或可信安装，定向验证与审查结果统一见DEV-881。
 
 TASK-884：Lease观察的拒绝结果在原水位事务提交后报告；原生快照在自有读事务前观察，保存回调的嵌套事务只做身份校验，随后由原Decision事务观察时间，防止回滚抹去到期事实。接入／问题捕获保留到期水位，新Decision及绑定另用原事务savepoint原子写入，失败不产生半条问题。续期可改变窗口，不改变不可变Lease身份／fence／状态。
+
+## TASK-885：停止请求不升级终止权限
+
+原生确认的运行中停止只操作主进程既有连接索引中原Attempt的Owner；连接原Task／WorkItem／Request／Grant／Lease及fence摘要固定作否决，不能以点击前已经替换的新合法身份接纳旧Owner。Protected的Lease／Request预留也独立否决；renderer不能提交PID、命令、路径、授权或终止证明。确认前零interrupt／stop，确认及异步检查后的Scope／Proposal／Grant／Owner／基线／注册／原回执／Lease检查失败仍零外部操作；事务故障回滚停止请求及隔离。stopOwned缺失拒绝，不回落PID-only或根进程kill。现有InProcessOwnerTransport报告仍为TERMINATED_UNVERIFIED／UNKNOWN，Job和进程退出均不单独证明可信安装或效果约束；数据库保持UNKNOWN及原Lease。生产验证器与可信终态／释放仍是独立门禁，未获本项替代。

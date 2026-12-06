@@ -16,6 +16,7 @@ export class LocalTaskHistory {
       const activity = this.database.prepare(`SELECT h.activity_id AS activityId,h.attempt_id AS attemptId,
         h.sequence,CASE h.event_type WHEN 'EXECUTION_STARTED' THEN 'Execution started'
         WHEN 'EXECUTION_COMPLETED' THEN 'Execution completed' WHEN 'EXECUTION_FAILED' THEN 'Execution failed'
+        WHEN 'LOCAL_OWNER_CANCEL_REQUESTED' THEN '本机所有者已请求停止；终止结果待对账，资源尚未释放。'
         ELSE 'Activity recorded' END AS eventType,h.occurred_at AS occurredAt
         FROM activity_history h JOIN execution_attempts a ON a.attempt_id=h.attempt_id
         JOIN work_items w ON w.work_item_id=a.work_item_id AND w.task_id=h.task_id

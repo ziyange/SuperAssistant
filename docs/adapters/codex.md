@@ -344,3 +344,7 @@ the Windows owner protocol. The transport is bounded and propagates owner
 channel loss; it does not authenticate the owner, prove sandbox confinement,
 or authorize release of a Lease. Real Codex compatibility and production
 activation remain separate gates.
+
+## TASK-885：正式停止请求集成
+
+LocalDecisionResume原活连接Owner可提供主进程私有stopOwned，复用原AppServerExecutionClient.interrupt和原生Owner的幂等有界stop。interrupt只送原Thread／Turn；其成功不代表进程终止。请求先在SQLite隔离原Attempt／待定回复，原子记录本机Owner请求，再尝试interrupt；失败仍等待原Owner.stop。此入口仅支持当前可认证的活Legacy连接；失联、重启或权限变化不猜测原进程，不重发执行，也不创建生产启动授权。返回RECONCILING，不处理终态或Lease释放。
