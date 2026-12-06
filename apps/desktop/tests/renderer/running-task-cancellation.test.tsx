@@ -32,7 +32,9 @@ test.each(['DISMISSED','UNAVAILABLE','ERROR'])('result %s reloads authoritative 
  fireEvent.click(screen.getByRole('button',{name:'请求停止运行'}));await vi.waitFor(()=>expect(onReload).toHaveBeenCalledOnce());expect(screen.queryByText('已保留运行。')).toBeNull();
 });
 test('late cancellation result cannot refresh or overwrite a replacement Task scope',async()=>{
- let finish!:(value:{runningCancellation:'RECONCILING'})=>void;const cancelRunningTask=()=>new Promise<{runningCancellation:'RECONCILING'}>(resolve=>{finish=resolve;}),onReload=vi.fn();
+ // eslint-disable-next-line no-unused-vars -- type-only completion parameter describes the deferred IPC reply.
+ let finish!:(value:{runningCancellation:'RECONCILING'})=>void;
+ const cancelRunningTask=()=>new Promise<{runningCancellation:'RECONCILING'}>(resolve=>{finish=resolve;}),onReload=vi.fn();
  const view=render(createElement(TaskCenter,{tasks:[task],cancelRunningTask,onReload}));fireEvent.click(screen.getByRole('button',{name:'请求停止运行'}));
  view.rerender(createElement(TaskCenter,{tasks:[{...task,taskId:'replacement',goal:'Replacement task'}],cancelRunningTask,onReload}));
  await import('@testing-library/react').then(({act})=>act(async()=>finish({runningCancellation:'RECONCILING'})));

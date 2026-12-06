@@ -5,7 +5,7 @@ APPROVED
 PHASE: PHASE-007
 MAX_ITERATIONS: 3
 user_confirmed: true
-用户2026-12-06“继续”，沿内部功能自主实施授权执行。基线a4b63266761271e912928efe3f884bada79419d7；主目录codex/phase-007-running-cancellation，当前第1轮。旧TASK-871／872／881／882失败、BLOCKED及全部MAX3保留，不续跑旧采证。DSH／外部连通、真实Codex及Electron沙箱安全验证延期。
+用户2026-12-06“继续”，沿内部功能自主实施授权执行。基线a4b63266761271e912928efe3f884bada79419d7；主目录codex/phase-007-running-cancellation，当前第2轮，第1轮lint拒绝保留。旧TASK-871／872／881／882失败、BLOCKED及全部MAX3保留，不续跑旧采证。DSH／外部连通、真实Codex及Electron沙箱安全验证延期。
 
 ## Requirement IDs
 REQ-030, REQ-037, REQ-038, REQ-045, REQ-092, REQ-095, REQ-098, REQ-099
@@ -97,7 +97,10 @@ stopOwned由主进程已认证执行Owner提供，本项不创造生产验证器
 确认与异步校验期间变化、重复与Decision答复交错、UNKNOWN不重派、事务回滚时无外部I/O；活连接不得替代权限源，stop报告不得释放Lease或变CANCELLED。检查单Task多Attempt拒绝、Protected不可变绑定、无关进程保全，以及renderer晚到结果不伪造状态。
 
 ## Current Gate
-PLANNED — 第1轮／MAX3，目标功能及审查集中修正已实现，59项受影响目标通过；完整本地／顺序治理／实际CI尚未执行，不计验收通过。收尾链接同一[DEV-885](../development-log.md#记录-dev-885)。
+REQUEST_CHANGES — 第1轮完整应用门禁在新测试类型参数no-unused-vars处拒绝；构建／原生预检／目录预算通过，后续typecheck／unit／contract／桌面等均未运行。保留原失败，当前第2轮／MAX3，尚未验收。收尾链接同一[DEV-885](../development-log.md#记录-dev-885)。
 
 ## Review Revision
 独立审查0 Critical／3 Important／2 Minor。三个Important由8项有效RED确认后在原21路径集中修正：连接原身份固化、Protected Lease／Request否决、所有结果重读与迟到反馈隔离。通用待对账卡片误称资源必定未释放，按实际用户影响重评为事实准确性Important，改为终止及释放未确认；只有本次停止回执及确定活动描述本操作保留Lease。直接deliver的异步领取交错覆盖建议记为Minor延期；现有待定回复隔离与原投递写流前守卫仍须完整回归。生产信任、完整取消及实际门禁由本Pack边界独立判断，不因审查免责。
+
+## Round 2 Bounded Revision
+第1轮03424c72cf2892affabd9cbcf1b774b1252fa7ec完整应用门禁在新增renderer测试的回调类型参数触发no-unused-vars后停止，未运行后续应用检查。根因明确为类型签名被基础eslint规则当作运行时未使用变量，并非产品状态或执行逻辑。沿用户普通修复自主授权，在原21路径内第2轮仅拆分该声明并加单行类型参数说明，保持运行时、全部断言／时限／skip、原失败和旧BLOCKED／全部MAX3不变；先复查lint及相关测试，再固定代码一次完整门禁及实际CI。不追加独立审查，不扩大精确范围或重置轮次，失败继续按门禁停止定位。
