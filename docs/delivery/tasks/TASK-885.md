@@ -91,14 +91,14 @@ stopOwned由主进程已认证执行Owner提供，本项不创造生产验证器
 
 ## Execution Plan
 - [x] 原活连接请求与持久隔离RED／GREEN；接口与事务故障反例。
-- [x] 正式IPC、原生确认、Task Center重读；真实自有进程树／Electron及浏览器目标回归；集中修正后的完整链路仍待最终门禁。
-- [ ] 一次独立安全审查及集中修正，固定代码完整门禁与实际CI，原条目收尾。
+- [x] 正式IPC、原生确认、Task Center重读；真实自有进程树／Electron及浏览器目标回归；集中修正后的完整链路已通过最终门禁。
+- [x] 一次独立安全审查及集中修正，固定代码完整门禁与实际CI，原条目收尾。
 
 ## Review Focus
 确认与异步校验期间变化、重复与Decision答复交错、UNKNOWN不重派、事务回滚时无外部I/O；活连接不得替代权限源，stop报告不得释放Lease或变CANCELLED。检查单Task多Attempt拒绝、Protected不可变绑定、无关进程保全，以及renderer晚到结果不伪造状态。
 
 ## Current Gate
-REQUEST_CHANGES — 第1轮lint拒绝保留；第2轮完整unit为1930通过、原9延期、1失败（运行清单指向旧renderer构建资产），其后应用检查未执行。当前第3轮／MAX3，尚未验收。收尾链接同一[DEV-885](../development-log.md#记录-dev-885)。
+PASS — 当前第3轮／MAX3，本停止请求子集已实现、验证并验收。固定18261874fcfaed83b954d1c228e70ab94d7e98c1的完整本地应用／顺序治理及实际应用／PG16／治理CI均成功，三个实际检出SHA已核对；两次门禁拒绝及修正归并到[DEV-885](../development-log.md#记录-dev-885)。所有报告仍不证明生产终止或授权释放Lease，取消未完成，H1–H3未验收，main未合并。收尾仅本地三份事实文档及顺序治理，565个应用输入保持，不追加应用测试／推送／CI。旧失败／BLOCKED及所有MAX3保留。
 
 ## Review Revision
 独立审查0 Critical／3 Important／2 Minor。三个Important由8项有效RED确认后在原21路径集中修正：连接原身份固化、Protected Lease／Request否决、所有结果重读与迟到反馈隔离。通用待对账卡片误称资源必定未释放，按实际用户影响重评为事实准确性Important，改为终止及释放未确认；只有本次停止回执及确定活动描述本操作保留Lease。直接deliver的异步领取交错覆盖建议记为Minor延期；现有待定回复隔离与原投递写流前守卫仍须完整回归。生产信任、完整取消及实际门禁由本Pack边界独立判断，不因审查免责。
