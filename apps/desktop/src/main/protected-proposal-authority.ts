@@ -12,7 +12,7 @@ import { ProtectedKeyReservations } from './protected-key-reservations.js';
 import { ReservedPayloadService, type ReservedVault } from './reserved-payload-service.js';
 import { isBuiltinCodexFunction } from './local-codex-function.js';
 import { readProjectHeadAsync } from './async-project-baseline.js';
-import { presentProtectedCancellation, presentProtectedConsent, presentProtectedQueuedCancellation } from './protected-native-consent.js';
+import * as nativeConsent from './protected-native-consent.js';
 import { sharedPromptGate } from './prompt-gate.js';
 import { fingerprintExecutable, LocalGoalDraft } from './local-goal-draft.js';
 import { ProtectedProposalIntake } from './protected-proposal-intake.js';
@@ -117,7 +117,7 @@ export class ProtectedProposalAuthority {
       const nativeReview = JSON.stringify({ proposal: proposal.fullReview, executionIdentity: identity });
       if (nativeReview.length > 8192 || /[\p{Cc}\p{Cf}]/u.test(nativeReview)
         || !isDeepStrictEqual(await LocalGoalDraft.prototype.prepare.call(drafts, draftId), proposal)
-        || await presentProtectedConsent(nativeReview) !== true
+        || await nativeConsent.presentProtectedConsent(nativeReview) !== true
         || !isDeepStrictEqual(await LocalGoalDraft.prototype.prepare.call(drafts, draftId), proposal)
         || !isDeepStrictEqual(this.project(scope), project)
         || !isDeepStrictEqual(await fingerprintExecutable(project.executable_path), binary)
@@ -151,7 +151,7 @@ export class ProtectedProposalAuthority {
         if (original.terminal) return 'CANCELLED';
         const review = JSON.stringify(proposal.fullReview);
         if (review.length > 8192 || /[\p{Cc}\p{Cf}]/u.test(review)) return 'NOT_CANCELLABLE';
-        if (await presentProtectedQueuedCancellation(review, taskId) !== true) return 'DISMISSED';
+        if (await nativeConsent.presentProtectedQueuedCancellation(review, taskId) !== true) return 'DISMISSED';
         if (this.db.inTransaction) return 'NOT_CANCELLABLE';
         return this.db.transaction((): QueuedCancellationStatus => {
           const current = this.queuedCancellationSnapshot(taskId);
@@ -556,7 +556,7 @@ export class ProtectedProposalAuthority {
         if (!taskId) return 'UNAVAILABLE' as const;
         const review = JSON.stringify({ taskId, proposal: proposal.fullReview });
         if (review.length > 8192 || /[\p{Cc}\p{Cf}]/u.test(review)) return 'UNAVAILABLE' as const;
-        if (!await presentProtectedCancellation(review, taskId)) return 'DISMISSED' as const;
+        if (!await nativeConsent.presentProtectedCancellation(review, taskId)) return 'DISMISSED' as const;
         const confirmed = await this.authenticatedReceipt(scope);
         if (!confirmed || !isDeepStrictEqual(confirmed, authenticated)) return 'UNAVAILABLE' as const;
         if (this.db.inTransaction) return 'UNAVAILABLE' as const;
@@ -755,7 +755,7 @@ export class ProtectedProposalAuthority {
       }
       diagnosticPhase = 'AUTH_CONSENT';
       if (!allowCreate || initial.rolledBack || !this.executable(proposal, new Date(initial.time).toISOString())) throw new Error('unavailable');
-      if ((guard?.nativeReview !== undefined ? guard.nativeReview !== review : await presentProtectedConsent(review) !== true)
+      if ((guard?.nativeReview !== undefined ? guard.nativeReview !== review : await nativeConsent.presentProtectedConsent(review) !== true)
         || await readProjectHeadAsync(project.canonical_path) !== proposal.baselineCommit
         || !isDeepStrictEqual(await fingerprintExecutable(project.executable_path), executable)) throw new Error('unavailable');
       if (this.db.inTransaction) throw new Error('unavailable');

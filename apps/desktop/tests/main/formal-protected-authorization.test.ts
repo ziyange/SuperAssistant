@@ -196,3 +196,14 @@ test('registry key changes during the native withdraw wait veto release without 
     expect(f.db.serialize().equals(before!)).toBe(true);
   } finally { f.close(); }
 });
+
+test('a failed queued-only native presenter never approves or releases an original protected queue', async () => {
+  const f = await fixture();
+  try {
+    await f.command.confirm(f.draftId);
+    vi.mocked(presentProtectedQueuedCancellation).mockRejectedValue(new Error('native presenter unavailable'));
+    const before = f.db.serialize();
+    expect(await f.authority.cancelQueued(f.task())).toBe('NOT_CANCELLABLE');
+    expect(f.db.serialize().equals(before)).toBe(true);
+  } finally { f.close(); }
+});

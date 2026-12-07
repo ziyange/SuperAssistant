@@ -92,6 +92,8 @@ ProtectedGoalAuthorization现有组合先stage再确认，尚无正式调用；s
 
 一次独立审查后的集中修订（源修改前）：25→28，增加LocalCodexRegistration及其测试，接入已有只读探测的验证结果；数据库只保存该本地登记的实际connection／availability，启动时使旧健康观察失效，禁用身份不恢复。增加ReservedPayloadService仅同步其正式队列存储用途注释，不改密钥逻辑。原确认后首次stage前补完整current资格；预同意入口改ECMAScript私有；撤回每次复核注册表payload_record_id／key_ref；正式授权成功刷新目录，Protected撤回不使用Legacy乐观终态。原阻断／MAX3不变，无新增运行权限或迁移；本轮只读发现6 Important／1 Minor，集中修正后验证。
 
+第1轮完整门禁失败及第2轮有界修正（修改前复核）：固定2e87ec0在完整unit出现新命名导入与旧两导出模块不兼容，producer在ESM加载时退出，尚未进入原ACK逻辑。已核对本轮runner唯一命令、PID创建时间及父子关系后停止自有测试树，contract及其后门禁／治理／CI均未运行，保留原日志及中断退出，不计完整unit结论。范围仍28，MAX3不变；只改新增调用方为模块命名空间访问，未实现的新撤回函数仍拒绝，不回落原生批准。原loader／consent夹具、Buffer、断言和时限保持SHA不变。新增仅模块加载回归各一次RED／GREEN，不执行原ACK；新撤回提供者异常控制验证零写入。修正后固定新提交仅一次第2轮完整验证，失败即停，不以新Task或版本声明绕过原阻断。
+
 ## Risks
 原native模块的路径或hash不证明可信安装；授权队列不授予生产运行。原Job停止字符串不证明效果已围控或终止；本项不改变其未认证报告。确认后vault与SQLite不是分布式事务，保留既有预留恢复，不假报全局无写入。未领取撤回仅基于受控原状态、原不可变MAC及无启动证据；不把恶意整库改写视为安全可恢复。
 
@@ -104,4 +106,4 @@ ProtectedGoalAuthorization现有组合先stage再确认，尚无正式调用；s
 - [ ] 一次安全审查，完整门禁及实际CI，中文同条目收尾。
 
 ## Current Gate
-REQUEST_CHANGES — 第1轮／MAX3，功能已实现，集中修正后62目标、真实Electron2项及浏览器1项通过；受限上下文较早组合的一项WinCred失败及初次新Electron夹具准备失败原样保留。完整本地／顺序治理及实际CI待执行，不计验收，不合并main。
+REQUEST_CHANGES — 当前第2轮／MAX3，第1轮固定2e87ec0在完整unit因本轮新增命名导入导致旧原生模块ESM加载失败，已停止自有runner树；不计完整unit或其后门禁通过。仅新调用方改命名空间访问，模块级反例一次RED／GREEN和新增撤回提供者失败控制通过，原loader／consent／恢复用例三份SHA不变，未执行原ACK定向采证。第2轮完整本地／顺序治理／实际CI待运行，旧失败／BLOCKED及所有MAX3保持，main未合并。
