@@ -40,7 +40,7 @@ type BoundEnvelope = {
   owner_hash: string; reservation_state: string; reservation_created: string; reservation_updated: string;
 };
 
-/** Isolated orchestration only: never selected by the renderer or production desktop. */
+/** Main-owned encrypted storage; never accepts renderer authority or grants execution. */
 export class ReservedPayloadService {
   constructor(private readonly db: Database.Database, private readonly journal: ProtectedKeyReservations,
     private readonly vault: ReservedVault) {}

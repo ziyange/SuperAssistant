@@ -36,6 +36,9 @@ import { presentReview } from './review-window.js';
 import { NativeDecisionResolution } from './native-decision-resolution.js';
 import { sharedPromptGate } from './prompt-gate.js';
 import { bindProtectedConsentWindow } from './protected-native-consent.js';
+import { ProtectedGoalAuthorization } from './protected-goal-authorization.js';
+import { loadBundledWindowsNativeVault, type WindowsNativeVault } from './windows-native-vault.js';
+import { findLocalWorkspace, requireLocalTaskAuthority } from './local-workspace.js';
 
 const moduleDirectory = dirname(fileURLToPath(import.meta.url));
 let database: Database.Database | undefined;
@@ -115,6 +118,7 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
   const monitoringStatusPort = new LocalProjectMonitoring(database);
   const teamPort = unavailableTeamPort();
   const codexRegistration = new LocalCodexRegistration(database);
+  codexRegistration.invalidateObservation();
   const readVersion = createVersionProbe(
     executable => spawn(executable, ['--version'], { cwd: app.getPath('userData'), env: codexDiscoveryEnvironment(process.env), windowsHide: true, shell: false, stdio: ['ignore', 'pipe', 'ignore'] }),
     async child => {
@@ -156,7 +160,7 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
     const canonical = await realpath(selected);
     if (extname(canonical).toLowerCase() !== '.exe' || !(await stat(canonical)).isFile()) throw new Error('Invalid executable.');
     return canonical;
-  }, probe, async (path, observation) => { codexRegistration.save(path, observation.version); });
+  }, probe, async (path, observation) => { codexRegistration.saveObservation(path, observation); });
   const runCodexCheck = (): Promise<CodexCheck> => {
     if (!pendingCodexCheck) {
       const current = checkCodex();
@@ -185,6 +189,21 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
   });
   const localReview = new LocalProposalReview(localDatabase);
   const goalDraft = new LocalGoalDraft(localDatabase);
+  let protectedVault: WindowsNativeVault | undefined;
+  const vault = () => protectedVault ??= loadBundledWindowsNativeVault();
+  const goalAuthorization = new ProtectedGoalAuthorization(localDatabase, {
+    create: ref => vault().create(ref), read: ref => vault().read(ref), release: value => protectedVault?.release(value)
+  }, goalDraft);
+  const authorizeDraft = async (draftId: string) => {
+    const original = await goalAuthorization.confirm(draftId);
+    const row = localDatabase.prepare(`SELECT b.task_id AS taskId,b.attempt_id AS attemptId FROM protected_execution_bindings b
+      JOIN tasks t ON t.task_id=b.task_id AND t.state='QUEUED'
+      JOIN execution_attempts a ON a.attempt_id=b.attempt_id AND a.state='DISPATCH_PENDING'
+      JOIN outbox o ON o.attempt_id=b.attempt_id AND o.state='PENDING' AND o.claim_token IS NULL
+      WHERE b.attempt_id=? AND b.proposal_version_id=?`).get(original.attemptId, 'goal-review-' + draftId.slice(5)) as { taskId: string; attemptId: string } | undefined;
+    if (!row) throw Error('GOAL_AUTHORIZATION_UNAVAILABLE');
+    return row;
+  };
   const confirmation = new ImmutableProposalConfirmation(id => id.startsWith('goal-review-') ? goalDraft.read(id) : localReview.read(id), async review => {
     const parent = applicationWindow;
     if (!parent || parent.isDestroyed()) return false;
@@ -202,7 +221,13 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
     } catch { return false; }
   };
   const promptGate = sharedPromptGate;
-  const guardedCancellation = { cancel: (taskId: string) => promptGate.run(() => queuedCancellation.cancel(taskId), 'NOT_CANCELLABLE' as const) };
+  const guardedCancellation = { cancel: async (taskId: string) => {
+    try {
+      const source = localDatabase.transaction(() => requireLocalTaskAuthority(localDatabase, findLocalWorkspace(localDatabase), taskId, 'unavailable').source_kind)();
+      if (source === 'PROTECTED') return goalAuthorization.cancelQueued(taskId);
+      return promptGate.run(() => queuedCancellation.cancel(taskId), 'NOT_CANCELLABLE' as const);
+    } catch { return 'NOT_CANCELLABLE' as const; }
+  } };
   const guardedRunningCancellation = { cancel: (taskId: string) => promptGate.run(() => decisionResume.requestCancellation(taskId, async () => {
     const parent = applicationWindow;
     if (!parent || parent.isDestroyed()) return false;
@@ -217,7 +242,7 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
   const guardedReview = (draftId: string) => promptGate.run(() => reviewDraft(draftId), false);
   const routeTrustedIpc = (event: IpcMainInvokeEvent, channel: string, payload: unknown) => {
     if (!isTrustedIpcSender(event.senderFrame?.url ?? '', rendererUrl, event.sender === applicationWindow?.webContents, event.senderFrame === event.sender.mainFrame)) throw new Error('Untrusted IPC sender.');
-    return routeIpc({ channel, payload }, onboardingPort, undefined, taskPort, artifactPort, decisionPort, historyPort, changePort, acceptancePort, auditExportPort, monitoringStatusPort, teamPort, projectPort, runCodexCheck, () => codexRegistration.get(), projectId => readLocalProposalContext(localDatabase, projectId), guardedCancellation, guardedReview, input => goalDraft.create(input), guardedDecision, displaySettingsPort, guardedRunningCancellation);
+    return routeIpc({ channel, payload }, onboardingPort, undefined, taskPort, artifactPort, decisionPort, historyPort, changePort, acceptancePort, auditExportPort, monitoringStatusPort, teamPort, projectPort, runCodexCheck, () => codexRegistration.get(), projectId => readLocalProposalContext(localDatabase, projectId), guardedCancellation, guardedReview, input => goalDraft.create(input), guardedDecision, displaySettingsPort, guardedRunningCancellation, authorizeDraft);
   };
   ipcMain.handle('settings:display:get', (event, payload) => routeTrustedIpc(event, 'settings:display:get', payload));
   ipcMain.handle('settings:display:set', (event, payload) => routeTrustedIpc(event, 'settings:display:set', payload));
@@ -235,6 +260,7 @@ if (isPrimaryInstance) void app.whenReady().then(async () => {
   ipcMain.handle('proposal:context', (event, payload) => routeTrustedIpc(event, 'proposal:context', payload));
   ipcMain.handle('proposal:draft', (event, payload) => routeTrustedIpc(event, 'proposal:draft', payload));
   ipcMain.handle('proposal:review', (event, payload) => routeTrustedIpc(event, 'proposal:review', payload));
+  ipcMain.handle('proposal:authorize', (event, payload) => routeTrustedIpc(event, 'proposal:authorize', payload));
   ipcMain.handle('task:get', (event, payload) => routeTrustedIpc(event, 'task:get', payload));
   ipcMain.handle('task:list', (event, payload) => routeTrustedIpc(event, 'task:list', payload));
   ipcMain.handle('task:cancel-running', (event, payload) => routeTrustedIpc(event, 'task:cancel-running', payload));

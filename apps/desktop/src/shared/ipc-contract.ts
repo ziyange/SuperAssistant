@@ -1,5 +1,5 @@
 /* eslint-disable no-unused-vars -- projection is a type-only interface parameter. */
-export const IPC_CHANNELS = ['settings:display:get', 'settings:display:set', 'onboarding:get', 'onboarding:set', 'project:list', 'project:choose', 'project:assign-codex', 'codex:check', 'codex:registration', 'proposal:context', 'proposal:draft', 'proposal:review', 'proposal:classify', 'proposal:preflight', 'task:get', 'task:list', 'task:cancel-queued', 'task:cancel-running', 'artifact:get', 'artifact:list', 'decision:get', 'decision:list', 'decision:review', 'history:list', 'project-change:list', 'acceptance:list', 'audit-export:create', 'audit-export:list', 'monitoring:status', 'team:workspace'] as const;
+export const IPC_CHANNELS = ['settings:display:get', 'settings:display:set', 'onboarding:get', 'onboarding:set', 'project:list', 'project:choose', 'project:assign-codex', 'codex:check', 'codex:registration', 'proposal:context', 'proposal:draft', 'proposal:review', 'proposal:authorize', 'proposal:classify', 'proposal:preflight', 'task:get', 'task:list', 'task:cancel-queued', 'task:cancel-running', 'artifact:get', 'artifact:list', 'decision:get', 'decision:list', 'decision:review', 'history:list', 'project-change:list', 'acceptance:list', 'audit-export:create', 'audit-export:list', 'monitoring:status', 'team:workspace'] as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[number];
 
@@ -47,6 +47,7 @@ export type IpcRequest =
   | Readonly<{ channel: 'proposal:context'; payload: Readonly<{ projectId: string }> }>
   | Readonly<{ channel: 'proposal:draft'; payload: GoalDraftInput }>
   | Readonly<{ channel: 'proposal:review'; payload: Readonly<{ draftId: string }> }>
+  | Readonly<{ channel: 'proposal:authorize'; payload: Readonly<{ draftId: string }> }>
   | Readonly<{ channel: 'proposal:classify'; payload: Readonly<{ actions: readonly string[] }> }>
   | Readonly<{ channel: 'proposal:preflight'; payload: Readonly<{ approved: Record<string, unknown>; current: Record<string, unknown> }> }>
   | Readonly<{ channel: 'task:get'; payload: Readonly<{ taskId: string }> }>
@@ -76,6 +77,7 @@ export type IpcResponse =
   | Readonly<{ proposalContext: ProposalContextProjection }>
   | Readonly<{ proposalDraft: { status: 'CREATED'; draftId: string } | { status: 'UNAVAILABLE' } }>
   | Readonly<{ proposalReview: 'REVIEWED_ONLY' | 'UNAVAILABLE' }>
+  | Readonly<{ proposalAuthorization: { status: 'QUEUED'; taskId: string; attemptId: string } | { status: 'UNAVAILABLE' } }>
   | Readonly<{ task: TaskRendererProjection }>
   | Readonly<{ tasks: readonly TaskRendererProjection[]; taskPage?: TaskPageMetadata }>
   | Readonly<{ queuedCancellation: QueuedCancellationStatus }>
@@ -108,6 +110,7 @@ export interface SuperAssistantDesktopApi {
   getProposalContext?: ReadProposalContext;
   createProposalDraft?(input: GoalDraftInput): Promise<IpcResponse>;
   reviewProposal?(draftId: string): Promise<IpcResponse>;
+  authorizeProposal?(draftId: string): Promise<IpcResponse>;
   getTask(taskId: string): Promise<IpcResponse>;
   listTasks(afterTaskId?: string): Promise<IpcResponse>;
   cancelRunningTask?(taskId: string): Promise<IpcResponse>;

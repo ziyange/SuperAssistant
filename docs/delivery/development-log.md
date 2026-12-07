@@ -536,3 +536,16 @@ Function 错配夹具首次把两个相同名／版本目录放到同一 Agent�
 - 验证：固定296053067605a1c7ff6598ba0de95536820dd353的完整本地门禁通过：生产build、原生只读预检、1万任务可达且DB不变，目录／详情p95为91.7028／1.3277ms（200ms预算）、lint／全部typecheck、213文件unit1938通过加原9项精确延期（共1947）、contract50/50零skip、Codex16源17测试及DSH9源12测试非零扫描、真实Electron26/26、浏览器18/18、447文件未签名临时包完整性／启动／篡改拒绝／清理、合成WinCred、自有进程树及有界I/O；566个应用输入保持，两项必需同一Attempt凭据／只读Lease观察均恰好一次通过。顺序治理230 Pack、99REQ、5 Schema、34段冻结历史、69单测及8路径通过。实际应用／PG16与治理CI均completed／success，三个job检出完整SHA核对一致；远端unit1938通过加原9延期、新7项实际执行、contract50/50、Electron26/26、447文件打包及原生检查、PG16 13/13零skip、治理69单测通过。保留既有提示，不称零警告。原组合两个旧5000ms超时本次未复现，不计为其根因修复或解除旧阻断。
 - 证据：[精确范围与计划](tasks/TASK-886.md)、[原共同权限入口](../../apps/desktop/src/main/decision-resume.ts)、[真实协议反例与控制](../../apps/desktop/tests/main/decision-session-authority.test.ts)。原始RED及目标日志保留在忽略目录.superpowers/task886-evidence，full-round1/PASS.json、governance-round1/PASS.json、review.json、reported-ci-analysis.json及ci-result.json保存直接证据，三个原始job日志同存；[实际应用／PG16](https://github.com/ziyange/SuperAssistant/actions/runs/47734629314)与[实际治理](https://github.com/ziyange/SuperAssistant/actions/runs/47734629422)已核对，不另建重复报告。
 - 遗留：原会话连续性修复不证明可信安装／效果约束、正式授权执行、终态或Lease释放；H1–H3仍未验收，main未合并。DSH等外部连通、真实Codex及Electron沙箱安全延期，集中UI/UX后置。用户资料和脏工作树保全，旧阻断／原失败／所有MAX3不重开。第1轮／MAX3仅验收本项原会话授权连续性；Minor延期为原生保存后最后异步约束前合法换绑的专门回归，原写流前同步守卫完整回归。61份资料、原8份用户未跟踪及冻结历史保全。收尾仅本地提交本Pack、同一条目及追踪矩阵并复核顺序治理，应用输入与实际CI完全相同，不追加应用测试、推送或CI。
+
+
+## 记录 DEV-887
+
+- 任务：TASK-887
+- 日期：2026-12-07
+- 类型：阶段成果
+- 结论：PLANNED
+- 说明：继续正式授权执行及可信终态前置集成。实际确认现有ProtectedGoalAuthorization在原生同意前stage密文及密钥，且无正式IPC；新反例已确认取消后DB变化、确认期间基线／Owner／Function／草稿变化仍提前创建密钥。先前两次新夹具分别因内部文件读取未被export mock替代、误用项目path_key列在准备阶段失败，不是有效RED；已改真实临时文件及Git项目，所有原输出保留。当前改为主进程原生完整确认后stage，私有审阅上下文只允许同一完整Proposal及执行身份进入原授权事务；重复同草稿保留同Attempt。受保护从未领取撤回独立验证MAC及完整血缘，终态及原Lease释放在同一事务；不接纳已领取或运行态。第一组GREEN为14/15，额外WorkItem的坏数据注入被原触发器提前拒绝，随后仅在新隔离夹具中移除该单一触发器以构造损坏关系，外键保持；后续原29项目标全通过。新增两个类型回调名称lint错误已用项目既有类型边界注释修正。正式IPC／桌面／浏览器及完整门禁仍待验证，原失败／BLOCKED及所有MAX3不变。
+- 验证状态：PLANNED
+- 验证：一次独立只读审查6 Important／1 Minor；新增定向反例7项有效RED（另1项通过、38项筛选未执行，不计完整结果），集中修正后62/62目标全部通过且零skip。修正包括只读CHECKED观察同事务登记、启动撤销旧健康、ECMAScript私有提交、首次stage前重验资格、原注册payload／key绑定、授权刷新目录、Protected禁用Legacy乐观终态及同表单复用原草稿。较早受影响组合290通过、1项真实合成WinCred集成在受限上下文GOAL_AUTHORIZATION_UNAVAILABLE，原输出task887-affected.json保留，未分类首因，不原样重跑或称修复。正常用户桌面准备的build、lint及全部typecheck通过；初次新增Electron两项在夹具evaluate动态import报缺回调，授权前即失败，浏览器未执行。已明确移到测试进程预置合成登记，无产品逻辑／原断言／时限变更，静态复查及真实Electron2/2、浏览器1/1通过，使用TestAddon合成密钥并精确清理。正式用户Codex发现的回调已接DB观察，但该桌面用例只证明合成已检查目录下的授权／撤回，不冒称真实Codex或安装信任。完整固定提交门禁及实际CI尚未运行，原失败、BLOCKED及所有MAX3保持。
+- 证据：[范围与计划](tasks/TASK-887.md)、[正式组合](../../apps/desktop/src/main/protected-goal-authorization.ts)、[原授权及撤回事务](../../apps/desktop/src/main/protected-proposal-authority.ts)、[真实SQLite反例](../../apps/desktop/tests/main/formal-protected-authorization.test.ts)。原始目标输出保留于忽略目录.superpowers/task887-*.json。
+- 遗留：正式运行、可信安装／每Attempt效果约束、运行中终态与Lease释放提供者、H1–H3仍未完成；不把未领取撤回代替运行取消。DSH与外部连通、真实Codex及Electron沙箱安全延期，UI/UX后置，main未合并。

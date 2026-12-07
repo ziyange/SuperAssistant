@@ -12,9 +12,12 @@ import { ProtectedKeyReservations } from './protected-key-reservations.js';
 import { ReservedPayloadService, type ReservedVault } from './reserved-payload-service.js';
 import { isBuiltinCodexFunction } from './local-codex-function.js';
 import { readProjectHeadAsync } from './async-project-baseline.js';
-import { presentProtectedCancellation, presentProtectedConsent } from './protected-native-consent.js';
+import { presentProtectedCancellation, presentProtectedConsent, presentProtectedQueuedCancellation } from './protected-native-consent.js';
 import { sharedPromptGate } from './prompt-gate.js';
 import { fingerprintExecutable, LocalGoalDraft } from './local-goal-draft.js';
+import { ProtectedProposalIntake } from './protected-proposal-intake.js';
+import { findLocalWorkspace, requireLocalTaskAuthority, validateLocalTaskMetadata } from './local-workspace.js';
+import type { QueuedCancellationStatus } from '../shared/ipc-contract.js';
 
 type Envelope = {
   record_id: string; workspace_id: string; project_id: string; content_kind: string; format_version: number;
@@ -75,6 +78,13 @@ function instant(value: unknown): number | null {
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) && new Date(parsed).toISOString() === value ? parsed : null;
 }
+function executionIdentity(project: ProjectSnapshot, executable: Awaited<ReturnType<typeof fingerprintExecutable>>, baselineCommit: string) {
+  return { projectPath: project.canonical_path, projectVersion: project.row_version,
+    agentGeneration: project.agent_row_version, executablePath: project.executable_path,
+    executableVersion: project.observed_version, executableSha256: executable.hash,
+    executableFile: { dev: executable.dev, ino: executable.ino, size: executable.size, modified: executable.modified, changed: executable.changed },
+    registrationUpdated: project.updated_at, baselineCommit };
+}
 /** Informational only: a CURRENT result is not a Grant or permission to execute. */
 export class ProtectedProposalAuthority {
   private readonly store: EncryptedProposalStore;
@@ -86,6 +96,134 @@ export class ProtectedProposalAuthority {
     private readonly clock: () => string = () => new Date().toISOString()) {
     this.payloads = new ReservedPayloadService(db, new ProtectedKeyReservations(db), vault);
     this.store = new EncryptedProposalStore(this.payloads);
+  }
+
+  /** Main-owned native consent precedes all staging. Neither the IPC nor a caller supplies approval. */
+  async authorizeDraft(drafts: LocalGoalDraft, intake: ProtectedProposalIntake, draftId: string): Promise<{ attemptId: string }> {
+    if (arguments.length !== 3 || !(drafts instanceof LocalGoalDraft) || !(intake instanceof ProtectedProposalIntake)
+      || typeof draftId !== 'string' || !/^goal-[a-z0-9-]{1,100}$/i.test(draftId) || this.db.inTransaction)
+      throw new Error('PROTECTED_AUTHORITY_UNAVAILABLE');
+    const result = await sharedPromptGate.run(async () => {
+      const proposal = await LocalGoalDraft.prototype.prepare.call(drafts, draftId);
+      if (!proposal.fullReview || !LocalGoalDraft.prototype.matchesSnapshot.call(drafts, draftId, proposal)) throw new Error('unavailable');
+      const scope = { workspaceId: proposal.workspaceId, projectId: proposal.projectId, proposalVersionId: proposal.proposalVersionId };
+      const key = JSON.stringify([scope.workspaceId, scope.projectId, scope.proposalVersionId]);
+      if (this.db.prepare('SELECT 1 FROM protected_execution_bindings WHERE proposal_version_id=?').get(scope.proposalVersionId))
+        return this.#confirmAndQueueOnce(scope, false, false, false, undefined, { drafts, draftId });
+      const project = this.project(scope);
+      if (!project || !this.executable(proposal)) throw new Error('unavailable');
+      const binary = await fingerprintExecutable(project.executable_path);
+      const identity = executionIdentity(project, binary, proposal.baselineCommit);
+      const nativeReview = JSON.stringify({ proposal: proposal.fullReview, executionIdentity: identity });
+      if (nativeReview.length > 8192 || /[\p{Cc}\p{Cf}]/u.test(nativeReview)
+        || !isDeepStrictEqual(await LocalGoalDraft.prototype.prepare.call(drafts, draftId), proposal)
+        || await presentProtectedConsent(nativeReview) !== true
+        || !isDeepStrictEqual(await LocalGoalDraft.prototype.prepare.call(drafts, draftId), proposal)
+        || !isDeepStrictEqual(this.project(scope), project)
+        || !isDeepStrictEqual(await fingerprintExecutable(project.executable_path), binary)
+        || !this.executable(proposal)) throw new Error('unavailable');
+      const staged = await intake.stage(draftId);
+      if (!isDeepStrictEqual(staged, scope)) throw new Error('unavailable');
+      // This private argument can only originate in the native branch above;
+      // it must match the full independently reconstructed review at commit.
+      const queued = await this.#confirmAndQueueOnce(scope, true, false, false, undefined, { drafts, draftId, nativeReview });
+      this.#guardedDrafts.set(key, { drafts, attemptId: queued.attemptId });
+      if (this.#guardedDrafts.size > 8) this.#guardedDrafts.delete(this.#guardedDrafts.keys().next().value!);
+      return queued;
+    }, null);
+    if (!result) throw new Error('PROTECTED_AUTHORITY_UNAVAILABLE');
+    return result;
+  }
+
+  /** Only an authenticated original start that has never been claimed can use this release path. */
+  async cancelQueued(taskId: string): Promise<QueuedCancellationStatus> {
+    if (arguments.length !== 1 || typeof taskId !== 'string' || !/^[a-z0-9_-]{1,128}$/i.test(taskId) || this.db.inTransaction)
+      return 'NOT_CANCELLABLE';
+    return sharedPromptGate.run(async () => {
+      try {
+        const original = this.db.transaction(() => this.queuedCancellationSnapshot(taskId))();
+        if (!original) return 'NOT_CANCELLABLE';
+        const proposal = await this.store.readBound(original.scope, original.envelope);
+        if (!proposal?.fullReview || !isDeepStrictEqual(proposal, createH1ReviewedProposal(original.scope.proposalVersionId, proposal.fullReview))
+          || proposal.workspaceId !== original.scope.workspaceId || proposal.projectId !== original.scope.projectId
+          || !sameTag(await this.tag(original.scope, original.proof.fields), original.proof.tag)
+          || this.db.inTransaction || !isDeepStrictEqual(this.db.transaction(() => this.queuedCancellationSnapshot(taskId))(), original)) return 'NOT_CANCELLABLE';
+        if (original.terminal) return 'CANCELLED';
+        const review = JSON.stringify(proposal.fullReview);
+        if (review.length > 8192 || /[\p{Cc}\p{Cf}]/u.test(review)) return 'NOT_CANCELLABLE';
+        if (await presentProtectedQueuedCancellation(review, taskId) !== true) return 'DISMISSED';
+        if (this.db.inTransaction) return 'NOT_CANCELLABLE';
+        return this.db.transaction((): QueuedCancellationStatus => {
+          const current = this.queuedCancellationSnapshot(taskId);
+          if (!current || !isDeepStrictEqual(current, original)) return 'NOT_CANCELLABLE';
+          const now = this.clock(), at = instant(now);
+          const created = instant(original.proof.fields[17]);
+          const observed = instant(current.lease.last_observed_at);
+          if (at === null || created === null || observed === null || at < Math.max(created, observed)) return 'NOT_CANCELLABLE';
+          const attemptId = current.proof.fields[10]!, workId = current.proof.fields[9]!, leaseId = current.proof.fields[11]!;
+          const results = [
+            this.db.prepare("UPDATE outbox SET state='CANCELLED' WHERE message_id=? AND state='PENDING' AND claim_token IS NULL").run('outbox:' + attemptId),
+            this.db.prepare("UPDATE execution_attempts SET state='CANCELLED' WHERE attempt_id=? AND state='DISPATCH_PENDING' AND last_sequence=0").run(attemptId),
+            this.db.prepare("UPDATE work_items SET state='CANCELLED' WHERE work_item_id=? AND state='WAITING'").run(workId),
+            this.db.prepare("UPDATE tasks SET state='CANCELLED' WHERE task_id=? AND state='QUEUED'").run(taskId)
+          ];
+          if (results.some(row => row.changes !== 1) || !new SqliteResourceLeaseRepository(this.db).release(leaseId, Number(current.proof.fields[13]), now))
+            throw new Error('unavailable');
+          const final = this.queuedCancellationSnapshot(taskId);
+          if (!final?.terminal || !isDeepStrictEqual(final.proof, original.proof) || final.envelope !== original.envelope) throw new Error('unavailable');
+          return 'CANCELLED';
+        }).immediate();
+      } catch { return 'NOT_CANCELLABLE'; }
+    }, 'NOT_CANCELLABLE');
+  }
+
+  private queuedCancellationSnapshot(taskId: string) {
+    const workspace = findLocalWorkspace(this.db);
+    const authority = requireLocalTaskAuthority(this.db, workspace, taskId, 'unavailable');
+    if (!workspace || authority.source_kind !== 'PROTECTED') return null;
+    validateLocalTaskMetadata(this.db, workspace, new Map([[taskId, authority]]), 'unavailable', taskId);
+    const scope = this.db.prepare(`SELECT workspace_id AS workspaceId,project_id AS projectId,proposal_version_id AS proposalVersionId
+      FROM protected_execution_bindings WHERE task_id=? AND workspace_id=?`).get(taskId, workspace) as EncryptedProposalScope | undefined;
+    if (!scope || !validScope(scope)) return null;
+    const envelope = this.envelope(scope), proof = this.proofSnapshot(scope);
+    if (!envelope || !proof || proof.fields[5] !== 'sha256:' + createHash('sha256').update(envelope).digest('hex')) return null;
+    const registry = this.db.prepare(`SELECT 1 FROM protected_proposal_bindings b JOIN protected_payloads p
+      ON p.record_id=b.payload_record_id AND p.key_ref=b.key_ref AND p.workspace_id=b.workspace_id AND p.project_id=b.project_id
+      WHERE b.proposal_version_id=? AND b.payload_record_id=? AND b.workspace_id=? AND b.project_id=?
+        AND b.source_kind='PROTECTED' AND b.content_kind='PROPOSAL' AND b.binding_version=1 AND b.digest_profile='SAI_PROPOSAL_SHA256_V1'`)
+      .get(scope.proposalVersionId, scope.proposalVersionId, scope.workspaceId, scope.projectId);
+    if (!registry) return null;
+    const row = this.db.prepare(`SELECT t.state AS task,w.state AS work,a.state AS attempt,o.state AS outbox,l.state AS lease,
+      l.renewed_at,l.expires_at,l.last_observed_at,l.released_at
+      FROM protected_execution_bindings b
+      JOIN tasks t ON t.task_id=b.task_id AND t.workspace_id=b.workspace_id AND t.project_id=b.project_id AND t.proposal_version_id=b.proposal_version_id AND t.authorization_grant_id=b.grant_id
+      JOIN authorization_grants g ON g.grant_id=b.grant_id AND g.proposal_version_id=b.proposal_version_id AND g.proposal_digest=b.envelope_digest AND g.status='CONSUMED'
+      JOIN work_items w ON w.work_item_id=b.work_item_id AND w.task_id=t.task_id AND w.agent_id=b.agent_id AND w.function_id=b.function_id
+      JOIN execution_attempts a ON a.attempt_id=b.attempt_id AND a.work_item_id=w.work_item_id AND a.request_id=b.request_id AND a.idempotency_key=b.proposal_version_id AND a.last_sequence=0
+      JOIN outbox o ON o.attempt_id=a.attempt_id AND o.message_id='outbox:'||a.attempt_id AND o.request_id=b.request_id
+        AND o.idempotency_key=b.proposal_version_id AND o.message_type='start' AND o.payload_json=json_object('attempt_id',a.attempt_id) AND o.claim_token IS NULL
+      JOIN resource_leases l ON l.lease_id=b.lease_id AND l.attempt_id=a.attempt_id AND l.resource_key='project:'||b.project_id
+      WHERE b.task_id=? AND b.workspace_id=?
+        AND NOT EXISTS (SELECT 1 FROM work_items other WHERE other.task_id=t.task_id AND other.work_item_id<>w.work_item_id)
+        AND NOT EXISTS (SELECT 1 FROM execution_attempts other WHERE other.work_item_id=w.work_item_id AND other.attempt_id<>a.attempt_id)
+        AND NOT EXISTS (SELECT 1 FROM outbox other WHERE other.attempt_id=a.attempt_id AND other.message_id<>o.message_id)
+        AND NOT EXISTS (SELECT 1 FROM resource_leases other WHERE other.attempt_id=a.attempt_id AND other.lease_id<>l.lease_id)
+        AND NOT EXISTS (SELECT 1 FROM resource_leases other WHERE other.resource_key IN (l.resource_key,'worktree:'||b.project_id)
+          AND other.lease_id<>l.lease_id AND l.state<>'RELEASED' AND (other.state<>'RELEASED' OR other.fencing_token>=l.fencing_token))
+        AND NOT EXISTS (SELECT 1 FROM protected_execution_bindings other WHERE other.proposal_version_id<>b.proposal_version_id AND
+          (other.lease_id=b.lease_id OR other.request_id=b.request_id OR other.attempt_id=b.attempt_id OR other.work_item_id=b.work_item_id OR other.grant_id=b.grant_id))
+        AND NOT EXISTS (SELECT 1 FROM protected_start_receipts r WHERE r.attempt_id=a.attempt_id)
+        AND NOT EXISTS (SELECT 1 FROM codex_start_receipts r WHERE r.attempt_id=a.attempt_id)
+        AND NOT EXISTS (SELECT 1 FROM fixture_attempt_correlations r WHERE r.attempt_id=a.attempt_id)
+        AND NOT EXISTS (SELECT 1 FROM activity_history h WHERE h.attempt_id=a.attempt_id)
+      `).get(taskId, workspace) as { task: string; work: string; attempt: string; outbox: string; lease: string;
+        renewed_at: string; expires_at: string; last_observed_at: string; released_at: string | null } | undefined;
+    if (!row) return null;
+    const states = [row.task,row.work,row.attempt,row.outbox,row.lease].join(',');
+    const terminal = states === 'CANCELLED,CANCELLED,CANCELLED,CANCELLED,RELEASED';
+    if (!terminal && (states !== 'QUEUED,WAITING,DISPATCH_PENDING,PENDING,ACTIVE' || row.released_at !== null)) return null;
+    if (terminal && instant(row.released_at) === null) return null;
+    return { scope, envelope, proof, terminal, lease: { renewed_at: row.renewed_at, expires_at: row.expires_at, last_observed_at: row.last_observed_at, released_at: row.released_at } };
   }
 
   async check(input: EncryptedProposalScope): Promise<'CURRENT'> {
@@ -112,7 +250,7 @@ export class ProtectedProposalAuthority {
     const key = JSON.stringify([scope.workspaceId, scope.projectId, scope.proposalVersionId]);
     const prior = this.pending.get(key);
     if (prior) return prior;
-    const work = sharedPromptGate.run(() => this.confirmAndQueueOnce(scope, true), null).then(result => {
+    const work = sharedPromptGate.run(() => this.#confirmAndQueueOnce(scope, true), null).then(result => {
       if (result === null) throw new Error('PROTECTED_AUTHORITY_UNAVAILABLE');
       return result;
     });
@@ -131,7 +269,7 @@ export class ProtectedProposalAuthority {
     const previous = this.pendingDrafts.get(key);
     if (previous) return previous.drafts === drafts ? previous.work : Promise.reject(new Error('PROTECTED_AUTHORITY_UNAVAILABLE'));
     const work = sharedPromptGate.run(async () => {
-      const result = await this.confirmAndQueueOnce(scope, true, false, false, undefined, { drafts, draftId });
+      const result = await this.#confirmAndQueueOnce(scope, true, false, false, undefined, { drafts, draftId });
       this.#guardedDrafts.set(key, { drafts, attemptId: result.attemptId });
       if (this.#guardedDrafts.size > 8) this.#guardedDrafts.delete(this.#guardedDrafts.keys().next().value!);
       return result;
@@ -148,13 +286,13 @@ export class ProtectedProposalAuthority {
   /** Verify an existing pending Attempt; never prompt, issue or dispatch. */
   verifyQueued(input: EncryptedProposalScope): Promise<{ attemptId: string }> {
     if (arguments.length !== 1 || !validScope(input)) return Promise.reject(new Error('PROTECTED_AUTHORITY_UNAVAILABLE'));
-    return this.confirmAndQueueOnce({ ...input }, false);
+    return this.#confirmAndQueueOnce({ ...input }, false);
   }
 
   /** Claim is an isolated database transition, not permission to launch a worker. */
   async claimQueued(input: EncryptedProposalScope): Promise<{ attemptId: string; claimToken: string }> {
     if (arguments.length !== 1 || !validScope(input)) throw new Error('PROTECTED_AUTHORITY_UNAVAILABLE');
-    const result = await this.confirmAndQueueOnce({ ...input }, false, true);
+    const result = await this.#confirmAndQueueOnce({ ...input }, false, true);
     if (!result.claimToken) throw new Error('PROTECTED_AUTHORITY_UNAVAILABLE');
     return { attemptId: result.attemptId, claimToken: result.claimToken };
   }
@@ -162,7 +300,7 @@ export class ProtectedProposalAuthority {
   /** Fixture-stage snapshot only; no process, worktree or continued authority is attested. */
   async claimQueuedContext(input: EncryptedProposalScope): Promise<ClaimContext> {
     if (arguments.length !== 1 || !validScope(input)) throw new Error('PROTECTED_AUTHORITY_UNAVAILABLE');
-    const result = await this.confirmAndQueueOnce({ ...input }, false, true, true);
+    const result = await this.#confirmAndQueueOnce({ ...input }, false, true, true);
     if (!result.context) throw new Error('PROTECTED_AUTHORITY_UNAVAILABLE');
     return result.context;
   }
@@ -171,7 +309,7 @@ export class ProtectedProposalAuthority {
   async verifyClaimedContext(input: EncryptedProposalScope, claimToken: string): Promise<boolean> {
     if (arguments.length !== 2 || !validScope(input) || typeof claimToken !== 'string' ||
         !/^[a-f0-9-]{36}$/i.test(claimToken)) return false;
-    try { return !!(await this.confirmAndQueueOnce({ ...input }, false, false, false, claimToken)).attemptId; }
+    try { return !!(await this.#confirmAndQueueOnce({ ...input }, false, false, false, claimToken)).attemptId; }
     catch { return false; }
   }
 
@@ -214,7 +352,7 @@ export class ProtectedProposalAuthority {
       if (!snapshot || !captured || snapshot.fields[5] !== 'sha256:' + createHash('sha256').update(captured).digest('hex')
         || !sameTag(await this.tag(scope, snapshot.fields), snapshot.tag)) throw new Error('PROTECTED_RECEIPT_UNAVAILABLE');
       diagnosticPhase = 'RECEIPT_RECHECK';
-      const verified = await this.confirmAndQueueOnce(scope, false, false, false, claimToken);
+      const verified = await this.#confirmAndQueueOnce(scope, false, false, false, claimToken);
       diagnosticPhase = 'RECEIPT_PAYLOAD';
       const proposal = await this.store.readBound(scope, captured);
       const preparedProject = verified.verifiedProject;
@@ -485,8 +623,8 @@ export class ProtectedProposalAuthority {
     finally { plain?.fill(0); aad?.fill(0); codec?.dispose(); }
   }
 
-  private async confirmAndQueueOnce(scope: EncryptedProposalScope, allowCreate: boolean, claim = false, includeContext = false, claimedToken?: string,
-    guard?: { drafts: LocalGoalDraft; draftId: string }): Promise<{ attemptId: string; claimToken?: string; context?: ClaimContext; verifiedProject?: ProjectSnapshot }> {
+  async #confirmAndQueueOnce(scope: EncryptedProposalScope, allowCreate: boolean, claim = false, includeContext = false, claimedToken?: string,
+    guard?: { drafts: LocalGoalDraft; draftId: string; nativeReview?: string }): Promise<{ attemptId: string; claimToken?: string; context?: ClaimContext; verifiedProject?: ProjectSnapshot }> {
     const diagnostics = protectedStartDiagnostics('authority');
     let diagnosticPhase = 'AUTH_PROJECT';
     try {
@@ -524,15 +662,9 @@ export class ProtectedProposalAuthority {
         throw new Error('unavailable');
       }
       diagnosticPhase = 'AUTH_CONTEXT';
-      const executionIdentity = {
-        projectPath: project.canonical_path, projectVersion: project.row_version,
-        agentGeneration: project.agent_row_version, executablePath: project.executable_path,
-        executableVersion: project.observed_version, executableSha256: executable.hash,
-        executableFile: { dev: executable.dev, ino: executable.ino, size: executable.size, modified: executable.modified, changed: executable.changed },
-        registrationUpdated: project.updated_at, baselineCommit: proposal.baselineCommit
-      };
-      const contextDigest = 'sha256:' + createHash('sha256').update(JSON.stringify(executionIdentity)).digest('hex');
-      const review = JSON.stringify({ proposal: proposal.fullReview, executionIdentity });
+      const identity = executionIdentity(project, executable, proposal.baselineCommit);
+      const contextDigest = 'sha256:' + createHash('sha256').update(JSON.stringify(identity)).digest('hex');
+      const review = JSON.stringify({ proposal: proposal.fullReview, executionIdentity: identity });
       if (review.length > 8192 || /[\p{Cc}\p{Cf}]/u.test(review)) throw new Error('unavailable');
       const fingerprint = 'sha256:' + createHash('sha256').update(captured).digest('hex');
       if (this.db.inTransaction) throw new Error('unavailable');
@@ -609,8 +741,8 @@ export class ProtectedProposalAuthority {
           if (updated.changes !== 1) return { unavailable: true } as const;
           const context = includeContext ? Object.freeze({
             attemptId: checked.attemptId, taskId: taskId!, projectId: scope.projectId, claimToken, objective: proposal.objective, baselineCommit: proposal.baselineCommit,
-            projectPath: executionIdentity.projectPath, executablePath: executionIdentity.executablePath,
-            executableVersion: executionIdentity.executableVersion, executableSha256: executionIdentity.executableSha256
+            projectPath: identity.projectPath, executablePath: identity.executablePath,
+            executableVersion: identity.executableVersion, executableSha256: identity.executableSha256
           }) : undefined;
           return { attemptId: checked.attemptId, claimToken, ...(context ? { context } : {}) };
         }).immediate(); } catch (error) {
@@ -623,7 +755,8 @@ export class ProtectedProposalAuthority {
       }
       diagnosticPhase = 'AUTH_CONSENT';
       if (!allowCreate || initial.rolledBack || !this.executable(proposal, new Date(initial.time).toISOString())) throw new Error('unavailable');
-      if (await presentProtectedConsent(review) !== true || await readProjectHeadAsync(project.canonical_path) !== proposal.baselineCommit
+      if ((guard?.nativeReview !== undefined ? guard.nativeReview !== review : await presentProtectedConsent(review) !== true)
+        || await readProjectHeadAsync(project.canonical_path) !== proposal.baselineCommit
         || !isDeepStrictEqual(await fingerprintExecutable(project.executable_path), executable)) throw new Error('unavailable');
       if (this.db.inTransaction) throw new Error('unavailable');
       const now = this.clock();

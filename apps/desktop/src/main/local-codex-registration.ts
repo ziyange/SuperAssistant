@@ -4,12 +4,41 @@ import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { SqliteFoundationRepository } from '@super-assistant/persistence';
 import type { CodexRegistrationProjection } from '../shared/ipc-contract.js';
+import type { CodexCheck } from './codex-discovery-ipc.js';
 import { ensureLocalWorkspace, findLocalWorkspace } from './local-workspace.js';
 import { builtinCodexFunctionDisplay, builtinCodexFunctionId, isBuiltinCodexFunction, provisionBuiltinCodexFunction } from './local-codex-function.js';
 
 export class LocalCodexRegistration {
   // eslint-disable-next-line no-unused-vars -- parameter property stores the authoritative database.
   constructor(private readonly database: Database.Database) {}
+
+  /** Called only with the validated result of the main-owned read-only probe. */
+  saveObservation(path: string, observation: Extract<CodexCheck, { state: 'CHECKED' }>): void {
+    const parsed = Date.parse(observation?.observedAt);
+    if (!observation || observation.state !== 'CHECKED'
+      || !['CONNECTED','AUTH_REQUIRED','VERSION_UNSUPPORTED','UNAVAILABLE'].includes(observation.connection)
+      || !['AVAILABLE','PAUSED','UNAVAILABLE'].includes(observation.availability)
+      || (observation.connection !== 'CONNECTED' && observation.availability === 'AVAILABLE')
+      || !Number.isFinite(parsed) || new Date(parsed).toISOString() !== observation.observedAt) throw Error('Codex observation invalid.');
+    this.database.transaction(() => {
+      this.save(path, observation.version);
+      const workspace = findLocalWorkspace(this.database);
+      if (!workspace || this.database.prepare(`UPDATE agents SET connection=?,availability=?,row_version=row_version+1
+        WHERE workspace_id=? AND connection<>'DISABLED' AND agent_id=(SELECT agent_id FROM local_codex_registrations WHERE workspace_id=?)`)
+        .run(observation.connection, observation.availability, workspace, workspace).changes !== 1) throw Error('Codex observation unavailable.');
+    }).immediate();
+  }
+
+  /** A persisted health observation cannot authorize a new application session. */
+  invalidateObservation(): void {
+    this.database.transaction(() => {
+      const workspace = findLocalWorkspace(this.database);
+      if (!workspace) return;
+      this.database.prepare(`UPDATE agents SET connection='UNAVAILABLE',availability='PAUSED',row_version=row_version+1
+        WHERE workspace_id=? AND connection<>'DISABLED' AND (connection<>'UNAVAILABLE' OR availability<>'PAUSED')
+        AND agent_id=(SELECT agent_id FROM local_codex_registrations WHERE workspace_id=?)`).run(workspace, workspace);
+    }).immediate();
+  }
 
   save(path: string, version: string): void {
     if (typeof path !== 'string' || path.length === 0 || path.length > 32767 || !isAbsolute(path) || typeof version !== 'string' || version.length > 64 || !/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Codex registration invalid.');

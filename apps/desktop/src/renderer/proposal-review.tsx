@@ -27,11 +27,13 @@ function ProjectPrerequisites({ projectId, readContext }: Readonly<{ projectId: 
   return <p role="status">{result ? prerequisiteMessage[result] : 'Checking Project prerequisites…'}</p>;
 }
 
-export function ProposalPreparation({ projects, readContext, createDraft, reviewDraft, loading = false, error }: Readonly<{
+export function ProposalPreparation({ projects, readContext, createDraft, reviewDraft, authorizeDraft, onAuthorized, loading = false, error }: Readonly<{
   projects: readonly Pick<ProjectRendererProjection, 'id' | 'name' | 'status'>[];
   readContext?: ReadProposalContext | undefined;
   createDraft?: ((input: GoalDraftInput) => Promise<IpcResponse>) | undefined;
   reviewDraft?: ((id: string) => Promise<IpcResponse>) | undefined;
+  authorizeDraft?: ((id: string) => Promise<IpcResponse>) | undefined;
+  onAuthorized?: (() => void) | undefined;
   loading?: boolean;
   error?: string | undefined;
 }>) {
@@ -41,8 +43,36 @@ export function ProposalPreparation({ projects, readContext, createDraft, review
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const pending = useRef(false);
+  const generation = useRef(0);
+  const authorizationDraft = useRef<string | undefined>(undefined);
+  const [authorized, setAuthorized] = useState(false);
   const eligible = projects.filter(project => project.status === 'ACTIVE');
   const activeId = eligible.some(project => project.id === selected) ? selected : '';
+  useEffect(() => {
+    generation.current++; authorizationDraft.current = undefined; setNotice(''); setAuthorized(false);
+    return () => { generation.current++; };
+  }, [activeId, objective, criterion]);
+  const authorize = async () => {
+    if (pending.current || authorized || !activeId || !createDraft || !authorizeDraft || !objective.trim() || !criterion.trim()) return;
+    const epoch = generation.current;
+    pending.current = true; setBusy(true); setNotice('请在原生窗口审阅完整权限并决定是否授权。');
+    try {
+      if (!authorizationDraft.current) {
+        const response = await createDraft({ projectId: activeId, objective, criterion });
+        if (epoch !== generation.current) return;
+        if (!('proposalDraft' in response) || response.proposalDraft.status !== 'CREATED') throw Error('unavailable');
+        authorizationDraft.current = response.proposalDraft.draftId;
+      }
+      const result = await authorizeDraft(authorizationDraft.current);
+      if (epoch !== generation.current) return;
+      if ('proposalAuthorization' in result && result.proposalAuthorization.status === 'QUEUED') {
+        setAuthorized(true);
+        setNotice(`已授权排队：Task ${result.proposalAuthorization.taskId}；Attempt ${result.proposalAuthorization.attemptId}。尚未启动，正在等待可信执行边界；可在 Task Center 撤回未启动任务。`);
+        onAuthorized?.();
+      } else setNotice('授权未完成或结果不可用；请到 Task Center 重新读取权威记录，勿重复创建任务。');
+    } catch { if (epoch === generation.current) setNotice('授权结果不可用；请到 Task Center 重新读取权威记录。'); }
+    finally { pending.current = false; if (epoch === generation.current) setBusy(false); }
+  };
   const submit = async () => {
     if (pending.current || !activeId || !createDraft || !reviewDraft || !objective.trim() || !criterion.trim()) return;
     pending.current = true;
@@ -71,12 +101,14 @@ export function ProposalPreparation({ projects, readContext, createDraft, review
           : <p role="alert">Project prerequisites could not be checked.</p>)}
         <label>Goal <textarea disabled={busy} maxLength={1000} value={objective} onChange={event => setObjective(event.target.value)} /></label>
         <label>Acceptance criterion <textarea disabled={busy} maxLength={1000} value={criterion} onChange={event => setCriterion(event.target.value)} /></label>
-        <p>Review only. Proposed scope: file writes; commands, network, external writes and credentials are forbidden. Execution limit: five minutes. Review expires after fifteen minutes.</p>
+        <p>Proposed scope: file writes; commands, network, external writes and credentials are forbidden. Execution limit: five minutes. Review expires after fifteen minutes.</p>
+        <p>原生授权只创建排队任务，实际启动仍须通过可信执行检查。</p>
         <p>Do not enter passwords, tokens or other secrets.</p>
         <button type="button" disabled={busy || !activeId || !objective.trim() || !criterion.trim() || !createDraft || !reviewDraft} onClick={() => void submit()}>Create and review draft</button>
+        <button type="button" disabled={busy || authorized || !activeId || !objective.trim() || !criterion.trim() || !createDraft || !authorizeDraft} onClick={() => void authorize()}>创建并原生授权</button>
         {notice && <p role="status">{notice}</p>}
       </>}
-    <button type="button" disabled>Confirm proposal</button>
+    {!authorizeDraft && <button type="button" disabled>Confirm proposal</button>}
   </section>;
 }
 

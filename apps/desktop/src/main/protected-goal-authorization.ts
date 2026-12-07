@@ -21,11 +21,13 @@ export class ProtectedGoalAuthorization {
     const existing = this.pending.get(draftId);
     if (existing) return existing;
     if (this.pending.size >= 8) return Promise.reject(new Error('GOAL_AUTHORIZATION_UNAVAILABLE'));
-    const work = this.intake.stage(draftId).then(scope => this.authority.confirmDraftAndQueue(scope, this.drafts, draftId))
+    const work = this.authority.authorizeDraft(this.drafts, this.intake, draftId)
       .catch(() => { throw new Error('GOAL_AUTHORIZATION_UNAVAILABLE'); });
     this.pending.set(draftId, work);
     void work.then(() => { if (this.pending.get(draftId) === work) this.pending.delete(draftId); },
       () => { if (this.pending.get(draftId) === work) this.pending.delete(draftId); });
     return work;
   }
+
+  cancelQueued(taskId: string) { return this.authority.cancelQueued(taskId); }
 }

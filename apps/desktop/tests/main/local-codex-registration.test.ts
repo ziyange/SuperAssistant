@@ -6,6 +6,38 @@ import { createFoundationDatabase } from '../../../../packages/persistence/src/s
 import { SqliteFoundationRepository } from '../../../../packages/persistence/src/repositories/foundation-repository.js';
 import { LocalCodexRegistration } from '../../src/main/local-codex-registration.js';
 
+test('checked observation records actual local readiness and restart invalidation never revives a disabled Agent', () => {
+  const root = mkdtempSync(join(tmpdir(), 'sa-checked-registration-')), db = createFoundationDatabase(':memory:');
+  try {
+    const path = join(root, 'synthetic.exe'); writeFileSync(path, 'never executed');
+    const registry = new LocalCodexRegistration(db);
+    registry.saveObservation(path, { state: 'CHECKED', version: '0.121.0', connection: 'CONNECTED', availability: 'AVAILABLE', observedAt: new Date().toISOString() });
+    expect(db.prepare('SELECT connection,availability FROM agents').get()).toEqual({ connection: 'CONNECTED', availability: 'AVAILABLE' });
+    registry.invalidateObservation();
+    expect(db.prepare('SELECT connection,availability FROM agents').get()).toEqual({ connection: 'UNAVAILABLE', availability: 'PAUSED' });
+    registry.saveObservation(path, { state: 'CHECKED', version: '0.121.0', connection: 'AUTH_REQUIRED', availability: 'PAUSED', observedAt: new Date().toISOString() });
+    expect(db.prepare('SELECT connection,availability FROM agents').get()).toEqual({ connection: 'AUTH_REQUIRED', availability: 'PAUSED' });
+    db.exec("UPDATE agents SET connection='DISABLED'");
+    const before = db.serialize();
+    expect(() => registry.saveObservation(path, { state: 'CHECKED', version: '0.121.0', connection: 'CONNECTED', availability: 'AVAILABLE', observedAt: new Date().toISOString() })).toThrow();
+    registry.invalidateObservation();
+    expect(db.serialize().equals(before)).toBe(true);
+  } finally { db.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
+test('checked observation rejects an inconsistent or noncanonical provider result before registering', () => {
+  const root = mkdtempSync(join(tmpdir(), 'sa-checked-reject-')), db = createFoundationDatabase(':memory:');
+  try {
+    const path = join(root, 'synthetic.exe'); writeFileSync(path, 'never executed');
+    const registry = new LocalCodexRegistration(db), before = db.serialize();
+    for (const input of [{ state: 'CHECKED', version: '0.121.0', connection: 'AUTH_REQUIRED', availability: 'AVAILABLE', observedAt: new Date().toISOString() },
+      { state: 'CHECKED', version: '0.121.0', connection: 'CONNECTED', availability: 'AVAILABLE', observedAt: '2026-08-01' }]) {
+      expect(() => registry.saveObservation(path, input as never)).toThrow();
+      expect(db.serialize().equals(before)).toBe(true);
+    }
+  } finally { db.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
 test('Codex registration keeps one stable non-live Agent and a path-free projection across restart', async () => {
   const module = await import('../../src/main/local-codex-registration.js').catch(() => ({}));
   const Constructor = Reflect.get(module, 'LocalCodexRegistration');

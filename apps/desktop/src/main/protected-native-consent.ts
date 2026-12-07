@@ -36,6 +36,15 @@ export async function presentProtectedConsent(review: string): Promise<boolean> 
 
 /** Native request only; confirmation does not prove interruption or termination. */
 export async function presentProtectedCancellation(review: string, taskId: string): Promise<boolean> {
+  return presentCancellation(review, taskId, false);
+}
+
+/** Withdrawing an unclaimed queue is distinct from asking an owned running process to stop. */
+export async function presentProtectedQueuedCancellation(review: string, taskId: string): Promise<boolean> {
+  return presentCancellation(review, taskId, true);
+}
+
+async function presentCancellation(review: string, taskId: string, queued: boolean): Promise<boolean> {
   if (typeof review !== 'string' || review.length < 1 || review.length > 8192
     || typeof taskId !== 'string' || !/^[a-z0-9_-]{1,128}$/i.test(taskId)) return false;
   const parent = BrowserWindow.getFocusedWindow();
@@ -47,9 +56,10 @@ export async function presentProtectedCancellation(review: string, taskId: strin
     }), 'Proposal');
     if (!acknowledged || parent.isDestroyed() || parent.webContents.getURL() !== rendererUrl) return false;
     const answer = await dialog.showMessageBox(parent, {
-      type: 'question', message: 'Cancel this running task?',
-      detail: `Task: ${taskId}\nThe request does not confirm that execution or its process tree has stopped.`,
-      buttons: ['Request cancellation', 'Keep running'], defaultId: 1, cancelId: 1, noLink: true
+      type: 'question', message: queued ? '撤回尚未启动的授权任务？' : 'Cancel this running task?',
+      detail: queued ? `Task: ${taskId}\n只有原启动消息从未被领取，且原授权、绑定和资源校验仍一致时，才取消任务并释放资源。`
+        : `Task: ${taskId}\nThe request does not confirm that execution or its process tree has stopped.`,
+      buttons: queued ? ['撤回未启动任务', '保留任务'] : ['Request cancellation', 'Keep running'], defaultId: 1, cancelId: 1, noLink: true
     });
     return answer.response === 0 && !parent.isDestroyed() && parent.webContents.getURL() === rendererUrl;
   } catch { return false; }

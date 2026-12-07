@@ -24,6 +24,7 @@ const api: SuperAssistantDesktopApi = {
   getProposalContext: projectId => ipcRenderer.invoke('proposal:context', { projectId }),
   createProposalDraft: input => ipcRenderer.invoke('proposal:draft', input),
   reviewProposal: draftId => ipcRenderer.invoke('proposal:review', { draftId }),
+  authorizeProposal: draftId => ipcRenderer.invoke('proposal:authorize', { draftId }),
   getTask: (taskId) => ipcRenderer.invoke('task:get', { taskId }),
   listTasks: (afterTaskId) => ipcRenderer.invoke('task:list', afterTaskId === undefined ? {} : { afterTaskId }),
   cancelQueuedTask: (taskId) => ipcRenderer.invoke('task:cancel-queued', { taskId }),

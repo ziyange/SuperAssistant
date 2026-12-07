@@ -176,3 +176,22 @@ pinned Function, immutable Proposal, consumed Grant, Project snapshot/baseline,
 Lease fence, capability binding, target rule, plugin digest, and budget. A
 changed policy fact requires a new Attempt; it cannot alter a running Adapter
 process.
+
+## TASK-887 desktop authorization boundary
+
+Desktop `proposal:authorize` accepts exactly `{ draftId }` for a live main-owned
+goal draft. It returns `proposalAuthorization` with `status: QUEUED` and the
+original `taskId` / `attemptId`, or sanitized `UNAVAILABLE`. Renderer-supplied
+approval, scope, Grant, command, process identity or termination evidence is
+rejected. Native full review and explicit consent precede encrypted staging;
+the original authority transaction rechecks all live facts before creating the
+unique queue. This IPC does not invoke SAI start or establish trusted execution.
+
+Desktop `task:cancel-queued` retains the Legacy path and adds an authenticated
+Protected path only for an original, never-claimed start with no receipt or
+activity. Native confirmation and a final immediate transaction protect the
+original MAC-bound identity, queue state and Lease fence. It atomically cancels
+that unstarted queue and releases its original Lease; a claimed, running or
+uncertain Attempt remains ineligible. The existing conservative Protected
+terminal metadata projection is preserved. No new running-terminal or release
+proof may be supplied by the renderer or inferred from an App Server status.

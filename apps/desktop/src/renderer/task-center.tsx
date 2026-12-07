@@ -54,25 +54,27 @@ export function TaskCenter({ decisionReview, tasks, onQueuedCancelled, cancelQue
   }
   async function cancelQueued(taskId: string) {
     if (!cancel || pending) return;
+    const epoch = cancellationEpoch.current;
     setPending(taskId);
     setNotice('');
     try {
       const result = await cancel(taskId);
+      if (epoch !== cancellationEpoch.current) return;
       if ('queuedCancellation' in result && result.queuedCancellation === 'CANCELLED') {
-        onQueuedCancelled?.(taskId);
+        if (!tasks.find(task => task.taskId === taskId)?.protectedMetadataOnly) onQueuedCancelled?.(taskId);
         setNotice('Queued task cancelled.');
       } else if (!('queuedCancellation' in result) || result.queuedCancellation !== 'DISMISSED') {
         setNotice('Task not cancelled. Its queue state could not be verified.');
       }
     } catch {
-      setNotice('Task not cancelled. Its queue state could not be verified.');
-    } finally { setPending(null); }
+      if (epoch === cancellationEpoch.current) setNotice('Task not cancelled. Its queue state could not be verified.');
+    } finally { if (epoch === cancellationEpoch.current) { setPending(null); onReload?.(); } }
   }
   return <section aria-label="Task Center"><h2>Task Center</h2><p aria-live="polite">已显示 {tasks.length} / {total??tasks.length} 个任务</p>{onReload&&<button type="button" onClick={onReload}>重新读取任务目录</button>}{pageError&&<p role="alert">{pageError}</p>}{notice && <p role="status">{notice}</p>}{tasks.length === 0
     ? <p>No Tasks yet.</p>
     : tasks.map(task => <article key={task.taskId}><p><DisplayTimestamp value={task.updatedAt}/></p>{task.protectedMetadataOnly && <><p>仅显示受保护任务的只读元数据；目标未读取，运行权限、终止与验收尚未验证。</p><p>记录状态：{task.recordedAttemptState}</p></>}<TaskDetail decisionReview={decisionReview} task={task} progress={task.activitiesLoaded===false?<TaskProgressReader key={task.taskId+':'+revision} taskId={task.taskId} readTask={readTask}/>:undefined} artifacts={<TaskArtifactsReader key={task.taskId} taskId={task.taskId} readArtifacts={readArtifacts} />} /><TaskHistoryReader key={task.taskId} taskId={task.taskId} readHistory={readHistory} /><TaskAcceptanceReader taskId={task.taskId} readAcceptance={readAcceptance} />
         {!task.protectedMetadataOnly && ['UNKNOWN', 'RECONCILING', 'RUNNING / RECONCILING'].includes(task.state) && <p role="status">运行结果待对账；终止与资源释放尚未确认。</p>}
         {!task.protectedMetadataOnly && ['RUNNING', 'WAITING_USER', 'WAITING_INPUT'].includes(task.state) && cancelRunningTask && <button type="button" disabled={pending !== null} onClick={() => void cancelRunning(task.taskId)}>请求停止运行</button>}
-        {!task.protectedMetadataOnly && task.state === 'QUEUED' && cancel && <button type="button" disabled={pending !== null} onClick={() => void cancelQueued(task.taskId)}>Cancel queued task</button>}
+        {((!task.protectedMetadataOnly && task.state === 'QUEUED') || (task.protectedMetadataOnly && task.recordedAttemptState === 'DISPATCH_PENDING')) && cancel && <button type="button" disabled={pending !== null} onClick={() => void cancelQueued(task.taskId)}>Cancel queued task</button>}
       </article>)}{total!==undefined&&onLoadMore&&<button type="button" disabled={!hasMore||loadingMore} onClick={onLoadMore}>{loadingMore?'正在加载任务…':!hasMore?'已加载全部任务':pageError?'重试加载更多':'加载更多任务'}</button>}</section>;
 }

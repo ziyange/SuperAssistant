@@ -51,6 +51,10 @@ export function validateRequest(value: unknown): IpcRequest {
     && /^[a-z0-9_-]{1,128}$/i.test(value.payload.draftId)) {
     return { channel: 'proposal:review', payload: { draftId: value.payload.draftId } };
   }
+  if (value.channel === 'proposal:authorize' && hasOnlyKeys(value.payload, ['draftId']) && typeof value.payload.draftId === 'string'
+    && /^goal-[a-z0-9-]{1,100}$/i.test(value.payload.draftId)) {
+    return { channel: 'proposal:authorize', payload: { draftId: value.payload.draftId } };
+  }
   if (value.channel === 'proposal:draft' && hasOnlyKeys(value.payload, ['projectId', 'objective', 'criterion'])
     && typeof value.payload.projectId === 'string' && /^[a-z0-9_-]{1,128}$/i.test(value.payload.projectId)
     && validGoalText(value.payload.objective) && validGoalText(value.payload.criterion)) {

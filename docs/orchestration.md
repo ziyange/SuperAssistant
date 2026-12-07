@@ -457,3 +457,9 @@ Lease, redispatch, or prove process-tree death. This is not wired to IPC.
 ## TASK-886：原会话问题的授权连续性
 
 首个App Server问题的capture与后续review／deliver共享原authority否决：必须仍为connect登记的原对象，且原Task／WorkItem／Request／Grant／Lease／fence身份摘要一致。启动回执成功之后、问题到达之前换到另一个合法Consumed Grant或重新取得同资源的新Lease，不能建立新Decision／请求绑定／resume。原正常身份及实际续期窗口改变仍可原生答复一次；原事务、持久Outbox、失败隔离和UNKNOWN不重派规则保持，源索引不是授权缓存。
+
+## TASK-887：正式授权队列与确定未启动撤回
+
+正式桌面proposal:authorize从main-owned LocalGoalDraft取得完整Proposal及实时执行身份；原生同意之前无加密stage、密钥预留、Grant或任务写入。确认后再次读活草稿，并由既有Authority重建完整审阅及验证原资格，消费一个Grant、创建同一个不可变Attempt、Lease及PENDING启动消息；并发同草稿只执行一次。此队列没有生产启动消费者；确认不是运行或可信安装证明。
+
+task:cancel-queued按main派生来源选择原Legacy路径或Protected认证路径。Protected仅对确定从未领取的原消息，完整MAC／血缘及无启动证据快照在原生等待之后仍相同时，原子写CANCELLED及原Lease RELEASED。重复撤回读取同一已取消身份；领取、回执、活动、身份或fence变化均拒绝。不会把任何运行状态经此路径收尾，运行中停止仍UNKNOWN并保留Lease，可信终态／每Attempt效果边界仍未完成。

@@ -87,3 +87,51 @@ test('blocks confirmation when preflight is stale', () => {
   expect(screen.getByRole('button', { name: 'Confirm proposal' })).toBeDisabled();
   expect(screen.getByText('Preflight must be refreshed')).toBeInTheDocument();
 });
+
+test('formal authorization uses a new draft and shows queue identity without claiming execution', async () => {
+  const calls: unknown[] = [];
+  render(<ProposalPreparation projects={[{ id: 'p', name: 'Project', status: 'ACTIVE' }]}
+    createDraft={async input => { calls.push(input); return { proposalDraft: { status: 'CREATED', draftId: 'goal-original' } }; }}
+    authorizeDraft={async id => { calls.push(id); return { proposalAuthorization: { status: 'QUEUED', taskId: 'task-original', attemptId: 'attempt-original' } }; }} />);
+  fireEvent.change(screen.getByRole('combobox', { name: 'Project for proposal' }), { target: { value: 'p' } });
+  fireEvent.change(screen.getByLabelText('Goal'), { target: { value: 'Original goal' } });
+  fireEvent.change(screen.getByLabelText('Acceptance criterion'), { target: { value: 'Original evidence' } });
+  fireEvent.click(screen.getByRole('button', { name: '创建并原生授权' }));
+  expect(await screen.findByText(/已授权排队.*task-original.*attempt-original/)).toBeInTheDocument();
+  expect(calls).toEqual([{ projectId: 'p', objective: 'Original goal', criterion: 'Original evidence' }, 'goal-original']);
+  expect(screen.getByText(/尚未启动/)).toBeInTheDocument();
+});
+
+test('formal authorization suppresses duplicate clicks and ignores a reply after unmount', async () => {
+  let answer: ((result: IpcResponse) => void) | undefined;
+  let confirmations = 0;
+  const view = render(<ProposalPreparation projects={[{ id: 'p', name: 'Project', status: 'ACTIVE' }]}
+    createDraft={async () => ({ proposalDraft: { status: 'CREATED', draftId: 'goal-original' } })}
+    authorizeDraft={() => { confirmations++; return new Promise(resolve => { answer = resolve; }); }} />);
+  fireEvent.change(screen.getByRole('combobox', { name: 'Project for proposal' }), { target: { value: 'p' } });
+  fireEvent.change(screen.getByLabelText('Goal'), { target: { value: 'Original goal' } });
+  fireEvent.change(screen.getByLabelText('Acceptance criterion'), { target: { value: 'Original evidence' } });
+  const button = screen.getByRole('button', { name: '创建并原生授权' });
+  await act(async () => { fireEvent.click(button); fireEvent.click(button); });
+  expect(confirmations).toBe(1);
+  expect(button).toBeDisabled();
+  view.unmount();
+  await act(async () => answer?.({ proposalAuthorization: { status: 'QUEUED', taskId: 'task-original', attemptId: 'attempt-original' } }));
+  expect(screen.queryByText(/已授权排队/)).not.toBeInTheDocument();
+});
+
+test('formal authorization notifies the directory once and reuses a dismissed original draft', async () => {
+  let drafts = 0, authorized = 0, calls = 0;
+  render(<ProposalPreparation projects={[{ id: 'p', name: 'Project', status: 'ACTIVE' }]}
+    createDraft={async () => { drafts++; return { proposalDraft: { status: 'CREATED', draftId: 'goal-original' } }; }}
+    onAuthorized={() => { authorized++; }}
+    authorizeDraft={async () => ++calls === 1 ? { proposalAuthorization: { status: 'UNAVAILABLE' } } : { proposalAuthorization: { status: 'QUEUED', taskId: 'original', attemptId: 'original-attempt' } }} />);
+  fireEvent.change(screen.getByRole('combobox', { name: 'Project for proposal' }), { target: { value: 'p' } });
+  fireEvent.change(screen.getByLabelText('Goal'), { target: { value: 'Original goal' } });
+  fireEvent.change(screen.getByLabelText('Acceptance criterion'), { target: { value: 'Original evidence' } });
+  fireEvent.click(screen.getByRole('button', { name: '创建并原生授权' }));
+  await screen.findByText(/授权未完成或结果不可用/);
+  fireEvent.click(screen.getByRole('button', { name: '创建并原生授权' }));
+  await screen.findByText(/已授权排队/);
+  expect(drafts).toBe(1); expect(calls).toBe(2); expect(authorized).toBe(1);
+});
