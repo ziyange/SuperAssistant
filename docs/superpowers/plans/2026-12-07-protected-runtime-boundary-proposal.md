@@ -163,6 +163,18 @@ finally独立证据为TERMINATED、4个已记录PID全部退出、profileCleaned
 
 本节仅为具体待批修订，没有生产代码／能力变更或新增测试预算。批准前继续保留当前零能力源码及原断言，TASK-871／872／881／882全部原失败／BLOCKED／MAX3保持。正式授权执行、可信安装bootstrap、Broker及终态事务仍沿已批准架构后续单元，不由此提案跳过。
 
+### 第2轮实际停止与剩余有界方案
+
+第2轮已批准并完成实现、一次独立审查和集中修正。目标45/45零skip；候选bd9747cff2d13a105887396f92e5b7cf29147f6f固定14路径，既有干净验证副本执行唯一一次完整门禁。生产build、原生只读预检、1万任务／200ms预算、全lint及全部workspace typecheck通过；完整unit在decision-resume.test.ts的“directed resume claim cannot consume a pending start or another Decision”超过5000ms后立即停止。该例报告8981.77ms，原Task887记录3467.09ms。实际22文件执行了断言，801通过、1失败；当前文件15项及195个后续空容器未执行，不能采用JSON的“216 passed suites”误报完整结果，更不能以未运行2032项目标作为通过。源码575输入不变，clone干净。contract、后续覆盖扫描、真实Electron／浏览器、包装／原生、顺序治理及实际CI未运行；没有push／main合并。
+
+停止后只读分析表明：回调是同步SQLite／断言路径，不启动ACK进程或调用新LPAC模块；Vitest在同步回调正常返回后检查总时间而报此错。两次完整SQLite Buffer的toEqual进入通用迭代及Object.entries展开，存在已确认的额外分配／比较开销。仓库project-change-ipc已经使用node:assert deepStrictEqual，首／中／末字节及变长／变短的五个完整快照反例本次unit通过；Node本机源码对同类型typed array使用长度检查及原生byte compare。当前没有分段计时，不宣称这些比较占满8982ms或是唯一耗时来源，也不把该观察解释为旧ACK／WAL修复。原文件、原5000ms及失败证据保留，未追加测试。
+
+**第3轮提案（未批准，不实施）：** MAX3不变，允许清单仅14→15，唯一新增apps/desktop/tests/main/decision-resume.test.ts。只对该同步用例引入既有node:assert deepStrictEqual，将两次完整Buffer深比较切换为同类型、同长度、逐字节严格断言；所有其他断言、数据库身份／事务逻辑、外键、5000ms及生产代码均不改，不修改Buffer／loader实现、不导入旧fixture补丁。精确候选补丁保存在.superpowers/task888-evidence/proposed-r3-snapshot-comparison.patch，尚未应用。此项修复已证实的比较开销机制，不预先断言本轮整体验证必然成功。
+
+决定：用户随后明确“批准”第3轮最后一次有界修复，上段保存批准前原文。现行第3轮／MAX3，15路径已在原TASK-888精确修订；一次定向原失败及既有五种快照控制，必要静态检查，成功后一次完整本地及同SHA实际CI，任意失败即停。原两轮及全部旧失败／BLOCKED／MAX3不变，不新开Task或增加轮次；不再重跑原代码制造RED，沿用第2轮真实超时及原DEV-886比较成本证据。
+
+若明确批准，仅一次定向验证该用例及既有五种完整快照变异控制，配合必要静态检查；任意失败即停。目标通过后再一次完整本地门禁及实际同SHA CI，任意失败即停；这是本Task最后一轮，不追加轮次或新Task绕过。不得降低字节比较覆盖、改时限、加skip或重跑原代码刷绿。全部旧失败／BLOCKED／MAX3及当前第2轮完整失败保持，正式Broker／终态Lease及main条件仍须另行满足。
+
 ## 依据
 
 - [当前安全边界](../../security.md)：TASK-824／826／827／843／887 的限制。

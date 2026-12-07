@@ -1,5 +1,6 @@
 /* global URL */
 import { spawn } from 'node:child_process';
+import { deepStrictEqual } from 'node:assert';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -55,8 +56,8 @@ test('directed resume claim cannot consume a pending start or another Decision',
   // eslint-disable-next-line no-unused-vars -- parameter names describe the directed claim API.
   const claim = Reflect.get(outbox, 'claimResume') as undefined | ((decision: string, attempt: string) => unknown);
   expect(typeof claim).toBe('function');
-  const before = db.serialize(); expect(claim!.call(outbox, 'foreign', 'original')).toBeNull(); expect(db.serialize()).toEqual(before);
-  expect(claim!.call(outbox, 'decision', 'foreign')).toBeNull(); expect(db.serialize()).toEqual(before);
+  const before = db.serialize(); expect(claim!.call(outbox, 'foreign', 'original')).toBeNull(); deepStrictEqual(db.serialize(), before, 'SQLite snapshot changed');
+  expect(claim!.call(outbox, 'decision', 'foreign')).toBeNull(); deepStrictEqual(db.serialize(), before, 'SQLite snapshot changed');
   expect(claim!.call(outbox, 'decision', 'original')).toMatchObject({ messageId: 'resume:decision', attemptId: 'original', kind: 'resume' });
   expect(claim!.call(outbox, 'decision', 'original')).toBeNull();
   expect(db.prepare("SELECT state FROM outbox WHERE message_type='start'").pluck().get()).toBe('ACKNOWLEDGED');

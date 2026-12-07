@@ -5,6 +5,7 @@ APPROVED
 PHASE: PHASE-007
 MAX_ITERATIONS: 3
 user_confirmed: true
+用户随后明确批准第3轮最后一次有界修复：MAX3不变，允许清单14→15，唯一新增decision-resume.test.ts，仅将原同步用例两次完整SQLite Buffer比较切换为仓库既有node:assert deepStrictEqual；保留类型／长度／全部字节、5000ms及其他断言。先一次定向验证该用例与既有五种快照变异控制，必要静态检查通过后一次完整本地门禁及实际同SHA CI；任意失败即停，不追加轮次／测试预算。当前第3轮／MAX3，第2轮失败及全部旧失败／BLOCKED／MAX3保持。下段保存第2轮批准时基线。
 用户2026-12-07明确批准运行架构、自有临时隔离身份及新建测试目录必要权限，并随后明确批准原14路径的第2轮兼容性修订。基线401af2b027ab411058f512e27c26b00f579c4590，主目录codex/phase-007-confined-runtime，当前第2轮／MAX3。原第1轮失败及两项一次采集保留。此独立原生边界单元不重开TASK-871／872／881／882，原失败、BLOCKED、轮次及全部MAX3不变，不增加原ACK采证预算。
 
 ## Requirement IDs
@@ -36,6 +37,7 @@ REQ-021, REQ-025, REQ-037, REQ-094, REQ-095, REQ-099
 - docs/decisions/ADR-009-development-records.md
 
 ## Allowed Files
+- apps/desktop/tests/main/decision-resume.test.ts
 - apps/desktop/native/process-owner-addon.cc
 - apps/desktop/native/binding.gyp
 - apps/desktop/native/confined-runtime-probe.cc
@@ -69,6 +71,7 @@ main-only native.startConfined(executable,newRoot,attemptIdentity)只创建全�
 内联TDD，先有效RED再实现；复用原Owner／Job及有界IO，不更改旧fixture。profile随机唯一，碰撞拒绝复用；只对新建自有测试根授予LPAC SID必要访问，挂起创建后检查真实Token、低完整性、精确registryRead能力及Job归属，再恢复主线程。System32/conhost.exe只读认证／固定，不改系统Owner／DACL／信任或防火墙；Catalog须校验真实成员且所有trust／close／链策略结果明确成功，禁用测试根及忽略撤销回退。完整Job成员均验证原Token与原／严格OS镜像身份，原固定数量判断经本次明确授权改为完整身份判断，不能直接2→4。无网络能力的直接访问限制不是网络工具被全局禁用，后续合法效果由Broker承接。本项不实现该Broker或声称全部工具正向完成。原生应用安装检查只读系统信任且失败关闭；签名清单还需完整文件身份／内容和加载闭包，不把WinVerifyTrust独立当全部证明。第2轮一次独立只读安全审查及一次集中修正。目标全绿后一次完整本地门禁及实际同SHA CI，失败即停，不重复刷绿，不重置MAX3。
 
 ## Test Requirements
+第3轮仅一次定向运行directed resume claim原失败用例及project-change-ipc中既有首／中／末字节、缩短／增长五种快照控制；筛选未运行项如实计数，不计完整测试通过。使用已保存的第2轮真实超时及既有比较成本证据，不重跑原代码制造RED。目标及必要静态检查通过后只执行一次完整本地门禁及同SHA实际CI，任意失败即停。生产实现、原Buffer／loader、数据库及其他测试不改；原5000ms、断言强度和skip保持。
 真实OS正反控制：自有scratch可写、原始私有目录／相邻文件不可写，直接网络和COM调用受限；继承的自有后代仍同LPAC／Job，自有整树停止后无关自有进程保持。原实例／错误Attempt／伪造或旧Owner拒绝，启动前各固定故障不恢复子线程，清理故障不假报profile已删除。安装验证覆盖独立签名清单、真实PE签名检查、内容变化、遗漏、非规范／重解析路径和错误传播；不提供产品可信签名安装材料的正向验收。完整build／lint／typecheck、非零Adapter扫描、unit／contract、真实Electron／浏览器及适用安全／包装／治理／实际CI仍按现行门禁；零扫描、额外skip不能通过。
 
 第2轮保留原网络初始化／10013、文件／COM负向、显式Child、全树停止及无关进程正例；将本项固定总数断言修订为完整PID覆盖、两个预期工作负载及全部额外成员的严格OS身份。新增零／错能力、错路径／内容、Catalog／链／根／关闭失败、未知额外镜像及清理不确定反例；不改探针为GUI／detached，不调整时限、门限或增加skip。测试故障注入只覆盖错误，不替代真实OS正例。
@@ -77,7 +80,7 @@ main-only native.startConfined(executable,newRoot,attemptIdentity)只创建全�
 真实OS控制证明本项隔离原语、实例连续性和保守清理；原接口回归保持。安装验证拒绝未认证或不完整运行闭包，真实生产签名安装材料缺失如实标为未验收。本项成果不能作为正式启动／终态／Lease释放或main合并的充分条件；原阻断保持。
 
 ## Done Definition
-14精确路径内实现、一次独立审查、适用完整本地及顺序治理／实际同SHA CI，证据回写同一DEV-888。安装正向生产证据及后续效果／终态门禁缺失时保留阻断，不假报闭环完成。
+现行15精确路径内实现；第2轮一次独立审查与集中修正证据保留，第3轮只修已批准的两次快照比较；适用完整本地及顺序治理／实际同SHA CI，证据回写同一DEV-888。安装正向生产证据及后续效果／终态门禁缺失时保留阻断，不假报闭环完成。
 
 ## Risks
 LPAC兼容性、默认系统资源能力、外部broker及句柄继承须实测；仅进程树归属不足以证明围控。当前unsigned构建不能自举成可信安装，受信main／安装配置是外部前提。测试签名材料不进入生产配置，profile清理失败保留自有资源并报告。
@@ -95,7 +98,10 @@ LPAC兼容性、默认系统资源能力、外部broker及句柄继承须实测�
 新profile与目录归属／碰撞、Token及Job检查在Resume前、全部句柄及副作用收束、外部broker路径、伪造native capsule、源镜像／清单TOCTOU、错误清理不删除既有资源、安装bootstrap限制，旧阻断及MAX3不被绕过。
 
 ## Current Gate
-BLOCKED — 当前已批准第2轮／MAX3。初次完整目标44/44、零skip；一次独立只读审查0 Critical／2 Important／1 Minor，3项定向有效RED后完成唯一集中修正，最终完整目标45/45、零skip。无效pin句柄不再永久占槽，真实未关闭catalog上下文由同一retainedOwner持有，原生容量在成功重试前保持，成功后归还；工程旧事实明确标注历史。完整生产build及全应用／顺序治理门禁尚未运行，实际CI为planned；此前失败及所有旧BLOCKED／MAX3保留，尚未验收。仅在本轮一次完整门禁及同SHA实际CI通过后评估本项独立成果，不因此认定正式启动／终态Lease或main条件已全部满足。
+BLOCKED — 用户已批准第3轮／MAX3最后一次有界修复，15路径范围现生效；一次定向6/6通过（原失败340.25ms，五种完整快照变异控制均拒绝），42项明确筛选未运行；目标lint及Desktop typecheck通过，最终完整门禁／实际CI尚未运行。仅获准修复下述比较开销，不宣称它是第2轮全部耗时唯一来源。所有原失败／BLOCKED／MAX3保持。
+
+第2轮历史：
+BLOCKED — 第2轮／MAX3已按唯一完整门禁失败停止。实现、一次审查及集中修正后的目标45/45零skip，固定候选bd9747cff2d13a105887396f92e5b7cf29147f6f（14路径）。生产build、原生预检、1万任务预算、全lint及所有workspace typecheck通过；完整unit的decision-resume.test.ts原同步directed resume claim用例8981.77ms超过原5000ms，801通过／1失败后bail。实际仅22文件执行断言，15个当前文件用例及195后续空文件容器未执行，不能报完整unit通过。后续contract、Electron／浏览器、包装／原生、顺序治理及实际CI未运行，未push或合并main；575应用输入不变，所有原资料及旧BLOCKED／MAX3保全。停止后只读分析已记录原计划；第3轮15路径的等价完整字节严格比较修订仅为待批提案，未改允许清单、未应用补丁、未再测试或重置轮次。
 
 第1轮历史 BLOCKED — 当时第1轮／MAX3。一次独立只读审查为0 Critical／4 Important／1 Minor，按原范围集中修正；回调类型、root／scratch目录custody、镜像同长篡改及启动失败清理责任反例均已验证。安装验证15/15；集中修正及新夹具错误保全后，两个文件共34项中33项通过、1项已知失败明确筛选未重跑，不能报告目标全绿。新夹具finally覆盖错误导致lint的11处失败保留，改为保留原错误及清理错误的集中收尾后lint及受影响验证通过；全部workspace typecheck及Desktop复查通过，Codex16源／17测试、DSH9源／12测试均非零。原生与main构建通过，不等于生产build、完整unit／contract、Electron／浏览器、包装、顺序治理或实际CI；这些当时未运行。
 
