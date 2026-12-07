@@ -1,4 +1,5 @@
 import {Buffer} from 'node:buffer';
+import * as directoryModule from '../../src/main/local-workspace.js';
 import {deepStrictEqual} from 'node:assert';
 import {expect,test,vi} from 'vitest';
 import {createFoundationDatabase} from '@super-assistant/persistence';
@@ -68,10 +69,12 @@ test('shared production metadata query uses persistent covering indexes without 
  const f=fixture(),before=f.db.serialize(),prepare=vi.spyOn(f.db,'prepare'),exec=vi.spyOn(f.db,'exec');
  try{
   expect(new LocalTaskCatalog(f.db).page().total).toBe(1);
-  expect(f.reader.read('task').activity).toHaveLength(1);
-  const sql=prepare.mock.calls.map(args=>String(args[0])).find(value=>value.includes('FROM tasks t LEFT JOIN proposal_authority_refs r'));
+  const queries=prepare.mock.calls.map(args=>String(args[0])).filter(value=>value.includes('AS valid')&&value.includes('AS identity_flags'));
+  expect(queries).toHaveLength(1);const sql=queries[0];
   expect(sql).toBeTruthy();
-  const plan=f.db.prepare('EXPLAIN QUERY PLAN '+sql).all(...(sql!.includes('$workspace')?[{workspace:'local'}]:['local'])) as {detail:string}[];
+  expect(sql).toContain('t.workspace_id=$workspace');expect(sql).not.toContain('$taskId');expect(sql).not.toMatch(/\b(LIMIT|OFFSET)\b/i);
+  expect(f.reader.read('task').activity).toHaveLength(1);
+  const plan=f.db.prepare('EXPLAIN QUERY PLAN '+sql).all({workspace:'local'}) as {detail:string}[];
   const details=plan.map(row=>row.detail).join('\n');
   expect(details).toContain('COVERING INDEX work_items_task_identity');
   expect(details).toContain('COVERING INDEX execution_attempts_work_identity');
@@ -322,3 +325,112 @@ function originalMetadata(database: Database.Database, workspace: string,
   }
   return protectedStates;
 }
+
+const directoryCases=['legacy','protected','extra-legacy-work','absent-attempt','unknown-state','foreign-producer',
+ 'missing-registry','reserved-grant','reserved-work','reserved-attempt','null-work','blob-producer','blob-legacy-work','protected-extra-attempt'] as const;
+test.each(directoryCases)('combined directory preserves split-read and frozen metadata rules: %s',kind=>{
+ const f=fixture(kind==='protected'||kind==='protected-extra-attempt');
+ const faultView=(table:string,changes:Record<string,string>,extra=false)=>{
+  const original='snapshot_original_'+table;
+  f.db.exec('ALTER TABLE '+table+' RENAME TO '+original);
+  const columns=f.db.pragma('table_info('+original+')') as {name:string}[];
+  const expression=columns.map(row=>(changes[row.name]??row.name)+' AS '+row.name).join(',');
+  f.db.exec('CREATE VIEW '+table+' AS '+(extra?'SELECT * FROM '+original+' UNION ALL ':'')+'SELECT '+expression+' FROM '+original);
+ };
+ try {
+  if(kind==='extra-legacy-work'){
+   f.db.prepare('INSERT INTO work_items VALUES(?,?,?,?,?)').run('extra-work','task','local','local','WAITING');
+   f.db.prepare('INSERT INTO execution_attempts VALUES(?,?,?,?,?,?,?)').run('extra-attempt','extra-work','extra-request','extra-key','UNKNOWN',2,at);
+  }
+  if(kind==='absent-attempt')faultView('execution_attempts',{work_item_id:'NULL'});
+  if(kind==='unknown-state')faultView('execution_attempts',{state:"'UNKNOWN_TO_PLATFORM'"});
+  if(kind==='foreign-producer')f.db.exec("UPDATE work_items SET agent_id='foreign',function_id='foreign' WHERE task_id='task'");
+  if(kind==='missing-registry')f.db.exec('ALTER TABLE proposal_authority_refs RENAME TO snapshot_unavailable_registry');
+  if(kind==='reserved-grant')f.reserve('grant');if(kind==='reserved-work')f.reserve('work');if(kind==='reserved-attempt')f.reserve('attempt');
+  if(kind==='null-work')faultView('work_items',{work_item_id:'NULL'});
+  if(kind==='blob-producer'){
+   faultView('work_items',{agent_id:"CAST('local' AS BLOB)"});faultView('agents',{agent_id:"CAST('local' AS BLOB)"});
+   faultView('functions',{agent_id:"CAST('local' AS BLOB)"});
+  }
+  if(kind==='blob-legacy-work'){
+   faultView('work_items',{work_item_id:"CAST('work' AS BLOB)"});
+   faultView('execution_attempts',{work_item_id:"CAST('work' AS BLOB)"});
+  }
+  if(kind==='protected-extra-attempt')faultView('execution_attempts',{attempt_id:"'extra-attempt'",request_id:"'extra-request'",idempotency_key:"'extra-key'"},true);
+  const before=f.db.serialize(),Type=Reflect.get(directoryModule,'readLocalTaskDirectory');expect(typeof Type).toBe('function');
+  const normalize=(authorities:ReturnType<typeof readLocalTaskAuthorities>,states:Map<string,string>)=>({authorities,states});
+  const outcome=(read:()=>ReturnType<typeof normalize>)=>{try{return{accepted:true,value:read()};}catch{return{accepted:false};}};
+  const expected=f.db.transaction(()=>outcome(()=>{
+   const authorities=readLocalTaskAuthorities(f.db,'local','DIRECTORY_UNAVAILABLE');
+   return normalize(authorities,originalMetadata(f.db,'local',authorities,'DIRECTORY_UNAVAILABLE'));
+  }))();
+  const actual=f.db.transaction(()=>outcome(()=>{const snapshot=Type(f.db,'local','DIRECTORY_UNAVAILABLE');return normalize(snapshot.authorities,snapshot.protectedStates);}))();
+  expect(expected.accepted).toBe(['legacy','protected','extra-legacy-work','absent-attempt','blob-legacy-work'].includes(kind));
+  deepStrictEqual(actual,expected,'Joint read must preserve the independent frozen metadata oracle');
+  deepStrictEqual(f.db.serialize(),before);expect(f.db.pragma('foreign_keys',{simple:true})).toBe(1);
+  expect(f.db.pragma('foreign_key_check')).toEqual([]);
+ } finally {f.db.close();}
+});
+
+test('combined directory requires the caller original read transaction',()=>{
+ const f=fixture(),before=f.db.serialize(),read=Reflect.get(directoryModule,'readLocalTaskDirectory');
+ try {expect(typeof read).toBe('function');expect(()=>read(f.db,'local','DIRECTORY_UNAVAILABLE')).toThrow('DIRECTORY_UNAVAILABLE');deepStrictEqual(f.db.serialize(),before);}
+ finally{f.db.close();}
+});
+
+test('review directory keeps original authority keys values and cardinality',()=>{
+ const f=fixture(),before=f.db.serialize(),read=Reflect.get(directoryModule,'readLocalTaskDirectory');
+ try {f.db.transaction(()=>{
+  const expected=readLocalTaskAuthorities(f.db,'local','DIRECTORY_UNAVAILABLE');
+  const actual=read(f.db,'local','DIRECTORY_UNAVAILABLE');
+  deepStrictEqual(actual.authorities,expected);
+  deepStrictEqual(actual.protectedStates,originalMetadata(f.db,'local',expected,'DIRECTORY_UNAVAILABLE'));
+ })();deepStrictEqual(f.db.serialize(),before);}finally{f.db.close();}
+});
+
+test('review binary Task fanout beyond page one preserves original directory total',()=>{
+ const f=fixture(),read=Reflect.get(directoryModule,'readLocalTaskDirectory');
+ try {
+  const addTask=(id:string|Buffer,proposal:string,work:string)=>{
+   f.db.prepare('INSERT INTO tasks VALUES(?,?,?,?,?,?,?)').run(id,'local','local',proposal,proposal+'-grant','QUEUED',at);
+   f.db.prepare('INSERT INTO work_items VALUES(?,?,?,?,?)').run(work,id,'local','local','WAITING');
+   f.db.prepare('INSERT INTO execution_attempts VALUES(?,?,?,?,?,?,?)').run(work+'-attempt',work,work+'-request',work+'-key','UNKNOWN',1,at);
+  };
+  for(let n=0;n<100;n++){const id='fill-'+String(n).padStart(3,'0');f.legacy(id);addTask(id,id,id+'-work');}
+  f.legacy('binary-proposal');const binary=Buffer.from('task');addTask(binary,'binary-proposal','binary-work-1');
+  f.db.prepare('INSERT INTO work_items VALUES(?,?,?,?,?)').run('binary-work-2',binary,'local','local','WAITING');
+  f.db.prepare('INSERT INTO execution_attempts VALUES(?,?,?,?,?,?,?)').run('binary-attempt-2','binary-work-2','binary-request-2','binary-key-2','UNKNOWN',2,at);
+  const before=f.db.serialize();
+  const expected=f.db.transaction(()=>{
+   const authorities=readLocalTaskAuthorities(f.db,'local','DIRECTORY_UNAVAILABLE');
+   return{authorities,protectedStates:originalMetadata(f.db,'local',authorities,'DIRECTORY_UNAVAILABLE')};
+  })();
+  expect(expected.authorities.size).toBe(102);
+  const page=new LocalTaskCatalog(f.db).page();expect(page.tasks).toHaveLength(100);expect(page.total).toBe(102);
+  const actual=f.db.transaction(()=>read(f.db,'local','DIRECTORY_UNAVAILABLE'))();
+  deepStrictEqual(actual,expected);
+  deepStrictEqual(f.db.serialize(),before);expect(f.db.pragma('foreign_keys',{simple:true})).toBe(1);expect(f.db.pragma('foreign_key_check')).toEqual([]);
+ }finally{f.db.close();}
+});
+
+test('review repeated proposal matches transfer linear metadata rows',()=>{
+ const f=fixture(),read=Reflect.get(directoryModule,'readLocalTaskDirectory');
+ let restore=()=>{};
+ try {
+  f.db.prepare('INSERT INTO work_items VALUES(?,?,?,?,?)').run('extra-work','task','local','local','WAITING');
+  f.db.prepare('INSERT INTO execution_attempts VALUES(?,?,?,?,?,?,?)').run('extra-attempt','extra-work','extra-request','extra-key','UNKNOWN',2,at);
+  f.db.exec('ALTER TABLE proposal_versions RENAME TO review_original_versions');
+  f.db.exec('CREATE VIEW proposal_versions AS SELECT * FROM review_original_versions UNION ALL SELECT * FROM review_original_versions UNION ALL SELECT * FROM review_original_versions');
+  const before=f.db.serialize();
+  f.db.transaction(()=>{
+   const authorities=readLocalTaskAuthorities(f.db,'local','DIRECTORY_UNAVAILABLE');
+   const states=originalMetadata(f.db,'local',authorities,'DIRECTORY_UNAVAILABLE');
+   const spy=vi.spyOn(f.db,'prepare');restore=()=>spy.mockRestore();const actual=read(f.db,'local','DIRECTORY_UNAVAILABLE');
+   const sql=spy.mock.calls.map(args=>String(args[0])).find(value=>value.includes('AS valid')&&value.includes('AS identity_flags'));
+   expect(sql).toBeTruthy();
+   const rows=f.db.prepare(sql!).all({workspace:'local'});expect(rows).toHaveLength(6);
+   deepStrictEqual(actual.authorities,authorities);deepStrictEqual(actual.protectedStates,states);
+  })();
+  deepStrictEqual(f.db.serialize(),before);expect(f.db.pragma('foreign_keys',{simple:true})).toBe(1);expect(f.db.pragma('foreign_key_check')).toEqual([]);
+ }finally{restore();f.db.close();}
+});

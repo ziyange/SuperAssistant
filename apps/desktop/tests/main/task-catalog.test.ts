@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { createFoundationDatabase, SqliteTaskProjectionQuery } from '@super-assistant/persistence';
 import * as catalog from '../../src/main/task-ipc.js';
 import { routeIpc } from '../../src/main/ipc-router.js';
@@ -117,4 +117,21 @@ test.each(['workspace','project','work-item','orphan'])('invalid local Decision 
   f.db.prepare('INSERT INTO decisions(decision_id,workspace_id,project_id,task_id,work_item_id,question,level,fingerprint,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').run('bad',kind==='workspace'?'foreign':'local',kind==='project'?'foreign':'local',kind==='orphan'?'missing':'own',kind==='work-item'?'other':'own','private question','L3','bad','OPEN',stamp);
   const before=f.db.serialize();expect(()=>f.reader().page()).toThrow('TASK_CATALOG_UNAVAILABLE');expect(f.db.serialize().equals(before)).toBe(true);
  }finally{f.db.close();}
+});
+
+test('catalog transfers full-directory authority and metadata together before paging',()=>{
+ const f=fixture();f.legacy('own');f.legacy('foreign','foreign');f.protectedTask();
+ const before=f.db.serialize(),spy=vi.spyOn(f.db,'prepare');
+ try {
+  const page=f.reader().page();
+  expect(page.total).toBe(2);expect(page.tasks).toHaveLength(2);
+  const scans=spy.mock.calls.map(args=>String(args[0])).filter(sql=>sql.includes('AS valid')||sql.includes('AS identity_flags'));
+  expect(scans).toHaveLength(1);
+  expect(scans[0]).toContain('AS valid');expect(scans[0]).toContain('AS identity_flags');
+  expect(scans[0]).not.toMatch(/\b(LIMIT|OFFSET)\b/i);
+  expect(page.tasks.some((task:{protectedMetadataOnly?:boolean})=>task.protectedMetadataOnly)).toBe(true);
+  expect(f.db.serialize().equals(before)).toBe(true);
+  expect(f.db.pragma('foreign_keys',{simple:true})).toBe(1);
+  expect(f.db.pragma('foreign_key_check')).toEqual([]);
+ } finally {spy.mockRestore();f.db.close();}
 });

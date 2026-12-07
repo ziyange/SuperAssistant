@@ -287,6 +287,8 @@ TASK-877 将通用排队撤回的两次snapshot接入同一不可变来源守卫
 
 ## 正式历史与目录共用身份元数据校验
 
+TASK-888第4轮在原一致读事务内为正式目录页合并authority／identity metadata查询，随后仍执行独立保留键冲突否决及原JavaScript资格判断，再排序投影100项；单Task get、History、Artifact及Proposal的分离入口保留。组合路径只连接一次同一Proposal，重复故障行不按legacy／root两别名平方放大。authority Map只返回原七字段；若范围内存在非字符串Task键，仍在同一事务回到原分离读取，保留Buffer键、扇出及同解码文本键的既有行为，不按字符串或内容去重，也不缓存旧授权。冻结19字段oracle、完整字节和外键反例保留；目标通过不替代原200ms完整基准、实际CI或H2吞吐验收。
+
 TASK-879将Task目录及history:list的生产身份规则集中在local-workspace的validateLocalTaskMetadata。共享SQL仍扫描范围内全部Task，计算生产目录／Legacy根／Protected绑定头关系位，仅返回Task、WorkItem、Attempt、state及关系位五字段；显式类型及BINARY比较保持严格身份语义。JavaScript继续验证Task规范、authority Map、Attempt类型／状态和Protected原WI／Attempt，返回原状态Map；不把SQL NULL当作成功。目录分页／投影保持。history:list在同一只读事务内先requireLocalTaskAuthority、再调用共享校验，之后才准备活动及人工历史SQL；不通过Task目标投影加载额外内容，不增加第二个状态源。
 
 TASK-880正式artifact:get覆盖内部仓库的无范围get，在同一只读事务中仅先解析当前本地Workspace内的Artifact父Task身份，再复用Task来源及生产元数据资格，验证所选版本的Project／Grant／WorkItem／Attempt血缘后读取描述符。artifact:list复用同一资格和原行规则，保留100／101窗口；单条按所选ID查询，旧版本不受该窗口限制。底层内部仓库语义、IPC形状和MIME分类不变，元数据投影不提供内容完整性或文件访问证明。

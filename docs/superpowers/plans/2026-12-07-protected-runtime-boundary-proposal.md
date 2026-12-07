@@ -203,6 +203,42 @@ finally独立证据为TERMINATED、4个已记录PID全部退出、profileCleaned
 
 结果只把当前主要成本定位到每页全目录authority与identity metadata的查询／传输，没有采到原超标时段或证明尾延迟根因。依据既定“未复现停止”，本次不提出已验证的产品修复，不继续CPU profile、GC跟踪、EXPLAIN运行、SQL试验、基准或测试。若以后另行规划实现，应优先研究保持全目录／Map对应／Protected绑定否决的前提下减少重复传输，必须先定义等价性与安全反例；这只是后续研究方向，不是清单扩展、执行授权或第4轮。不能缓存旧授权、仅验当前页、缩小合成负载、删断言或提高200ms来报绿。原capture.json／result.json／analysis.json／conclusion.json保存证据及限制；原准备版本未覆盖。
 
+### 第4轮目录查询合并修复提案（待明确批准，未应用）
+
+决定：用户随后明确“批准”本节具体方案。现进入同一TASK-888第4轮／MAX4、19精确路径，REQ-091已在Pack及追踪矩阵关联；一次目标RED／GREEN、一次独立审查及最多一次集中修正，通过后唯一完整本地／顺序治理与实际同SHA CI。失败即停、不第5轮，原前三轮及所有旧失败／BLOCKED／上限保持。下文保留批准时提案，不将历史“未批准”倒改成当时已授权。
+
+用户要求继续修复后，依据唯一一次采证准备本方案，不追加采集或修改产品。原230.0847ms超标未复现，不能宣称已查明其尾延迟的唯一原因；已证实的当前成本是每页权限及元数据两次查询／传输约占81%。推荐减少重复查询及对象，而非将JavaScript资格判断移进SQLite、换raw／iterate容器或缓存旧权限。后两类分别增加类型语义风险、缺少改善证据或破坏实时授权，不选用。
+
+精确修订请求为同一TASK-888第4轮：仅本Task的MAX_ITERATIONS由3→4，保留第1–3轮及一次诊断的全部原结果；原TASK-871／872／881／882等上限和BLOCKED不变，不新建Task。现15路径仅增加以下4条到19路径，并为该性能修复补充REQ-091关联：
+
+- apps/desktop/src/main/local-workspace.ts
+- apps/desktop/src/main/task-ipc.ts
+- apps/desktop/tests/main/task-catalog.test.ts
+- apps/desktop/tests/main/history-authority.test.ts
+
+方案在原SQLite读事务中，把目录authority和identity metadata的查询合并为一次LEFT JOIN结果；现有SQL资格表达式、关系别名和JavaScript元数据判断体按原文提取为共享片段。先逐行验证authority并构造原Map，仍用原独立保留键冲突查询否决，再用原JavaScript谓词验证每个WI／Attempt及生成Protected状态。不是只验当前页，不将错误关联从LEFT JOIN改成INNER JOIN后静默遗漏，不使用调用方信任布尔、缓存、临时表或新状态源。新main-only目录组合函数自己读取authority Map，并要求调用方已处于原事务；renderer不可传Map或验证标志。100项排序分页、Decision发现、目标脱敏和后续投影保留；单任务get、History、Artifact、Proposal使用的旧分离读入口和资格语义保留。
+
+具体未应用候选在.superpowers/task888-evidence/catalog-repair-proposal/proposed.patch，4个目标的原SHA及原元数据判断体SHA保存在manifest.json；候选代码和测试放在忽略目录candidate，不是跟踪源码。本方案只合并传输，不能预先保证低于200ms；Legacy多WI／多Attempt会重复authority头，可能抵消收益，这是必须审查的风险，不以单WI负载结论代表H2 DAG性能。当前只有静态准备，不代表实现／类型检查或测试通过。
+
+若明确批准，按以下有界步骤实施，原3轮失败和诊断不回写成通过：
+
+1. 应用候选的测试段，唯一一次有效RED仅选正式page“权限和元数据合并传输”控制：旧实现确实执行两次全目录结果读取，新增控制要求一次且同时包含两类完整资格。原全字节快照／外键断言保留，不重复跑原失败基准制造RED。
+2. 应用已准备的两个源文件修订；必要静态检查后一次目标GREEN，覆盖原两文件全部用例、新增16项，以及现有被冻结19字段SQL／JS oracle的类型／BLOB／NULL／Map差分。新增14个组合差分场景覆盖合法Legacy／Protected、额外Legacy WI、缺Attempt、未知状态、跨Workspace producer、缺注册表、三类Protected保留键、NULL WI、配对BLOB及额外Protected Attempt；另测原事务必需。结果、完整数据库字节、外键和拒绝原子性必须一致，不能改旧oracle或断言来适配新实现。
+3. 一次独立只读安全／性能审查及最多一次集中修正，重点查公共SQL片段语义、同一事务连续性、LEFT JOIN遗漏、多个WI／Attempt的全覆盖和头重复成本、Buffer严格身份、调用方Map语义保全、错Workspace／保留键否决，以及晚于首屏的异常。审查新增反例可做一次RED／GREEN，不扩19路径；目标仍未通过即停，不追加修正轮次。
+4. 固定候选后，只执行一次现行完整本地门禁和按顺序治理，成功后实际同SHA CI。使用原100页／200ms基准，不缩数据、换样本或提高预算；unit至少2032＋本次新增16项（审查新增另加），原9项精确延期不变，contract50、Electron28、browser19及非零Adapter覆盖不减。任意完整门禁／CI失败即停，不第5轮、不重跑刷绿。原可信安装bootstrap、Broker、正式启动／可信终态Lease和main条件仍须满足，不能由本性能修复跳过。
+
+本节和未应用补丁仅为请求批准的具体结果；当前MAX3及15路径清单未改，执行／修复预算仍为零。不推送、不触发CI、不合并main；DSH暂缓、UI/UX后置。只有明确批准本次19路径／MAX4修订后才可应用跟踪源码并运行上述验证。
+
+### 第4轮目标、唯一审查及集中修正结果
+
+唯一目标RED为旧page确实两次全目录结果、1失败／47筛选未跑；初次应用后目标lint／Desktop typecheck通过，但两个目标文件48通过／1失败、117因bail未运行。失败根因为旧索引测试依FROM片段定位，目录合并后误选后续带taskId的History SQL，却只绑定Workspace；生产page及History正例已完成，EXPLAIN尚未验证索引。该失败保留，未原样重跑。此时原批准的一次独立审查及一次集中修正尚未使用，按同一预算把此已知失败交审并修正；不是提高轮次、重置失败或新开Task。
+
+唯一只读审查0 Critical／3 Important／1 Minor。除测试定位器，还发现BLOB Task每producer实体化不同Buffer导致authority键数变化，以及legacy／root双连接对重复Proposal故障行平方放大；Minor为Map值额外字段及测试归一化掩盖键／值形状。按实际兼容性影响把Map形状并入I1一并修正：新三项反例一次有效RED（0通过／3失败、118筛选未跑）分别证实额外元数据值、首屏总数103≠102及行数18≠6。新fixture曾在测试启动前遇到spy泛型类型错误，改成精确restore回调后静态通过；此时未启动审查RED，不重置执行预算。
+
+同一次集中修正中，非字符串Task键在原事务内回到精确旧分离读取，不按String／BLOB内容去重或拒绝原可接受数据；正常组合路径返回原七字段Map值，并复用一次root Proposal匹配行，原分离谓词和共享JS判断体保持。测试在page后、History前捕获唯一全目录组合SQL，明确无taskId／LIMIT／OFFSET，保留History、两covering index、无AUTOMATIC／DDL、完整字节和外键断言。差分比较实际Map键／值／基数，不再只挑七字段掩盖变化，冻结19字段SQL／JS oracle未改。
+
+集中修正后一次两文件169/169、零skip，目标lint及Desktop typecheck通过，未第二次审查或追加修正；原48/1及三个RED全部保留。Map形状恢复的额外头构造及普通多producer重复头仍有性能成本，不能先验承诺200ms；旧诊断未复现也未倒记为修复。接下来只固定19路径候选，唯一完整本地／顺序治理、成功后同SHA实际CI；完整unit最小2051、原9精确延期，其他门限不减，失败即停、不第5轮。正式bootstrap／Broker／启动和可信终态Lease仍未因此完成。
+
 ## 依据
 
 - [当前安全边界](../../security.md)：TASK-824／826／827／843／887 的限制。

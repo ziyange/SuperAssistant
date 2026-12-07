@@ -2,7 +2,7 @@
 import type Database from 'better-sqlite3';
 import { SqliteTaskProjectionQuery } from '@super-assistant/persistence';
 import type { TaskRendererProjection } from '../shared/ipc-contract.js';
-import { findLocalWorkspace, readLocalTaskAuthorities, validateLocalTaskMetadata } from './local-workspace.js';
+import { findLocalWorkspace, readLocalTaskAuthorities, validateLocalTaskMetadata, readLocalTaskDirectory } from './local-workspace.js';
 import type { TaskProjection } from '@super-assistant/domain';
 
 type Page = {tasks: readonly (TaskProjection & TaskRendererProjection)[]; total:number; nextTaskId?:string; decisionTaskIds?:readonly string[]};
@@ -34,8 +34,9 @@ export class LocalTaskCatalog implements TaskReadPort {
           if (afterTaskId!==undefined) throw new Error('TASK_CATALOG_UNAVAILABLE');
           return {tasks:[],total:0};
         }
-        const authorities=readLocalTaskAuthorities(this.database,workspace,'TASK_CATALOG_UNAVAILABLE',taskId);
-        const protectedStates=validateLocalTaskMetadata(this.database,workspace,authorities,'TASK_CATALOG_UNAVAILABLE',taskId);
+        const directory=taskId===undefined?readLocalTaskDirectory(this.database,workspace,'TASK_CATALOG_UNAVAILABLE'):null;
+        const authorities=directory?.authorities??readLocalTaskAuthorities(this.database,workspace,'TASK_CATALOG_UNAVAILABLE',taskId);
+        const protectedStates=directory?.protectedStates??validateLocalTaskMetadata(this.database,workspace,authorities,'TASK_CATALOG_UNAVAILABLE',taskId);
         const ordered=taskId===undefined?this.database.prepare('SELECT task_id FROM tasks WHERE workspace_id=? ORDER BY created_at DESC,task_id COLLATE BINARY').all(workspace) as {task_id:string}[]:[];
         const anchor=afterTaskId===undefined?-1:ordered.findIndex(row=>row.task_id===afterTaskId);
         if (afterTaskId!==undefined && anchor<0) throw new Error('TASK_CATALOG_UNAVAILABLE');

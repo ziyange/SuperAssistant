@@ -3,15 +3,17 @@
 ## Status
 APPROVED
 PHASE: PHASE-007
-MAX_ITERATIONS: 3
+MAX_ITERATIONS: 4
 user_confirmed: true
+用户明确批准原计划“第4轮目录查询合并修复提案”：仅本Task MAX3→4、精确范围15→19，并补REQ-091关联。当前第4轮／MAX4，新增两个源文件与两个既有测试路径；一次目标RED／GREEN、一次独立审查及最多一次集中修正，通过后一次完整本地门禁和同SHA实际CI，失败即停、不第5轮。原第1–3轮、诊断结果及TASK-871／872等旧失败／BLOCKED和原上限不变，不导入旧夹具或把未复现当修复。以下第3轮授权段为历史。
 用户随后明确批准第3轮最后一次有界修复：MAX3不变，允许清单14→15，唯一新增decision-resume.test.ts，仅将原同步用例两次完整SQLite Buffer比较切换为仓库既有node:assert deepStrictEqual；保留类型／长度／全部字节、5000ms及其他断言。先一次定向验证该用例与既有五种快照变异控制，必要静态检查通过后一次完整本地门禁及实际同SHA CI；任意失败即停，不追加轮次／测试预算。当前第3轮／MAX3，第2轮失败及全部旧失败／BLOCKED／MAX3保持。下段保存第2轮批准时基线。
 用户2026-12-07明确批准运行架构、自有临时隔离身份及新建测试目录必要权限，并随后明确批准原14路径的第2轮兼容性修订。基线401af2b027ab411058f512e27c26b00f579c4590，主目录codex/phase-007-confined-runtime，当前第2轮／MAX3。原第1轮失败及两项一次采集保留。此独立原生边界单元不重开TASK-871／872／881／882，原失败、BLOCKED、轮次及全部MAX3不变，不增加原ACK采证预算。
 
 ## Requirement IDs
-REQ-021, REQ-025, REQ-037, REQ-094, REQ-095, REQ-099
+REQ-021, REQ-025, REQ-037, REQ-091, REQ-094, REQ-095, REQ-099
 
 ## Objective
+第4轮只合并目录authority／identity metadata的原事务查询和传输，复用原SQL谓词及JavaScript判定；完整身份／Protected保留键否决、排序分页及200ms不变，须以差分、安全审查和最终完整门禁判断，不预报性能改善或旧超时根因已解决。
 在既有原生Owner内新增每实例LPAC／Job边界及main-only opaque实例验证，并提供独立签名者／认证清单验证。用真实Windows合成探针证明受限正反效果及自有树停止；不将原生观察、unsigned包或模拟验证器当作正式运行许可。
 
 ## Context Pack
@@ -37,6 +39,10 @@ REQ-021, REQ-025, REQ-037, REQ-094, REQ-095, REQ-099
 - docs/decisions/ADR-009-development-records.md
 
 ## Allowed Files
+- apps/desktop/src/main/local-workspace.ts
+- apps/desktop/src/main/task-ipc.ts
+- apps/desktop/tests/main/task-catalog.test.ts
+- apps/desktop/tests/main/history-authority.test.ts
 - apps/desktop/tests/main/decision-resume.test.ts
 - apps/desktop/native/process-owner-addon.cc
 - apps/desktop/native/binding.gyp
@@ -71,6 +77,7 @@ main-only native.startConfined(executable,newRoot,attemptIdentity)只创建全�
 内联TDD，先有效RED再实现；复用原Owner／Job及有界IO，不更改旧fixture。profile随机唯一，碰撞拒绝复用；只对新建自有测试根授予LPAC SID必要访问，挂起创建后检查真实Token、低完整性、精确registryRead能力及Job归属，再恢复主线程。System32/conhost.exe只读认证／固定，不改系统Owner／DACL／信任或防火墙；Catalog须校验真实成员且所有trust／close／链策略结果明确成功，禁用测试根及忽略撤销回退。完整Job成员均验证原Token与原／严格OS镜像身份，原固定数量判断经本次明确授权改为完整身份判断，不能直接2→4。无网络能力的直接访问限制不是网络工具被全局禁用，后续合法效果由Broker承接。本项不实现该Broker或声称全部工具正向完成。原生应用安装检查只读系统信任且失败关闭；签名清单还需完整文件身份／内容和加载闭包，不把WinVerifyTrust独立当全部证明。第2轮一次独立只读安全审查及一次集中修正。目标全绿后一次完整本地门禁及实际同SHA CI，失败即停，不重复刷绿，不重置MAX3。
 
 ## Test Requirements
+第4轮按原计划唯一目标RED仅选正式page合并传输控制；然后一次目标GREEN覆盖两个测试文件全部旧例、新16项和冻结19字段SQL／JS oracle。一次独立安全／性能审查及最多一次集中修正，保持19路径；新增审查反例允许一次RED／GREEN，目标仍未通过即停。固定候选后一次原100页／200ms基准及完整本地／顺序治理，成功后同SHA实际CI；任一完整门禁或CI失败即停，不第5轮。unit至少2048项（2032＋新16，审查新增另加），原9精确延期、contract50、Electron28、browser19及非零Adapter覆盖不减。不改原oracle、外键、断言、时限、skip、fixture／Buffer／loader，不重复原失败基准制造RED。
 第3轮仅一次定向运行directed resume claim原失败用例及project-change-ipc中既有首／中／末字节、缩短／增长五种快照控制；筛选未运行项如实计数，不计完整测试通过。使用已保存的第2轮真实超时及既有比较成本证据，不重跑原代码制造RED。目标及必要静态检查通过后只执行一次完整本地门禁及同SHA实际CI，任意失败即停。生产实现、原Buffer／loader、数据库及其他测试不改；原5000ms、断言强度和skip保持。
 真实OS正反控制：自有scratch可写、原始私有目录／相邻文件不可写，直接网络和COM调用受限；继承的自有后代仍同LPAC／Job，自有整树停止后无关自有进程保持。原实例／错误Attempt／伪造或旧Owner拒绝，启动前各固定故障不恢复子线程，清理故障不假报profile已删除。安装验证覆盖独立签名清单、真实PE签名检查、内容变化、遗漏、非规范／重解析路径和错误传播；不提供产品可信签名安装材料的正向验收。完整build／lint／typecheck、非零Adapter扫描、unit／contract、真实Electron／浏览器及适用安全／包装／治理／实际CI仍按现行门禁；零扫描、额外skip不能通过。
 
@@ -80,7 +87,7 @@ main-only native.startConfined(executable,newRoot,attemptIdentity)只创建全�
 真实OS控制证明本项隔离原语、实例连续性和保守清理；原接口回归保持。安装验证拒绝未认证或不完整运行闭包，真实生产签名安装材料缺失如实标为未验收。本项成果不能作为正式启动／终态／Lease释放或main合并的充分条件；原阻断保持。
 
 ## Done Definition
-现行15精确路径内实现；第2轮一次独立审查与集中修正证据保留，第3轮只修已批准的两次快照比较；适用完整本地及顺序治理／实际同SHA CI，证据回写同一DEV-888。安装正向生产证据及后续效果／终态门禁缺失时保留阻断，不假报闭环完成。
+现行19精确路径内实现；前3轮及诊断保留，第4轮只合并已批准的目录读取路径；一次本轮独立审查及必要集中修正，适用完整本地及顺序治理／实际同SHA CI，证据回写同一DEV-888。安装正向生产证据及后续效果／终态门禁缺失时保留阻断，不假报闭环完成。
 
 ## Risks
 LPAC兼容性、默认系统资源能力、外部broker及句柄继承须实测；仅进程树归属不足以证明围控。当前unsigned构建不能自举成可信安装，受信main／安装配置是外部前提。测试签名材料不进入生产配置，profile清理失败保留自有资源并报告。
@@ -98,6 +105,9 @@ LPAC兼容性、默认系统资源能力、外部broker及句柄继承须实测�
 新profile与目录归属／碰撞、Token及Job检查在Resume前、全部句柄及副作用收束、外部broker路径、伪造native capsule、源镜像／清单TOCTOU、错误清理不删除既有资源、安装bootstrap限制，旧阻断及MAX3不被绕过。
 
 ## Current Gate
+BLOCKED — 第4轮集中修正后的两个目标文件169/169、零skip，目标lint／Desktop typecheck通过；原索引测试误选History SQL导致的48通过／1失败及117未运行保留。唯一独立审查0 Critical／3 Important／1 Minor（Map值形状并入I1兼容性修正），新增三项审查反例有效RED后在同一次集中修正解决：BLOB总数103→102、重复Proposal行18→6、Map原键／七字段值保持，完整目录索引控制恢复。冻结oracle、旧上限及原失败保留。19路径、当前第4轮／MAX4；下一步仅固定候选并执行尚未启动的唯一完整本地／顺序治理及同SHA实际CI，unit最低2051项（2032＋16＋审查3），原9延期不变。任一完整门禁／CI失败即停、不第5轮。下段授权及旧结果保存为历史。
+BLOCKED — 整体验收尚未完成；第4轮／MAX4、19路径已获用户明确批准，现执行原计划。新目标、审查、最终完整门禁及实际CI均待执行。下述第3轮耗尽和诊断结论作为历史保留，不倒改失败或重置旧Task上限。
+用户要求继续修复后，已在原计划准备“第4轮目录查询合并修复提案”及未应用4文件精确补丁，新增16项控制尚未执行。拟仅本Task MAX3→4、15→19路径，并补REQ-091；当前尚未批准，现行MAX3、15路径和BLOCKED保持，不得应用源修改或运行测试／基准／CI。候选复用原SQL谓词与JS判断体、原事务／保留键否决，不把未复现当修复；多WI／Attempt成本风险须审查。下列历史采证／失败结论保留。
 最新停止后采证结果：停止后获批一次24页／20详情分段采证已完成，10.182秒、44条记录共48617字节；575源及459构建SHA前后不变、数据库不变。目录p95 153.0852ms、max156.2563ms，未复现原230.0847ms超标，不计修复或验收通过。权限／身份元数据查询和原生传输分别中位44.2369／59.787ms，合计占24页总wall time的80.991%；排序约7.783%，100项投影约1.257%。24页wall合计3042.2092ms、自身CPU合计2954ms，只能描述本次路径，不能归因原失败时系统负载。计时不能拆开SQL和原生对象转换，详情惰性活动迭代列入其他。一次采证预算耗尽，未复现后按约定停止，未修改产品、追加采集、运行测试／CI或推送／合并；旧失败／BLOCKED及全部MAX3保持。 原方案及此前状态段保留为历史。
 用户明确“授权执行”原计划一次24页／20详情的停止后分段采证，15路径／第3轮／MAX3不变；仅该一次诊断获准，不能运行测试／完整门禁／CI或实施产品修复。执行前补齐采集器既有活动查询类别，原准备版本保留，源码及构建指纹不变。下段保存提案准备时事实，实际结果随后回写原DEV-888。
 用户随后要求“继续修订”：当前仅准备原计划中的“停止后的分段采证修订提案”，未追加执行授权、修改15路径清单或MAX3。一次固定24页／20详情的忽略目录采集器已准备，575源／459构建指纹已固定，node --check通过；实际执行零次。新采集须明确批准停止后例外，当前仍不得运行。下述第3轮耗尽结论保持。
