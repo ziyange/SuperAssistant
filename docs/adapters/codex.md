@@ -348,3 +348,7 @@ activation remain separate gates.
 ## TASK-885：正式停止请求集成
 
 LocalDecisionResume原活连接Owner可提供主进程私有stopOwned，复用原AppServerExecutionClient.interrupt和原生Owner的幂等有界stop。interrupt只送原Thread／Turn；其成功不代表进程终止。请求先在SQLite隔离原Attempt／待定回复，原子记录本机Owner请求，再尝试interrupt；失败仍等待原Owner.stop。此入口仅支持当前可认证的活Legacy连接；失联、重启或权限变化不猜测原进程，不重发执行，也不创建生产启动授权。返回RECONCILING，不处理终态或Lease释放。
+
+## TASK-886：接收问题时拒绝换绑原授权
+
+主进程LocalDecisionResume在已启动会话的共同authority中增加原对象及原身份摘要否决，复用TASK-885登记信息；私有问题捕获、原生review及投递复用该入口。真实假App Server在recordStart后换绑合法Grant或Lease的输入不得生成Decision；正常续期继续沿原JSON-RPC ID回复。协议失败沿现有回调保守UNKNOWN，原Grant／Lease／回执不被本修复更新或释放；不新增Adapter方法、生产启动或可信终态证明。

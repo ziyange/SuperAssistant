@@ -119,6 +119,10 @@ export class LocalDecisionResume implements DecisionResumePort {
     return this.db.prepare('SELECT decision_id,attempt_id,session_hash,request_hash,payload_hash,authority_hash FROM decision_request_bindings WHERE decision_id=?').get(id) as Binding | undefined;
   }
   private authority(owner: Owner, started = true, observeLease = true): { digest: string; taskId: string; workItemId: string; workspaceId: string; projectId: string } {
+    if (started) {
+      const original = this.owners.get(owner.attemptId);
+      if (!original || original !== owner || this.originalIdentity(owner) !== original.origin) throw unavailable();
+    }
     const workspace = findLocalWorkspace(this.db);
     const a = this.db.prepare(`SELECT a.*,w.task_id,w.agent_id,w.function_id,t.workspace_id,t.project_id,t.proposal_version_id,t.authorization_grant_id,t.state AS task_state
       FROM execution_attempts a JOIN work_items w USING(work_item_id) JOIN tasks t USING(task_id) WHERE a.attempt_id=?`).get(owner.attemptId) as Record<string, unknown> | undefined;

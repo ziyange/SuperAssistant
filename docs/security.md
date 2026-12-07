@@ -701,3 +701,7 @@ TASK-884：Lease观察的拒绝结果在原水位事务提交后报告；原生�
 ## TASK-885：停止请求不升级终止权限
 
 原生确认的运行中停止只操作主进程既有连接索引中原Attempt的Owner；连接原Task／WorkItem／Request／Grant／Lease及fence摘要固定作否决，不能以点击前已经替换的新合法身份接纳旧Owner。Protected的Lease／Request预留也独立否决；renderer不能提交PID、命令、路径、授权或终止证明。确认前零interrupt／stop，确认及异步检查后的Scope／Proposal／Grant／Owner／基线／注册／原回执／Lease检查失败仍零外部操作；事务故障回滚停止请求及隔离。stopOwned缺失拒绝，不回落PID-only或根进程kill。现有InProcessOwnerTransport报告仍为TERMINATED_UNVERIFIED／UNKNOWN，Job和进程退出均不单独证明可信安装或效果约束；数据库保持UNKNOWN及原Lease。生产验证器与可信终态／释放仍是独立门禁，未获本项替代。
+
+## TASK-886：首个问题前的原授权连续性
+
+LocalDecisionResume的已启动authority共同核对owners中的同一原对象及connect固化的origin。原Grant、Lease ID或fence在首问题前被另一合法值替换，仍拒绝原会话创建Decision或答复；不能以当前关联合法洗白旧连接。origin沿用同一内存索引，仅作为否决，当前完整Proposal／Grant、Owner、版本、回执、Lease时间及最后写流前检查继续执行。connect入表前的校验不被误拒；正常Lease续期、start ACK和原序列变化不进入origin。协议拒绝仍可将同一原Attempt保守隔离UNKNOWN，不证明终止或释放Lease，不是整库不变承诺，不新增生产权限。
