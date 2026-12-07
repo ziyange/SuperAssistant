@@ -1,0 +1,172 @@
+# 正式受保护运行边界 Implementation Plan（架构已批准，实施中）
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. 用户2026-12-07已批准架构及单元一自有资源权限；具体实施沿TASK-888精确范围，后续单元不得越界。
+
+**Goal:** 正式原生授权后，使用有独立安装与效果约束证据的执行边界启动原 Attempt；停止时只有整棵自有树及全部获准效果均已收束，才能原子记录可信终态并释放原 Lease。
+
+**Architecture:** 延续 Electron main、SQLite、不可变 Protected Proposal、原 Attempt 和 stdio Adapter。在现有原生 Owner 内增加 Windows LPAC 隔离及不可伪造的实例凭据；效果由主进程 Broker 按原 Attempt 权限执行。安装来源、效果围控和停止证明分别验收，任何一项缺失均不能启用正式运行。
+
+**Tech Stack:** 现有 TypeScript／C++ N-API、Windows 安全令牌／LPAC／Job、SQLite 即时事务、现有 Electron Playwright。保留现有框架和 Adapter 稳定协议。
+
+**Spec:** 本文件“设计与权限决定”及现行 security.md、adapters/codex.md、orchestration.md。用户关于原失败、BLOCKED、MAX3、延期和合并条件的指令优先。
+
+## 现场与证据
+
+- 2026-12-07 主目录 HEAD：401af2b027ab411058f512e27c26b00f579c4590，分支 codex/phase-007-session-authority。
+- 该提交仅收尾文档；上轮应用代码为106cd2275db4b44afcb842d269dd9d465064d3fd，实际完整 CI 对应9e028a50f13cef0091a02a931b46b06d146f25b5。不把上轮 CI 当作本提案实现后的验证。
+- 正式 proposal:authorize 已有；main.ts 尚未安装 Protected 执行器。正式授权只创建原队列。
+- FixtureProtectedDispatch 是假传输组合；AppServerExecutionClient 的 verifyConfinement 布尔是测试注入缝。InProcessOwnerTransport 刻意把原生停止字符串降为 TERMINATED_UNVERIFIED；这些均不是缺少一行 wiring 就能取得的可信证明。
+- 只读 Get-AuthenticodeSignature：当前 process_owner.node、wincred_native.node、node_modules/electron/dist/electron.exe 均为 NotSigned。没有修改这些文件，也没有查询／使用签名私钥。
+- 当前033迁移明确禁止 UNKNOWN／RECONCILING 直接进入终态；必须先定义独立恢复证据及事务，不修改旧迁移来绕过它。
+
+## 设计与权限决定
+
+建议采用下列一体化边界，先验证 Windows 原语，再接正式运行；当前不是宣称已验证的安全实现。
+
+1. **安装身份。** 正式入口要求独立认可的签名者及已认证的完整运行清单，覆盖 native addon、入口和全部可加载脚本；同时保持原文件身份／内容复核。签名者身份必须通过可信安装配置提供，不能来自 renderer、项目、Agent 输出或待验证包自身。Authenticode 验证只认可明确成功，并核对预期签名者；PE 签名不能替代脚本／资源的完整清单认证。目前没有项目可信签名安装材料，正式安装验收仍受阻；不自动生成受信证书、导入根证书或把临时测试密钥提升为生产信任。
+2. **操作系统围控。** 在既有原生 Owner 内，以每 Attempt 独立 LPAC SID 和非 breakaway Job 创建挂起进程；恢复执行前检查实际 TokenIsAppContainer、SID、完整性级别、能力集合、Job 归属和原镜像身份。仅向全新自有测试资源授予所需访问。普通 AppContainer 默认可见部分系统／COM 资源，LPAC 的实际能力和兼容性须通过本机负向测试确认，不能凭名称验收。
+3. **效果 Broker。** 子进程不取得原仓库写权限、平台 DB、WinCred 或通用网络能力。文件、Shell、网络及插件能力保留，由同一 Attempt 的不可变权限逐项准入。Broker 每次写入或连接前重验原 Grant／绑定／Lease fence／时间及精确目标，处理路径替换、重解析点、重定向和凭据范围。Shell 子树仍受同一 OS 边界；撤销和过期立即拒绝后续效果。不得通过允许 App Server 原生工具绕过 Broker，也不得以全部禁用工具代替正向验收。
+4. **原实例凭据。** 原生 Owner 创建主进程持有的 opaque 对象，内部固定 OS 句柄、实例及策略摘要。验证器只认原生创建的同一实例；IPC、DB 字段、JSON、PID、调用方布尔和字符串均不能构造证明。此对象不成为第二个任务状态源。
+5. **持久结果。** 启动回执继续使用原加密回执。Broker 效果及终止证据绑定原 Attempt／claim／Lease／fence／worktree 和安装／策略身份，按独立域认证并追加保存。只保存恢复必需的去敏元数据；路径／正文按现有加密边界保存。
+6. **停止与终态。** 原生确认后停止接纳新效果，等待已接纳效果收束，再中断原 Turn 并终止全部自有进程。只有原 Owner、完整 Job 树、全部 Broker 操作以及 worktree 处置均有证据，才能在同一原 SQLite 事务记录终态、事件和释放／fence 原 Lease。协议完成事件不能自行产生 SUCCEEDED；产物及验收仍需独立业务证据。任何证明缺失、进程／效果未知、事务失败或重启丢失原句柄，保持 UNKNOWN／RECONCILING 及 Lease；重启只能消费此前已完整提交的可认证证据，不能从上游终态补造证明。
+
+### 本次需要的新增授权
+
+仅为第一个原生验证单元申请：
+
+- 在当前用户下创建具有唯一名称的自有临时 LPAC/AppContainer profile；已存在则拒绝复用。
+- 仅在该单元新建、确认归属的临时测试根及其子项增加相应 SID 的必要访问权限；不更改原项目、原工作树、现有诊断根的 Owner／DACL。
+- 启动无真实凭据的合成原生探针，执行文件／网络／进程边界的正反控制；仅处理本单元创建的 profile、句柄和进程。
+- 只有确认匹配本次创建身份且资源已收束后才删除自有 profile；清理失败保留并报告，不能删除同名既有资源。
+- 不修改防火墙、系统审计、证书信任；不安装服务，不获取真实凭据，不运行真实 Codex／DSH。用户原有禁止项继续适用。
+
+用户已明确授权以上单元一操作；不改变TASK-887和其他历史任务的权限、失败或轮次。系统证书信任、防火墙及既有目录权限仍禁止变更。
+
+实施复核：本机Windows 10.0.26320.0的TokenIsLessPrivilegedAppContainer查询返回87。Win32公开枚举不定义其完整返回契约，不能把失败输出当LPAC。保持创建时OPT_OUT属性，并用实际Token的DuplicateToken／AccessCheck验证ALL APPLICATION PACKAGES授权不成立、本实例SID授权成立；任一API失败或控制不符合仍不恢复线程。另须以普通AppContainer创建的同等实例作拒绝对照。此方法验证具体访问语义，不宣称获得Windows未提供的独立全局attestation API；实际文件／网络／COM负向控制及安装／Broker门禁仍必需。
+
+## Global Constraints
+
+- 主目录串行修改 codex/*；不新建开发工作树，不使用旧外部目录。
+- TASK-871／872／881／882 原失败、BLOCKED、轮次及所有 MAX3 保留；不导入旧夹具修复，不追加旧 ACK 采证预算。
+- 新功能的 Task Pack 不能解除历史阻断。针对新隔离边界的合成探针不复跑原 ACK 用例。
+- 确认前不创建业务执行资源。权限／基线变化必须拒绝；重复确认只有原 Attempt；UNKNOWN／RECONCILING 不重派。
+- DSH、真实 Codex 及 Electron 沙箱安全验证继续延期；真实 Electron 功能不能延期。UI/UX 后置。
+- 不使用 unsigned 包、路径哈希、模拟 verifier 或 Job 字符串充当生产安装／效果／终态证据。
+- 未取得全部当前安全及功能门禁、完整本地门禁和实际同 SHA CI 前不合并 main。
+- 所有旧断言、超时和精确延期保持；未知原因或未复现不得写成已修复。
+
+## Review Focus
+
+- 继承句柄、外部 COM／WMI broker 和 IPC 是否能逃离原实例效果约束。
+- 全新 SID 的权限是否经父目录继承或重解析点扩大到已有用户资源。
+- Child／Broker 在停止及 Grant 撤销交错时，是否仍有未收束效果。
+- 终态提交期间 Lease／注册身份／worktree 被更换，是否仍拒绝旧证明。
+- 同名 profile、PID 复用、晚到回调、重启及数据库回滚是否被误认成同一实例。
+
+## 实施顺序及可验收结果
+
+### 单元一：原生隔离与安装验证（本次决策后才编制批准 Pack）
+
+这是实现首次生产启动的前置安全工作，不以该单元通过声明用户闭环完成。先做此单元，以实际 OS 行为验证方案是否可行；失败先定位，不能改用测试布尔放行。
+
+**拟精确路径：**
+
+- apps/desktop/native/process-owner-addon.cc：复用既有 Owner／Job，增加独立隔离启动及 opaque 验证入口，原 start／stop 契约保持。
+- apps/desktop/native/binding.gyp：仅链接所需 Windows API 库及合成 probe target。
+- apps/desktop/native/confined-runtime-probe.cc：新合成自有进程探针，正反效果和自有后代。
+- apps/desktop/src/main/native-confined-owner.ts：main-only 原生实例封装及能力检查，不导出 renderer 权限入口。
+- apps/desktop/src/main/trusted-runtime-installation.ts：签名者与认证清单验证，unsigned／未知 signer 明确拒绝。
+- apps/desktop/tests/main/native-confined-owner.test.ts：真实 OS 边界、实例替换、失败清理、无关自有进程保全。
+- apps/desktop/tests/main/trusted-runtime-installation.test.ts：签名／清单篡改／闭包遗漏及错误传播；测试信任材料不能进入生产配置。
+- apps/desktop/packaging/runtime-manifest.json：只同步本单元新增 main 编译闭包，不借此认定安装可信。
+- docs/security.md：仅写已实现及实际验证的隔离／信任边界。
+- docs/architecture.md：同步新边界的责任与未接通部分。
+- docs/delivery/tasks/TASK-888.md：仅在本方案获批后创建本单元精确 Pack；不得声明旧任务获得新轮次。
+- docs/delivery/development-log.md：同一新问题及独立成果一次记录，旧条目不重写。
+- docs/requirement-traceability-matrix.md：REQ-021／025／037／094／095／099 的真实证据链接。
+- docs/superpowers/plans/2026-12-07-protected-runtime-boundary-proposal.md：保存本提案及决定。
+
+**Interfaces：**
+- 消费：可信 main 的原 Attempt 标识、精确认证安装清单、全新自有根、固定能力集合。
+- 产生：不可通过普通 JS 对象构造的 confined Owner 实例；实际策略匹配检查及停止／清理结果。
+- 不产生：Task／Attempt 状态、Grant、Lease 释放、正式启动 IPC 或生产 signer 默认值。具体 TypeScript／N-API 签名在批准 Pack 中固定后实施。
+
+- [ ] 先新增原生断言：实际 token、SID 和 Job 不合格时不恢复主线程；正向允许的自有资源能访问，越界文件／网络／COM 不能访问。
+- [ ] 新增失败矩阵：profile 碰撞、DACL／令牌／Job 配置失败、镜像变化、I/O 未收束、子树及清理故障均不能生成可信结果。
+- [ ] 对新用例取得有意义 RED，再实现既有 Owner 的最小扩展；不修改旧测试／loader。
+- [ ] 执行一次针对性安全审查，集中修正后验证全部新正反控制。mock 注入仅覆盖故障，不代替实际 OS 负向控制。
+- [ ] 固定候选运行适用完整门禁和实际 CI，明确原生测试数量及真实 OS 控制；没有可信安装材料时，安装正向验收标 BLOCKED，不能报全部完成。
+
+### 单元二：逐效果 Broker 与正式 Protected 启动
+
+先确定并验证固定 Codex 版本可用的工具接入协议；不发明 App Server 方法，不把测试私有方法冒充 upstream 稳定 API。若固定版本不能保证所有效果均经过 Broker，则正式启动继续拒绝，记录兼容性阻断。
+
+- [ ] 批准新精确范围后实现同一 Attempt 的冻结策略及受控效果 Broker；覆盖文件、Shell、网络、插件的获准正例、越权拒绝、撤销和正在进行效果收束。
+- [ ] 复用 ProtectedProposalAuthority.claimQueuedContext／verifyClaimedContext／prepareReceipt、GitWorktreeService、LeaseRenewalSupervisor。安装及效果边界通过后才允许领取与创建执行资源，最后写流前再次复核。
+- [ ] main 安装正式执行组合；沿既有 proposal:authorize 原队列触发，不另收 renderer 的 Proposal／批准布尔／PID／证明。
+- [ ] 使用真实 Electron IPC、合成凭据及假 App Server 完成原生授权→唯一 Attempt→审核基线 worktree→原启动回执；原确认拒绝／权限变化必须零外部启动。
+- [ ] 失去边界／续期或任何不确定性立即拒绝新效果并隔离原 Attempt；不自动创建替代 Attempt。
+
+### 单元三：可信停止、终态／Lease 原子事务及重启消费
+
+- [ ] 先固定证据模型；新增向前迁移，不编辑033或其他历史 SQL。新记录只附着原 Attempt，不创建第二套生命周期状态。
+- [ ] 事务内认证原加密上下文、原回执、OS 实例及效果收束证明，并重读原 Task／Work／Request／Grant／Lease／fence／worktree。允许的结果必须与证据严格对应。
+- [ ] 正式 task:cancel-running 按主进程派生来源接通 Protected 原实例；拒绝确认不 interrupt／stop，重复停止幂等，整树／Broker 仍活跃时不释放。
+- [ ] 验证事务任意故障全回滚；UNKNOWN／RECONCILING 只有可认证的原完整证据才能终结，缺失／矛盾／晚到／重放／跨 Workspace／新 fence 均拒绝。
+- [ ] 用真实 Electron 重启和真实自有进程树验证停止与消费；启动 ACK 和上游 COMPLETED 本身都不能触发释放。
+- [ ] 完整 build、lint、全部非零 typecheck、完整 unit／contract、真实 Electron、浏览器、数据库／安全／恢复及包装检查，按 quality-gate 顺序治理；取得实际同 SHA CI 后再判断功能验收与 main 条件。
+
+## 决策后的接续
+
+当前仅请求批准上述架构方向及单元一的新增 OS 权限范围，不自动批准未定 signer、不自动批准后续尚未列明的文件，不改变现行安全目标。后续普通实现选择及已批准范围内的修复直接推进，不按每个命令请求确认。独立安装材料缺失不阻止已经获准的内部隔离与 Broker 开发，但确实阻止正式运行验收和不具备条件的 main 合并。
+
+## 单元一兼容性比较提案（待批准，尚未实施或运行）
+
+决定：用户2026-12-07明确选择“批准这一次测试专用比较”。仅本节的一次临时比较获准；原标题保存提案时点，执行及恢复结果回写同一TASK-888／DEV-888，不扩大生产权限或后续验证预算。
+
+实际结果：一次比较已执行，20项中仅选定1项运行并失败，其余19项筛选未运行。精确单一registryRead SID的实际Token／LPAC／低完整性／Job检查通过；两固定key错误均5→0，WSAStartup失败10107→初始化成功，直接连接仍拒绝10013，自有Child从CreateProcess5→成功。scratch写、越界文件读写拒绝及COM构造拒绝保持。这定位了当前合成探针零能力初始化策略的兼容性缺口，不能延伸为旧ACK／WAL已修复，也不能证明这两个具体key各自是唯一依赖。
+
+比较本身没有通过：Job实际4成员，预期root＋显式Child为2；原生inspect已逐成员复核相同包SID、低完整性、精确能力及Job资格，但没有记录额外2个进程的镜像来源，不能猜为合法系统helper。失败发生在数量断言，之后独立逐PID停止断言没有执行；finally停止／profile清理未报错，不能冒称完整树正向验收。没有放宽断言、重复运行或继续完整门禁／CI。
+
+恢复结果：两个源码及102份构建产物（共104文件）全部SHA一致，临时registryRead模式和独立诊断用例已撤回；生产精确零能力、原测试及45000ms保持。原始临时补丁、输入SHA、失败JSON、固定元数据、构建日志和恢复回执保存在.superpowers/task888-evidence/registry-comparison-*，用户资料、旧Task／脏树及冻结历史复核无变化。一次比较预算已耗尽，第1轮／MAX3及全部旧阻断不变。
+
+当前零capability LPAC合成探针的WSAStartup返回10107、自有同镜像CreateProcess返回5；两处固定HKLM初始化key的KEY_QUERY_VALUE均返回5，自身镜像read／execute及mswsock加载成功。普通用户正向控制成功。这支持注册表初始化访问不足的假设，但不能证明它是两项失败的唯一原因，也不能把初始化失败当作网络围控成功。[Microsoft的LPAC说明](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer)明确区分registryRead能力；现有自有profile／全新测试目录授权没有包含此系统资源能力。
+
+拟仅申请一次受控比较：保持TASK-888第1轮／MAX3及14路径，临时补丁仅涉及process-owner-addon.cc的SA_OWNER_TEST构建和native-confined-owner.test.ts中的独立诊断用例。生产入口仍精确三参数、精确零capability，不增加IPC、业务状态或生产默认能力。先保存这两个源码及生产／测试构建产物SHA；比较完成后按SHA恢复，不将临时能力补丁纳入候选提交。
+
+- 仅一个全新自有LPAC实例取得由系统DeriveCapabilitySidsFromName解析的registryRead SID。恢复前及运行观察都须验证实际Token能力集合精确等于该一个SID，其他LPAC／低完整性／包SID／Job／镜像检查保留。不能用capability数量或测试布尔替代SID匹配，不授予internetClient、privateNetwork、lpacCom或凭据能力。
+- 一次测试调用，仅使用已编译的自有合成探针及自有localhost控制端口。与保存的零能力失败元数据比较固定key访问状态、WSA初始化／连接错误码、同镜像子进程创建和Job全部成员；原网络用例、断言、45000ms和旧ACK预算保持不变，不原样重跑原失败。连接若意外成功即按安全失败停止，不放宽断言。
+- 探针只主动打开既有两处固定系统初始化key的KEY_QUERY_VALUE，不读取值、不枚举注册表、不接触真实Codex／DSH／WinCred或用户数据。registryRead并不是这两处key的专用白名单，实际访问由Windows既有ACL决定；这正是需要新增敏感权限授权的原因。不得因此修改系统ACL、证书或防火墙。
+- 只记录原有布尔、固定错误码、能力SID匹配结果和自有进程身份，保持有界IO及自有树停止／profile清理。创建、观察、停止或清理出现不确定即停止并保存现场，不终止未知进程。
+- 本提案只增加一次诊断预算，不授权完整门禁、CI、原测试重复或生产能力。任何结果均先分析，不将偶然通过提升为根因解决；比较后仍须独立决定兼容性修复、最小生产策略及其安全审查。原TASK-871／872／881／882失败、BLOCKED和全部MAX3保持。
+
+### 比较后建议（待批准，不执行）
+
+决定：用户随后明确“批准”，仅授权本节的一次自有Job成员身份采集。同两文件临时补丁、一个LPAC／合成探针、原数量断言／45000ms、只读身份及签名／内容元数据、finally清理留痕和按SHA恢复均保持；不增加生产能力或原ACK／完整门禁／CI预算。原第1轮／MAX3及全部旧失败／BLOCKED／MAX3不变。下文为批准时的提案原文，执行结果写回同一记录。
+
+先分类额外2个自有Job成员，再决定正式最小能力策略。现有源码只有原生root及探针Child两处显式创建，现存日志没有额外镜像身份，不能仅凭进程数量或猜测conhost来修改验收预期。拟在同两路径的临时测试分支增加有界逐成员元数据：实际原句柄／PID、root或原probe镜像匹配、仅限SystemRoot内镜像的分类及只读签名／内容指纹，其他路径只输出未知类别与摘要；不输出任意路径或正文。清理结果在finally独立留痕，原数量断言不改。若另行批准一次采集，仅一个自有LPAC及原探针，仍不运行原网络用例／ACK／完整门禁／CI，结束按SHA恢复。这个新预算当前未授权，不能沿已耗尽比较原样追加。生产registryRead、安装策略及正式授权变更均不在此建议中，须先依据完整身份与风险证据提出修订。
+
+执行结果：获批的一次身份采集已完成并停止。20项仅1项运行且仍因4≠2失败，19项筛选未运行。启动前只观察原probe；启动后为原probe51456、显式Child50024、两个System32/conhost.exe（16500／14880）。四成员实际包SID／低完整性／精确单一能力／Job匹配，两个conhost的全字节SHA同为867408118c9b7204e01aca86ad25aa57301902ab0d22bfd2d72ab080db7fb2a5。句柄固定下的内嵌签名检查为TRUST_E_NOSIGNATURE（0x800B0100），不是Windows目录本身不可信的证明。对同一SHA文件的后续只读Get-AuthenticodeSignature返回Valid／Catalog、公开签名者Microsoft Windows；这解释当前内嵌检查的缺口，不把Catalog推成既有应用签名合同的通用回退。Microsoft文档将[conhost定义为控制台API宿主](https://learn.microsoft.com/en-us/windows/console/definitions)，本次没有采集父子边，不能另造每个helper与特定console的精确配对。
+
+finally独立证据为TERMINATED、4个已记录PID全部退出、profileCleaned true；这证明本次已观察实例的收束，不是业务终态／Lease授权。源码与102份构建产物共104文件按SHA恢复，采集模式已撤回；原生构建、临时lint／Desktop typecheck通过，没有运行原网络用例、旧ACK、完整门禁或CI。两次不同目的的采集原始失败均保留，不报告目标集通过。当前第1轮／MAX3与全部旧失败／BLOCKED／MAX3不变；两项一次预算均已耗尽。
+
+### 第2轮有界兼容性修订提案（未批准，不实施）
+
+决定：用户2026-12-07明确“批准”本节完整方案，现进入TASK-888第2轮／MAX3。14路径、生产精确registryRead权限及严格成员验收合同修订、一轮针对审查／集中修正、目标全绿后一次完整门禁和实际CI均获准；失败即停，原第1轮、两次采集失败及全部旧阻断／MAX3保持。原标题及下文保存批准时提案，不作为当前未授权的事实。
+
+已有实测支持两个具体修订点：零capability缺少Windows初始化访问，以及固定两个进程的假设漏掉实际控制台宿主。拟在原14路径内进入第2轮／MAX3，不新建Task或重置旧阻断；不更改探针为GUI／detached、不引入旧fixture修复，不以数量2→4或大于等于2代替身份验证。
+
+1. **明确最小基础能力。** 原生实例内部只允许由系统解析的精确一个registryRead SID，恢复前及每次观察核对实际SID集合与enabled／deny-only属性；不接受renderer／调用方批准布尔或可配置能力数组。保持LPAC、低完整性、唯一包SID、非breakaway Job及镜像完整性。registryRead可访问Windows既有ACL允许的系统注册表资源，不能宣称仅两个key；此生产能力及原零能力合同的变更需要用户明确批准。无网络／COM／凭据新能力，正式IPC仍不接通。
+2. **严格完整成员身份。** 原root及本测试显式Child须继续来自原已固定镜像；额外成员仅认可固定SystemRoot/System32/conhost.exe。该原文件须先取得只读固定句柄、拒绝路径替换／重解析、认证真实Catalog成员并冻结完整字节及身份，所有实际成员继续验证原Token／Job；同名、其他路径／镜像、修改、缺证明或新增未知成员均拒绝。不把本机观察到的SHA或证书Subject自动当生产根信任。Catalog成功须同时有WinVerifyTrust明确零返回及状态关闭成功、有效Authenticode链／撤销缓存证明和独立Microsoft根公钥策略；[Microsoft root policy](https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certverifycertificatechainpolicy)本身不做其余链验证，BOOL成功也不能忽略dwError。禁止启用测试根、忽略撤销或导入证书；缓存缺失继续失败关闭。OS宿主合同与应用安装的原内嵌签名合同分开，不放宽后者。
+3. **经批准后才更新本项验收合同。** 原网络初始化／10013拒绝、文件／COM负向、显式Child、自有整树停止及无关自有进程保持的断言不变。固定总数断言拟改为逐个验证全部实际成员、明确两个工作负载以及严格认证的有限控制台宿主；未知身份和数量上限仍拒绝。新增伪造宿主、错路径／内容／签名或链、错SID／能力、退出／清理不确定的反例，先有效RED再GREEN。不降低门限、改超时或新增skip，保留原2与4失败证据。
+4. **一次针对审查及集中修正。** 此合同修订须另做一次原生安全审查及一次集中修正，范围仍14路径，不触及旧耗尽Task／SQL／loader。目标全绿后只执行一次完整本地门禁及实际同SHA CI，失败即停；不得以本项独立通过声明正式执行、Broker／终态／Lease或main条件全部满足。
+
+本节仅为具体待批修订，没有生产代码／能力变更或新增测试预算。批准前继续保留当前零能力源码及原断言，TASK-871／872／881／882全部原失败／BLOCKED／MAX3保持。正式授权执行、可信安装bootstrap、Broker及终态事务仍沿已批准架构后续单元，不由此提案跳过。
+
+## 依据
+
+- [当前安全边界](../../security.md)：TASK-824／826／827／843／887 的限制。
+- [Codex 边界与固定版本事实](../../adapters/codex.md)：workspace-write、测试 verifier 与 observation-only 终态限制。
+- [Windows AppContainer／LPAC 的 SID、能力和 DACL 机制](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer)：创建 profile 及实际令牌配置是新的 OS 操作，不能通过 Job 观察推导。
+- [Windows WinVerifyTrust](https://learn.microsoft.com/en-us/windows/desktop/api/wintrust/nf-wintrust-winverifytrust)：只有明确零返回是信任动作成功，且不替代预期签名者策略。
+- [Windows PE 签名范围](https://learn.microsoft.com/en-us/windows/win32/secbp/understanding-pe-signatures)：PE 签名不等同全部资源闭包认证。

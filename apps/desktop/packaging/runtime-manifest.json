@@ -132,6 +132,11 @@
       "kind": "build"
     },
     {
+      "from": "apps/desktop/dist/main/native-confined-owner.js",
+      "to": "dist/main/native-confined-owner.js",
+      "kind": "build"
+    },
+    {
       "from": "apps/desktop/dist/main/native-decision-resolution.js",
       "to": "dist/main/native-decision-resolution.js",
       "kind": "build"
@@ -264,6 +269,11 @@
     {
       "from": "apps/desktop/dist/main/team-ipc.js",
       "to": "dist/main/team-ipc.js",
+      "kind": "build"
+    },
+    {
+      "from": "apps/desktop/dist/main/trusted-runtime-installation.js",
+      "to": "dist/main/trusted-runtime-installation.js",
       "kind": "build"
     },
     {

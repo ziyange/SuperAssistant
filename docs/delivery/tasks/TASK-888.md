@@ -1,0 +1,108 @@
+# TASK-888: 原生 LPAC 隔离与签名运行清单验证
+
+## Status
+APPROVED
+PHASE: PHASE-007
+MAX_ITERATIONS: 3
+user_confirmed: true
+用户2026-12-07明确批准运行架构、自有临时隔离身份及新建测试目录必要权限，并随后明确批准原14路径的第2轮兼容性修订。基线401af2b027ab411058f512e27c26b00f579c4590，主目录codex/phase-007-confined-runtime，当前第2轮／MAX3。原第1轮失败及两项一次采集保留。此独立原生边界单元不重开TASK-871／872／881／882，原失败、BLOCKED、轮次及全部MAX3不变，不增加原ACK采证预算。
+
+## Requirement IDs
+REQ-021, REQ-025, REQ-037, REQ-094, REQ-095, REQ-099
+
+## Objective
+在既有原生Owner内新增每实例LPAC／Job边界及main-only opaque实例验证，并提供独立签名者／认证清单验证。用真实Windows合成探针证明受限正反效果及自有树停止；不将原生观察、unsigned包或模拟验证器当作正式运行许可。
+
+## Context Pack
+[已批准方案](../../superpowers/plans/2026-12-07-protected-runtime-boundary-proposal.md)的单元一。原Job只约束自有进程生命周期，不约束文件／网络／COM，也不认证安装。TASK-887正式授权队列及从未领取撤回已验收；正式执行、运行中终态／Lease释放仍缺独立证据。本项只实现首个安全前置单元，不替代后续Broker及终态事务。
+
+## Must Read
+- AGENTS.md
+- docs/README.md
+- docs/product.md
+- docs/requirements.md
+- docs/requirement-traceability-matrix.md
+- docs/architecture.md
+- docs/data-model.md
+- docs/security.md
+- docs/adapters/codex.md
+- docs/api/sai.md
+- docs/delivery/phase-007-integration-recovery.md
+- docs/delivery/tasks/TASK-887.md
+- docs/superpowers/plans/2026-12-07-protected-runtime-boundary-proposal.md
+- docs/verification/quality-gate.md
+- docs/verification/test-strategy.md
+- docs/verification/scenarios.md
+- docs/decisions/ADR-009-development-records.md
+
+## Allowed Files
+- apps/desktop/native/process-owner-addon.cc
+- apps/desktop/native/binding.gyp
+- apps/desktop/native/confined-runtime-probe.cc
+- apps/desktop/src/main/native-confined-owner.ts
+- apps/desktop/src/main/trusted-runtime-installation.ts
+- apps/desktop/tests/main/native-confined-owner.test.ts
+- apps/desktop/tests/main/trusted-runtime-installation.test.ts
+- apps/desktop/packaging/runtime-manifest.json
+- docs/security.md
+- docs/architecture.md
+- docs/delivery/tasks/TASK-888.md
+- docs/delivery/development-log.md
+- docs/requirement-traceability-matrix.md
+- docs/superpowers/plans/2026-12-07-protected-runtime-boundary-proposal.md
+
+## Forbidden Files
+清单外文件、旧耗尽Task及原ACK／WAL／Buffer／loader、历史SQL／冻结审计／归档、旧脏工作树、原8份用户未跟踪资料、用户数据库和真实凭据。不得改系统证书信任、防火墙、审计或安装服务；不得终止未知进程。不得以本项启用生产运行、写业务终态、释放Lease或自行合并main，不运行真实Codex／DSH。
+
+## Interfaces / Contracts
+main-only native.startConfined(executable,newRoot,attemptIdentity)只创建全新自有根及唯一profile，返回原生type-tagged Owner；沿既有write／read／stop异步IO，新增inspect／cleanup及verifyConfined(owner,attemptIdentity)。验证只能检查真实原实例，普通对象、旧Owner和其他Attempt均拒绝。原start／stop返回不变。安装验证要求主进程固定的独立公钥及预期PE签名者，签名认证完整清单后逐文件锁定／校验；缺配置、unsigned／未知签名者、路径逃逸或闭包遗漏均拒绝。测试故障注入仅在SA_OWNER_TEST构建中存在，生产不能接受该参数。
+
+第2轮已批准契约：原生基础能力由零修订为精确一个系统解析的registryRead SID（实际enabled、非deny-only），不新增网络／COM／凭据能力，也不接受调用方能力集合。registryRead访问依Windows既有ACL，不限于两个诊断key。inspect只在真实全成员资格通过后返回policyId、capabilitySid及同一PID快照的members（WORKLOAD／SYSTEM_CONSOLE及冻结镜像摘要）；原工作负载只认固定原镜像，系统成员只认固定SystemRoot/System32/conhost.exe的真实Catalog＋正常Authenticode链／撤销缓存＋独立Microsoft根公钥策略及冻结完整身份。未知成员一律拒绝；原应用安装内嵌签名合同不增加Catalog回退。
+
+## Data Constraints
+不迁移SQLite、不创建Grant／Attempt／Lease或第二套状态源。原生实例只持有内核句柄、身份和创建资源的生命周期。句柄／停止／清理不确定不能报告可用或完整清理；未知进程、既有同名profile、原目录均不得处理。新建根显式限定访问，保留其身份句柄，拒绝重解析点及替换。签名公钥不是来自待验证清单自身，不使用真实签名私钥或改变系统根证书。
+
+## UI Constraints
+不更改五导航、正式授权文案或IPC，不开展视觉优化。不能把本项测试Owner显示为生产可执行Function；正式Protected运行仍须后续独立提供者。
+
+## Implementation Requirements
+内联TDD，先有效RED再实现；复用原Owner／Job及有界IO，不更改旧fixture。profile随机唯一，碰撞拒绝复用；只对新建自有测试根授予LPAC SID必要访问，挂起创建后检查真实Token、低完整性、精确registryRead能力及Job归属，再恢复主线程。System32/conhost.exe只读认证／固定，不改系统Owner／DACL／信任或防火墙；Catalog须校验真实成员且所有trust／close／链策略结果明确成功，禁用测试根及忽略撤销回退。完整Job成员均验证原Token与原／严格OS镜像身份，原固定数量判断经本次明确授权改为完整身份判断，不能直接2→4。无网络能力的直接访问限制不是网络工具被全局禁用，后续合法效果由Broker承接。本项不实现该Broker或声称全部工具正向完成。原生应用安装检查只读系统信任且失败关闭；签名清单还需完整文件身份／内容和加载闭包，不把WinVerifyTrust独立当全部证明。第2轮一次独立只读安全审查及一次集中修正。目标全绿后一次完整本地门禁及实际同SHA CI，失败即停，不重复刷绿，不重置MAX3。
+
+## Test Requirements
+真实OS正反控制：自有scratch可写、原始私有目录／相邻文件不可写，直接网络和COM调用受限；继承的自有后代仍同LPAC／Job，自有整树停止后无关自有进程保持。原实例／错误Attempt／伪造或旧Owner拒绝，启动前各固定故障不恢复子线程，清理故障不假报profile已删除。安装验证覆盖独立签名清单、真实PE签名检查、内容变化、遗漏、非规范／重解析路径和错误传播；不提供产品可信签名安装材料的正向验收。完整build／lint／typecheck、非零Adapter扫描、unit／contract、真实Electron／浏览器及适用安全／包装／治理／实际CI仍按现行门禁；零扫描、额外skip不能通过。
+
+第2轮保留原网络初始化／10013、文件／COM负向、显式Child、全树停止及无关进程正例；将本项固定总数断言修订为完整PID覆盖、两个预期工作负载及全部额外成员的严格OS身份。新增零／错能力、错路径／内容、Catalog／链／根／关闭失败、未知额外镜像及清理不确定反例；不改探针为GUI／detached，不调整时限、门限或增加skip。测试故障注入只覆盖错误，不替代真实OS正例。
+
+## Acceptance Criteria
+真实OS控制证明本项隔离原语、实例连续性和保守清理；原接口回归保持。安装验证拒绝未认证或不完整运行闭包，真实生产签名安装材料缺失如实标为未验收。本项成果不能作为正式启动／终态／Lease释放或main合并的充分条件；原阻断保持。
+
+## Done Definition
+14精确路径内实现、一次独立审查、适用完整本地及顺序治理／实际同SHA CI，证据回写同一DEV-888。安装正向生产证据及后续效果／终态门禁缺失时保留阻断，不假报闭环完成。
+
+## Risks
+LPAC兼容性、默认系统资源能力、外部broker及句柄继承须实测；仅进程树归属不足以证明围控。当前unsigned构建不能自举成可信安装，受信main／安装配置是外部前提。测试签名材料不进入生产配置，profile清理失败保留自有资源并报告。
+
+## Output Required
+有真实Windows证据的原生隔离边界、失败关闭的安装验证、原接口保全，同一中文记录；明确未实现Broker／正式执行／运行终态与Lease释放。
+
+## Execution Plan
+- [x] 固定范围、保存原资料指纹，新增隔离及安装反例RED。
+- [ ] 原生／main最小实现及新正反控制GREEN，保留故障现场。
+- [ ] 一次独立审查与集中修正，固定提交完整门禁及实际CI。
+- [ ] 同一DEV-888收尾，按实际条件继续后续集成。
+
+## Review Focus
+新profile与目录归属／碰撞、Token及Job检查在Resume前、全部句柄及副作用收束、外部broker路径、伪造native capsule、源镜像／清单TOCTOU、错误清理不删除既有资源、安装bootstrap限制，旧阻断及MAX3不被绕过。
+
+## Current Gate
+BLOCKED — 当前已批准第2轮／MAX3。初次完整目标44/44、零skip；一次独立只读审查0 Critical／2 Important／1 Minor，3项定向有效RED后完成唯一集中修正，最终完整目标45/45、零skip。无效pin句柄不再永久占槽，真实未关闭catalog上下文由同一retainedOwner持有，原生容量在成功重试前保持，成功后归还；工程旧事实明确标注历史。完整生产build及全应用／顺序治理门禁尚未运行，实际CI为planned；此前失败及所有旧BLOCKED／MAX3保留，尚未验收。仅在本轮一次完整门禁及同SHA实际CI通过后评估本项独立成果，不因此认定正式启动／终态Lease或main条件已全部满足。
+
+第1轮历史 BLOCKED — 当时第1轮／MAX3。一次独立只读审查为0 Critical／4 Important／1 Minor，按原范围集中修正；回调类型、root／scratch目录custody、镜像同长篡改及启动失败清理责任反例均已验证。安装验证15/15；集中修正及新夹具错误保全后，两个文件共34项中33项通过、1项已知失败明确筛选未重跑，不能报告目标全绿。新夹具finally覆盖错误导致lint的11处失败保留，改为保留原错误及清理错误的集中收尾后lint及受影响验证通过；全部workspace typecheck及Desktop复查通过，Codex16源／17测试、DSH9源／12测试均非零。原生与main构建通过，不等于生产build、完整unit／contract、Electron／浏览器、包装、顺序治理或实际CI；这些当时未运行。
+
+比较前零capability探针的WSAStartup10107、自有CreateProcess5未解释；原断言／45000ms及生产零能力不变，不以初始化失败证明网络围控。两处固定系统key访问拒绝最初仅支持假设。用户2026-12-07明确批准原计划“单元一兼容性比较提案”的一次测试专用registryRead比较：只临时修改原生SA_OWNER_TEST分支及现有原生测试文件，精确SID校验、一个探针、原测试不重跑，采集后按SHA恢复源码及产物；不授予生产能力或完整门禁／CI预算。本项不获得新轮次，TASK-871／872／881／882原失败、BLOCKED、轮次及全部MAX3保持。完整结果及Daybreak旧提交发现回写[同一DEV-888](../development-log.md#记录-dev-888)；当前候选未提交、未推送、未合并main，正式运行安全前提未验收。
+
+一次获批比较已执行并停止：实际精确单一registryRead Token下固定key访问5→0、WSA10107→初始化成功／直接连接拒绝10013、自有CreateProcess5→成功，其他负向效果保持，定位当前合成探针初始化策略缺口，不解释旧ACK。比较仍失败（1失败、19筛选未跑）：Job实际4成员而原预期2，额外2个镜像来源未采集；不改数量断言。失败后的独立逐PID停止断言未执行，finally停止／清理未报错不冒称整树正向已验收。104文件恢复SHA全部一致，原生产零能力及原测试保持；原一次预算耗尽，不继续运行。下一步元数据分类建议仅准备在原计划中，尚未批准；正式能力策略、完整门禁／实际CI和main继续BLOCKED。
+
+后续用户明确“批准”原计划比较后建议：只追加一次同两文件临时自有Job成员身份采集；真实包SID／capability／Job检查、原数量断言／45000ms保持，最多64成员中诊断只接受不超过8个，输出原句柄／PID、原probe匹配及SystemRoot内镜像只读签名／内容指纹，其他路径只给未知类别／摘要。finally独立记录停止与清理，随后源码及产物按SHA恢复。不更改生产能力、不运行原ACK／完整门禁／CI、不增加轮次。此预算只覆盖一次采集，结果另行分析并回写同一DEV-888。
+
+该一次身份采集已执行并停止：1项仍因4≠2失败、19项筛选未跑。两个额外成员均为System32/conhost.exe，同一内容SHA及实际Token／Job匹配；后续同SHA只读签名查询为Valid／Catalog，原生内嵌检查的0x800B0100不能用作Catalog验收或应用签名回退。finally记录4个已观察PID全部退出、TERMINATED及profileCleaned true，仅证明本次观察实例收束。104文件恢复SHA一致、原8份用户／3脏树／旧Task及冻结保全；没有继续运行测试、完整门禁或CI。当前仍第1轮／MAX3和BLOCKED。第2轮最小registryRead及严格OS宿主身份合同修订仅在原计划形成具体提案、尚未批准，不实施或运行；不能直接将数量2改为4或放宽原断言。
