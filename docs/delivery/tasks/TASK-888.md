@@ -98,7 +98,7 @@ LPAC兼容性、默认系统资源能力、外部broker及句柄继承须实测�
 新profile与目录归属／碰撞、Token及Job检查在Resume前、全部句柄及副作用收束、外部broker路径、伪造native capsule、源镜像／清单TOCTOU、错误清理不删除既有资源、安装bootstrap限制，旧阻断及MAX3不被绕过。
 
 ## Current Gate
-BLOCKED — 用户已批准第3轮／MAX3最后一次有界修复，15路径范围现生效；一次定向6/6通过（原失败340.25ms，五种完整快照变异控制均拒绝），42项明确筛选未运行；目标lint及Desktop typecheck通过，最终完整门禁／实际CI尚未运行。仅获准修复下述比较开销，不宣称它是第2轮全部耗时唯一来源。所有原失败／BLOCKED／MAX3保持。
+BLOCKED — 第3轮／MAX3最后一次完整门禁已失败停止，修复及测试预算耗尽。固定42d1ad97c645bc529d5d9820087c04ccd999143b，build／原生预检通过；1万任务目录p95 230.0847ms超过200ms，详情p95 4.0091ms，全部可达且数据库不变仍不满足门禁。此后全lint／typecheck、完整unit／contract、真实Electron／浏览器、包装／原生、顺序治理及实际CI未执行；未push或合并main。先前定向6/6（原失败340.25ms、五种完整快照变异控制）及目标静态通过保留，42筛选未跑，不冒充完整验证或旧ACK／WAL修复。575源输入不变，clone干净，旧资料及所有原失败／BLOCKED／MAX3保全。当前不再授权修改产品、测试重跑或CI；仅保存失败及只读分析。目录实现／基准未变化，缺分段及资源指标，未确认性能根因，不另开Task绕过。
 
 第2轮历史：
 BLOCKED — 第2轮／MAX3已按唯一完整门禁失败停止。实现、一次审查及集中修正后的目标45/45零skip，固定候选bd9747cff2d13a105887396f92e5b7cf29147f6f（14路径）。生产build、原生预检、1万任务预算、全lint及所有workspace typecheck通过；完整unit的decision-resume.test.ts原同步directed resume claim用例8981.77ms超过原5000ms，801通过／1失败后bail。实际仅22文件执行断言，15个当前文件用例及195后续空文件容器未执行，不能报完整unit通过。后续contract、Electron／浏览器、包装／原生、顺序治理及实际CI未运行，未push或合并main；575应用输入不变，所有原资料及旧BLOCKED／MAX3保全。停止后只读分析已记录原计划；第3轮15路径的等价完整字节严格比较修订仅为待批提案，未改允许清单、未应用补丁、未再测试或重置轮次。
