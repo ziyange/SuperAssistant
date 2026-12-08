@@ -1,4 +1,6 @@
 const assert = require('node:assert/strict');
+const { Buffer } = require('node:buffer');
+const process = require('node:process');
 const { spawnSync } = require('node:child_process');
 const { existsSync, linkSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
