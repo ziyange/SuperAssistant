@@ -62,6 +62,7 @@ function stageInputs(source, stage) {
     let target;
     if (/^apps\/desktop\/dist\/(?:main|preload|renderer)\/[a-zA-Z0-9@._/-]+$/.test(entry.from)) target = entry.from.slice('apps/desktop/'.length);
     else if (['apps/desktop/dist/native/wincred_native.node', 'apps/desktop/dist/native/process_owner.node'].includes(entry.from)) target = entry.from.slice('apps/desktop/'.length);
+    else if (entry.from === 'apps/desktop/native/build/Release/protected_mcp_bridge.exe') target = 'dist/native/protected_mcp_bridge.exe';
     else if (/^packages\/(?:domain|persistence|codex-adapter)\/dist\/[a-zA-Z0-9@._/-]+$/.test(entry.from)) target = entry.from.replace(/^packages\/([^/]+)\/dist\//, 'node_modules/@super-assistant/$1/dist/');
     else if (/^node_modules\/zod\/[a-zA-Z0-9@._/-]+$/.test(entry.from) || /^node_modules\/better-sqlite3\/(?:lib\/[a-zA-Z0-9@._/-]+|package\.json|prebuilds\/win32-x64\.node)$/.test(entry.from)) target = entry.from;
     else fail('INVALID_RUNTIME_MANIFEST');
@@ -69,7 +70,8 @@ function stageInputs(source, stage) {
     if (target !== entry.to || seenFrom.has(entry.from.toLowerCase()) || seenTo.has(entry.to.toLowerCase())
       || entry.kind !== (dependency ? 'dependency' : 'build')
       || (dependency ? !/^[a-f0-9]{64}$/.test(entry.sha256) : 'sha256' in entry)
-      || !['.js', '.cjs', '.mjs', '.json', '.html', '.css', '.node', '.sql'].includes(extname(entry.from).toLowerCase())) fail('INVALID_RUNTIME_MANIFEST');
+      || (!['.js', '.cjs', '.mjs', '.json', '.html', '.css', '.node', '.sql'].includes(extname(entry.from).toLowerCase())
+        && entry.from !== 'apps/desktop/native/build/Release/protected_mcp_bridge.exe')) fail('INVALID_RUNTIME_MANIFEST');
     seenFrom.add(entry.from.toLowerCase()); seenTo.add(entry.to.toLowerCase());
     const from = resolve(source, ...entry.from.split('/')), to = resolve(stage, ...entry.to.split('/'));
     if (!inside(source, from) || !inside(stage, to)) fail('INVALID_RUNTIME_MANIFEST');
@@ -127,7 +129,7 @@ async function main() {
     existingDirectory(output, 'UNSAFE_OUTPUT_PATH');
     if (readdirSync(output).length !== 0) fail('OUTPUT_NOT_EMPTY');
     const paths = await packager({ dir: stage, out: output, name: 'SuperAssistant-Test', platform: 'win32', arch: 'x64',
-      electronVersion: version, asar: { unpack: '**/*.node' }, prune: false, overwrite: false, quiet: true, tmpdir: temporary,
+      electronVersion: version, asar: { unpack: '{**/*.node,**/dist/native/protected_mcp_bridge.exe}' }, prune: false, overwrite: false, quiet: true, tmpdir: temporary,
       download: { cacheRoot: join(temporary, 'electron-cache'), tempDirectory: temporary, mirrorOptions: { resolveAssetURL: details => {
         if (details.version !== 'v' + version) fail('ELECTRON_VERSION_MISMATCH');
         const name = details.isGeneric && details.artifactName === 'SHASUMS256.txt' ? 'SHASUMS256.txt'

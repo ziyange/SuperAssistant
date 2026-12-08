@@ -2465,6 +2465,21 @@
       "from": "packages/persistence/dist/sqlite/migrations/036-decision-request-bindings.sql",
       "to": "node_modules/@super-assistant/persistence/dist/sqlite/migrations/036-decision-request-bindings.sql",
       "kind": "build"
+    },
+    {
+      "from": "apps/desktop/dist/main/protected-broker-transport.js",
+      "to": "dist/main/protected-broker-transport.js",
+      "kind": "build"
+    },
+    {
+      "from": "apps/desktop/dist/main/protected-effect-broker.js",
+      "to": "dist/main/protected-effect-broker.js",
+      "kind": "build"
+    },
+    {
+      "from": "apps/desktop/native/build/Release/protected_mcp_bridge.exe",
+      "to": "dist/native/protected_mcp_bridge.exe",
+      "kind": "build"
     }
   ]
 }

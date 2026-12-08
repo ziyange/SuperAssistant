@@ -61,7 +61,7 @@ async function main() {
   }
   assert.deepEqual([...actual].sort(), [...expected].sort(), 'bundle must contain exactly the explicit runtime manifest');
   const unpacked = [...actual].filter(item => asar.statFile(archive, item.replaceAll('/', path.sep)).unpacked).sort();
-  assert.deepEqual(unpacked, ['dist/native/process_owner.node', 'dist/native/wincred_native.node',
+  assert.deepEqual(unpacked, ['dist/native/process_owner.node', 'dist/native/protected_mcp_bridge.exe', 'dist/native/wincred_native.node',
     'node_modules/better-sqlite3/prebuilds/win32-x64.node'].sort());
   function listFiles(directory, prefix = '') {
     return fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {

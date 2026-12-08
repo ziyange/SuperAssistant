@@ -3,7 +3,9 @@ import { Buffer } from 'node:buffer';
 import { protectedStartDiagnostics, protectedStartDiagnosticError } from './protected-start-diagnostics.js';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { isAbsolute } from 'node:path';
+import { nativeBrokerIdentity, isNativeEffectRootFor, NativeBaselineCustody, type NativeConfinedOwner, type NativeEffectRoot } from './native-confined-owner.js';
 import { isDeepStrictEqual } from 'node:util';
+import { performance } from 'node:perf_hooks';
 import type Database from 'better-sqlite3';
 import { createH1ReviewedProposal, type ProposalVersion } from '@super-assistant/domain';
 import { SqliteResourceLeaseRepository } from '@super-assistant/persistence';
@@ -32,6 +34,14 @@ type ProofSnapshot = { fields: string[]; tag: string };
 type ProtectedReceipt = { threadId: string; turnId: string; cwd: string; principalHash: string };
 type ReceiptEnvelope = { nonce: Buffer; ciphertext: Buffer; auth_tag: Buffer };
 type AuthenticatedReceipt = { receipt: ProtectedReceipt & { attemptId: string }; snapshot: ProofSnapshot; captured: string; stored: ReceiptEnvelope };
+export type ProtectedFileEffects = Readonly<{ attemptId: string; taskId: string; leaseId: string; fencingToken: number;
+  cwd: string; principalHash: string }>;
+type EffectPermit = { scope: EncryptedProposalScope; claimToken: string; owner: NativeConfinedOwner; authenticated: AuthenticatedReceipt;
+  proposal: ProposalVersion; project: ProjectSnapshot; worktree: WorktreeSnapshot; observed: number;
+  continuity: ReceiptedClaim; lastMonotonic: number; baseline?: NativeBaselineCustody };
+type ReceiptedClaim = Readonly<{ claimToken: string; startedAt: number; monotonic: number; maxDurationMs: number }>;
+type WorktreeSnapshot = { task_id: string; project_id: string; path: string; branch: string; baseline_commit: string;
+  resource_key: string; disposition: string; created_at: string };
 type InterruptedState = { state: string; delivery_state: string; claim_token: string | null };
 function interruptedKind(row: InterruptedState | undefined): 'CLAIM' | 'ACK' | 'QUARANTINED' | null {
   if (!row) return null;
@@ -92,8 +102,12 @@ export class ProtectedProposalAuthority {
   private readonly pending = new Map<string, Promise<{ attemptId: string }>>();
   private readonly pendingDrafts = new Map<string, { drafts: LocalGoalDraft; work: Promise<{ attemptId: string }> }>();
   readonly #guardedDrafts = new Map<string, { drafts: LocalGoalDraft; attemptId: string }>();
+  readonly #receiptedClaims = new Map<string, ReceiptedClaim>();
+  readonly #effectPermits = new WeakMap<object, EffectPermit>();
+  readonly #retainedBaselines = new Set<NativeBaselineCustody>();
   constructor(private readonly db: Database.Database, vault: ReservedVault,
-    private readonly clock: () => string = () => new Date().toISOString()) {
+    private readonly clock: () => string = () => new Date().toISOString(),
+    private readonly monotonic: () => number = () => performance.now()) {
     this.payloads = new ReservedPayloadService(db, new ProtectedKeyReservations(db), vault);
     this.store = new EncryptedProposalStore(this.payloads);
   }
@@ -367,6 +381,7 @@ export class ProtectedProposalAuthority {
       catch (error) { diagnostics.emit('failed', { phase: diagnosticPhase, ...protectedStartDiagnosticError(error) }); aad.fill(0); throw new Error('PROTECTED_RECEIPT_UNAVAILABLE'); }
       let consumed = false, closed = false;
       let persisted: ReceiptEnvelope | undefined;
+      let started: ReceiptedClaim | undefined;
       const eraseKey = () => { consumed = true; aad.fill(0); codec.dispose(); };
       const dispose = () => { closed = true; eraseKey(); };
       const claimed = () => this.db.prepare(`SELECT 1 FROM protected_execution_bindings b
@@ -401,8 +416,9 @@ export class ProtectedProposalAuthority {
             const success = this.db.transaction(() => {
               if (this.envelope(scope) !== captured || !isDeepStrictEqual(this.proofSnapshot(scope), snapshot)) throw new Error('unavailable');
               const actual = instant(this.clock());
+              const monotonic = this.monotonic();
               const leaseId = snapshot.fields[11], token = Number(snapshot.fields[13]);
-              if (actual === null || !leaseId || !attemptId || !Number.isSafeInteger(token) || token <= 0) return false;
+              if (actual === null || !Number.isFinite(monotonic) || monotonic < 0 || !leaseId || !attemptId || !Number.isSafeInteger(token) || token <= 0) return false;
               const matchingLease = this.db.prepare("SELECT 1 FROM resource_leases WHERE lease_id=? AND attempt_id=? AND fencing_token=? AND resource_key=? AND state='ACTIVE'")
                 .get(leaseId, attemptId, token, 'project:' + scope.projectId);
               if (!matchingLease) return false;
@@ -419,9 +435,14 @@ export class ProtectedProposalAuthority {
                 .run('outbox:' + attemptId, claimToken);
               const running = this.db.prepare("UPDATE execution_attempts SET state='RUNNING' WHERE attempt_id=? AND state='DISPATCH_PENDING'").run(attemptId);
               if (ack.changes !== 1 || running.changes !== 1) throw new Error('unavailable');
+              started = Object.freeze({ claimToken, startedAt: actual, monotonic, maxDurationMs: proposal.fullReview!.budget.maxDurationMs });
               return true;
             }).immediate();
-            if (success) persisted = { nonce: sealed.nonce, ciphertext: sealed.ciphertext, auth_tag: sealed.authTag };
+            if (success) {
+              persisted = { nonce: sealed.nonce, ciphertext: sealed.ciphertext, auth_tag: sealed.authTag };
+              if (!started) throw new Error('PROTECTED_RECEIPT_UNAVAILABLE');
+              this.#receiptedClaims.set(attemptId!, started);
+            }
             return success;
           } catch { return false; }
           finally { plain?.fill(0); eraseKey(); }
@@ -621,6 +642,194 @@ export class ProtectedProposalAuthority {
       return validReceipt(receipt) && attemptId ? { receipt: { attemptId, ...receipt }, snapshot, captured, stored } : null;
     } catch { return null; }
     finally { plain?.fill(0); aad?.fill(0); codec?.dispose(); }
+  }
+
+  /** No restart replay: only the instance which recorded this original claim may issue an effect permit. */
+  async prepareFileEffects(input: EncryptedProposalScope, claimToken: string, owner: NativeConfinedOwner): Promise<ProtectedFileEffects> {
+    if (arguments.length !== 3 || !validScope(input) || this.db.inTransaction) throw new Error('PROTECTED_EFFECT_DENIED');
+    const identity = nativeBrokerIdentity(owner), scope = { ...input };
+    const authenticated = await this.authenticatedReceipt(scope);
+    const continuity = identity && this.#receiptedClaims.get(identity.attemptId);
+    if (!identity || !authenticated || identity.attemptId !== authenticated.receipt.attemptId
+        || identity.principalHash !== authenticated.receipt.principalHash
+        || !continuity || continuity.claimToken !== claimToken) throw new Error('PROTECTED_EFFECT_DENIED');
+    const proposal = await this.store.readBound(scope, authenticated.captured), project = this.project(scope);
+    const observed = instant(this.clock());
+    const worktree = this.effectWorktree(authenticated.snapshot.fields[8]!, scope.projectId);
+    if (!proposal?.fullReview || !project || observed === null || !worktree || worktree.path !== authenticated.receipt.cwd
+        || worktree.path === project.canonical_path || worktree.baseline_commit !== proposal.baselineCommit
+        || !isDeepStrictEqual(proposal, createH1ReviewedProposal(scope.proposalVersionId, proposal.fullReview))) throw new Error('PROTECTED_EFFECT_DENIED');
+    const permit = Object.freeze({ attemptId: identity.attemptId, taskId: worktree.task_id, leaseId: authenticated.snapshot.fields[11]!,
+      fencingToken: Number(authenticated.snapshot.fields[13]), cwd: worktree.path, principalHash: identity.principalHash });
+    const record: EffectPermit = { scope, claimToken, owner, authenticated, proposal, project, worktree, observed, continuity, lastMonotonic: continuity.monotonic };
+    await this.prepareEffectCheck(record);
+    this.db.transaction(() => {
+      // canWrite records a monotonic observation. Denial must throw inside the
+      // transaction so its observation is rolled back with the whole batch.
+      if (!this.effectState(record)) throw new Error('PROTECTED_EFFECT_DENIED');
+      this.remainingEffectWindow(record);
+    }).immediate();
+    let root: NativeEffectRoot | undefined;
+    try {
+      root = owner.pinEffectRoot(worktree.path);
+      record.baseline = NativeBaselineCustody.capture(owner, root, { attemptId: identity.attemptId,
+        path: worktree.path, project: project.canonical_path, branch: worktree.branch, commit: proposal.baselineCommit! });
+      // Source HEAD is a startup condition, not the moving execution baseline.
+      // These observations happen with the original checkout metadata held.
+      if (await readProjectHeadAsync(project.canonical_path) !== proposal.baselineCommit
+          || await readProjectHeadAsync(worktree.path) !== proposal.baselineCommit) throw new Error('PROTECTED_EFFECT_DENIED');
+      this.db.transaction(() => {
+        if (!record.baseline?.isCurrent() || !this.effectState(record)) throw new Error('PROTECTED_EFFECT_DENIED');
+        this.remainingEffectWindow(record);
+      }).immediate();
+      this.#effectPermits.set(permit, record);
+      return permit;
+    } catch (error) {
+      const recovery = error instanceof Error ? Reflect.get(error, 'recovery') : undefined;
+      if (recovery instanceof NativeBaselineCustody) this.#retainedBaselines.add(recovery);
+      const closed = record.baseline ? record.baseline.close() : !root || root.close();
+      if (!closed || recovery instanceof NativeBaselineCustody) {
+        this.#effectPermits.set(permit, record);
+        if (record.baseline) this.#retainedBaselines.add(record.baseline);
+        this.quarantineFileEffects(permit);
+      }
+      this.#receiptedClaims.delete(identity.attemptId);
+      throw error;
+    }
+  }
+
+  fileEffectRoot(permit: ProtectedFileEffects): NativeEffectRoot {
+    const record = permit && typeof permit === 'object' ? this.#effectPermits.get(permit) : undefined;
+    if (!record?.baseline?.isCurrent()) throw new Error('PROTECTED_EFFECT_DENIED');
+    return record.baseline.root;
+  }
+
+  closeFileEffects(permit: ProtectedFileEffects): boolean {
+    const record = permit && typeof permit === 'object' ? this.#effectPermits.get(permit) : undefined;
+    if (!record?.baseline) return false;
+    const closed = record.baseline.close();
+    if (!closed) this.#retainedBaselines.add(record.baseline);
+    return closed;
+  }
+
+  private effectWorktree(taskId: string, projectId: string): WorktreeSnapshot | undefined {
+    return this.db.prepare(`SELECT task_id,project_id,path,branch,baseline_commit,resource_key,disposition,created_at
+      FROM managed_worktrees WHERE task_id=? AND project_id=? AND resource_key=? AND disposition='ACTIVE'`)
+      .get(taskId, projectId, 'project:' + projectId) as WorktreeSnapshot | undefined;
+  }
+
+  private async prepareEffectCheck(record: EffectPermit): Promise<void> {
+    const { scope, authenticated, proposal, project, worktree } = record;
+    const current = await this.authenticatedReceipt(scope);
+    if (!current || !isDeepStrictEqual(current, authenticated) || !this.executable(proposal)) throw new Error('PROTECTED_EFFECT_DENIED');
+    const executable = await fingerprintExecutable(project.executable_path);
+    const digest = 'sha256:' + createHash('sha256').update(JSON.stringify(executionIdentity(project, executable, proposal.baselineCommit!))).digest('hex');
+    if (digest !== authenticated.snapshot.fields[6]) throw new Error('PROTECTED_EFFECT_DENIED');
+    if (record.baseline) {
+      if (!record.baseline.isCurrent()) throw new Error('PROTECTED_EFFECT_DENIED');
+    } else if (await readProjectHeadAsync(project.canonical_path) !== proposal.baselineCommit
+        || await readProjectHeadAsync(worktree.path) !== proposal.baselineCommit) throw new Error('PROTECTED_EFFECT_DENIED');
+  }
+
+  private effectState(record: EffectPermit): boolean {
+    const { scope, owner, authenticated, proposal, project, worktree, claimToken } = record;
+    const identity = nativeBrokerIdentity(owner), now = instant(this.clock()), snapshot = authenticated.snapshot;
+    const leaseId = snapshot.fields[11]!, attemptId = authenticated.receipt.attemptId, fencingToken = Number(snapshot.fields[13]);
+    if (!identity || identity.attemptId !== attemptId || identity.principalHash !== authenticated.receipt.principalHash
+        || !owner.isBrokerCurrent() || now === null || now < record.observed || this.#receiptedClaims.get(attemptId) !== record.continuity
+        || record.continuity.claimToken !== claimToken || this.durationRemaining(record) <= 0
+        || this.receiptState(scope, authenticated)?.state !== 'RUNNING' || !this.executable(proposal, new Date(now).toISOString())
+        || !isDeepStrictEqual(this.project(scope), project) || !isDeepStrictEqual(this.effectWorktree(worktree.task_id, scope.projectId), worktree)
+        || !new SqliteResourceLeaseRepository(this.db, () => new Date(now).toISOString()).canWrite({ leaseId, attemptId, fencingToken })) return false;
+    const live = this.db.prepare(`SELECT 1 FROM tasks t JOIN work_items w ON w.task_id=t.task_id
+      WHERE t.task_id=? AND w.work_item_id=? AND t.state IN ('QUEUED','RUNNING') AND w.state IN ('WAITING','RUNNING')`)
+      .get(snapshot.fields[8], snapshot.fields[9]);
+    const collision = this.db.prepare(`SELECT 1 FROM resource_leases WHERE resource_key IN (?,?) AND lease_id<>? AND state<>'RELEASED' LIMIT 1`)
+      .get('project:' + scope.projectId, 'worktree:' + scope.projectId, leaseId);
+    const highest = this.db.prepare('SELECT MAX(fencing_token) AS value FROM resource_leases WHERE resource_key IN (?,?)')
+      .get('project:' + scope.projectId, 'worktree:' + scope.projectId) as { value: number | null };
+    if (!live || collision || highest.value !== fencingToken) return false;
+    record.observed = now;
+    return true;
+  }
+
+  private durationRemaining(record: EffectPermit): number {
+    const monotonic = this.monotonic();
+    if (!Number.isFinite(monotonic) || monotonic < record.lastMonotonic || monotonic < record.continuity.monotonic) return 0;
+    record.lastMonotonic = monotonic;
+    return record.continuity.maxDurationMs - (monotonic - record.continuity.monotonic);
+  }
+
+  private remainingEffectWindow(record: EffectPermit): number {
+    // Read the last database inputs first, then take fresh trusted clocks. No
+    // Git, installation scan or other blocking observation follows this check.
+    const lease = this.db.prepare("SELECT expires_at,last_observed_at FROM resource_leases WHERE lease_id=? AND attempt_id=? AND fencing_token=? AND state='ACTIVE'")
+      .get(record.authenticated.snapshot.fields[11], record.authenticated.receipt.attemptId, Number(record.authenticated.snapshot.fields[13])) as { expires_at: string; last_observed_at: string } | undefined;
+    const expires = instant(lease?.expires_at), observed = instant(lease?.last_observed_at);
+    const proposalExpiry = instant(record.proposal.expiresAt), deadline = instant(record.proposal.fullReview?.deadlineAt);
+    const now = instant(this.clock()), duration = this.durationRemaining(record);
+    if (now === null || expires === null || observed === null || proposalExpiry === null || deadline === null
+        || now < observed || now < record.observed || now < record.continuity.startedAt
+        || this.#receiptedClaims.get(record.authenticated.receipt.attemptId) !== record.continuity) throw new Error('PROTECTED_EFFECT_DENIED');
+    const remaining = Math.floor(Math.min(5000, expires - now, proposalExpiry - now, deadline - now, duration));
+    if (remaining < 1) throw new Error('PROTECTED_EFFECT_DENIED');
+    record.observed = now;
+    return remaining;
+  }
+
+  /** Async proof preparation precedes the final immediate transaction; native write never yields JS. */
+  async writeFileEffect(permit: ProtectedFileEffects, root: NativeEffectRoot, relative: string, input: Buffer): Promise<Readonly<{ sha256: string; size: number }>> {
+    const record = permit && typeof permit === 'object' ? this.#effectPermits.get(permit) : undefined;
+    if (arguments.length !== 4 || !record || this.db.inTransaction || !Buffer.isBuffer(input) || input.length > 1048576
+        || typeof relative !== 'string' || !isNativeEffectRootFor(root, record.owner, permit.attemptId, permit.cwd)) throw new Error('PROTECTED_EFFECT_DENIED');
+    // Cheap denial before bounded asynchronous proof IO. This observation never
+    // replaces the complete immediate guard and performs no Lease update.
+    if (this.receiptState(record.scope, record.authenticated)?.state !== 'RUNNING') throw new Error('PROTECTED_EFFECT_DENIED');
+    const bytes = Buffer.from(input); let effected = false;
+    try {
+      await this.prepareEffectCheck(record);
+      return this.db.transaction(() => {
+        if (!this.effectState(record) || !isNativeEffectRootFor(root, record.owner, permit.attemptId, permit.cwd)
+            || !record.baseline?.owns(root)) throw new Error('PROTECTED_EFFECT_DENIED');
+        // Custody and installation observations consume real time. Recheck the
+        // complete guard, then carry only its remaining window into native IO.
+        if (!this.effectState(record)) throw new Error('PROTECTED_EFFECT_DENIED');
+        const remaining = this.remainingEffectWindow(record);
+        root.write(relative, bytes, remaining);
+        effected = true;
+        return Object.freeze({ sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length });
+      }).immediate();
+    } catch (error) {
+      if (effected || (error instanceof Error && error.message === 'PROTECTED_EFFECT_UNKNOWN')) {
+        this.quarantineFileEffects(permit);
+        throw new Error('PROTECTED_EFFECT_UNKNOWN');
+      }
+      throw new Error('PROTECTED_EFFECT_DENIED');
+    } finally { bytes.fill(0); }
+  }
+
+  /** Conservative uncertainty only: no success/cancellation terminal or Lease release. */
+  stopFileEffects(permit: ProtectedFileEffects): boolean {
+    const record = permit && typeof permit === 'object' ? this.#effectPermits.get(permit) : undefined;
+    if (!record) return false;
+    this.#receiptedClaims.delete(permit.attemptId);
+    return true;
+  }
+
+  /** Conservative uncertainty only: no success/cancellation terminal or Lease release. */
+  quarantineFileEffects(permit: ProtectedFileEffects): boolean {
+    const record = permit && typeof permit === 'object' ? this.#effectPermits.get(permit) : undefined;
+    if (!record || this.db.inTransaction) return false;
+    try {
+      return this.db.transaction(() => {
+        if (!isDeepStrictEqual(this.proofSnapshot(record.scope), record.authenticated.snapshot)
+            || this.envelope(record.scope) !== record.authenticated.captured) return false;
+        const receipt = this.db.prepare('SELECT nonce,ciphertext,auth_tag FROM protected_start_receipts WHERE attempt_id=?').get(permit.attemptId);
+        if (!isDeepStrictEqual(receipt, record.authenticated.stored)) return false;
+        const changed = this.db.prepare("UPDATE execution_attempts SET state='UNKNOWN' WHERE attempt_id=? AND state IN ('RUNNING','CANCELLING')").run(permit.attemptId);
+        return changed.changes === 1 || this.db.prepare("SELECT 1 FROM execution_attempts WHERE attempt_id=? AND state='UNKNOWN'").get(permit.attemptId) !== undefined;
+      }).immediate();
+    } catch { return false; }
   }
 
   async #confirmAndQueueOnce(scope: EncryptedProposalScope, allowCreate: boolean, claim = false, includeContext = false, claimedToken?: string,

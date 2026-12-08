@@ -1,0 +1,132 @@
+# TASK-889: 原Attempt文件效果Broker与收束凭据
+
+## Status
+APPROVED
+PHASE: PHASE-007
+MAX_ITERATIONS: 3
+user_confirmed: true
+2026-12-08按用户继续合并前内部功能的要求细化原架构单元二。基线21f904798efe1de24583caeafbb9221e8dca5938，主目录codex/phase-007-confined-runtime。用户已明确批准20精确路径、新功能MAX3及新建自有私有IPC对象的必要权限；当前第3轮执行中，原第1／2轮失败保留。此项实现新的效果边界，不重开TASK-888或旧ACK／WAL；原失败、BLOCKED及原MAX3／MAX4不变。本项三轮只属于新Broker功能，不授予任何旧诊断或修复预算。
+
+## Requirement IDs
+REQ-021, REQ-025, REQ-037, REQ-094, REQ-095, REQ-099
+
+## Objective
+让已批准的原Protected Attempt通过受控本地通道完成真正的FILE_WRITE，并在授权撤销、输入冲突、通道失败和停止交错时拒绝新效果，形成不可伪造的排空凭据。该凭据只证明本Broker已接纳效果收束，不能独自授权业务终态或释放Lease；后续正式启动与可信终态事务必须同时认证安装、原Owner及其他独立证据。
+
+## Context Pack
+[原批准架构](../../superpowers/plans/2026-12-07-protected-runtime-boundary-proposal.md)单元二。当前正式授权只创建队列；NativeConfinedOwner.stop仍为TERMINATED_UNVERIFIED，main没有正式执行器。固定0.121.0的dynamicTools／item/tool/call为experimental，ADR-002禁止生产采用。拟用标准MCP stdio桥接到main私有Broker，不改App Server基础stdio协议。当前活Proposal只批准codex-file-write／FILE_WRITE／project WRITE，明确禁止COMMAND、NETWORK、EXTERNAL_WRITE、CREDENTIAL；本项不扩大原Grant，也不全局删除Shell／网络／插件能力。
+
+## Must Read
+- AGENTS.md
+- docs/README.md
+- docs/product.md
+- docs/requirements.md
+- docs/requirement-traceability-matrix.md
+- docs/architecture.md
+- docs/data-model.md
+- docs/security.md
+- docs/adapters/codex.md
+- docs/api/sai.md
+- docs/delivery/phase-007-integration-recovery.md
+- docs/delivery/tasks/TASK-887.md
+- docs/delivery/tasks/TASK-888.md
+- docs/superpowers/plans/2026-12-07-protected-runtime-boundary-proposal.md
+- docs/verification/quality-gate.md
+- docs/verification/test-strategy.md
+- docs/verification/scenarios.md
+- docs/decisions/ADR-002-codex-app-server-stdio.md
+- docs/decisions/ADR-009-development-records.md
+
+## Allowed Files
+- apps/desktop/native/process-owner-addon.cc
+- apps/desktop/native/binding.gyp
+- apps/desktop/native/protected-mcp-bridge.cc
+- apps/desktop/src/main/native-confined-owner.ts
+- apps/desktop/src/main/trusted-runtime-installation.ts
+- apps/desktop/src/main/protected-proposal-authority.ts
+- apps/desktop/src/main/protected-effect-broker.ts
+- apps/desktop/src/main/protected-broker-transport.ts
+- apps/desktop/tests/main/protected-effect-broker.test.ts
+- apps/desktop/tests/main/protected-broker-transport.test.ts
+- apps/desktop/tests/native/protected-mcp-bridge-test.cjs
+- apps/desktop/packaging/runtime-manifest.json
+- apps/desktop/scripts/package-fixture.mjs
+- apps/desktop/tests/native/package-fixture-smoke.cjs
+- docs/delivery/tasks/TASK-889.md
+- docs/delivery/tasks/TASK-888.md
+- docs/delivery/development-log.md
+- docs/security.md
+- docs/architecture.md
+- docs/adapters/codex.md
+- docs/requirement-traceability-matrix.md
+- docs/superpowers/plans/2026-12-07-protected-runtime-boundary-proposal.md
+
+## Forbidden Files
+清单外路径；全部旧SQL和冻结审计；旧耗尽任务／原ACK、WAL、Buffer或loader夹具；三个旧脏树及8个用户资料。TASK-888只接纳既有实际CI结果回写，不改变其范围、状态、轮次或执行预算。不改系统证书、信任、审计、防火墙、已有目录Owner／DACL，不安装服务，不运行真实Codex／DSH或使用真实凭据。不把本项用于取消旧阻断或main合并。
+
+## Interfaces / Contracts
+原生Owner只向main交付本实例的本地Broker通道capsule；不可由路径、PID、JSON、调用方布尔或普通JS对象构造。私有端点创建后不可接管，连接时核对实际客户端进程句柄、原LPAC包SID、Job成员资格及固定桥接镜像；端点名称只是定位符，不作为认证秘密。固定桥接程序只转发有界UTF-8换行MCP消息，不执行命令、不读平台DB／WinCred。
+
+main的ProtectedEffectBroker消费原scope／claim以及受验证安装、Owner与审核基线worktree的原实例绑定，不能接受renderer提交的授权快照。安装或归属缺失时零通道、零文件效果。复用ProtectedProposalAuthority的独立MAC／当前身份验证，新增主进程私有同步最终守卫；不能把verifyClaimedContext布尔当持续授权。协议只暴露本Grant实际支持的sa_file_write，参数为相对目标、内容及请求标识，不允许调用方替换Attempt／Grant／fence／根路径。
+
+每次效果在主进程最终即时事务中重读原绑定、Claim、Grant、Lease／fence、有效期、注册和worktree；同步受控文件操作期间不让出JS执行，不在事务中await。request ID与完整参数摘要绑定，同ID同内容只返回原结果，同ID不同内容拒绝；容量满拒绝而不驱逐未收束请求。文件操作或事务提交不确定时保持原Attempt隔离及Lease，不重发、不假报未发生副作用。重启丢失内存记录时原Attempt只能对账，不能依此自动重放。
+
+stopAccepting立即拒绝新请求，等待全部已经接纳的文件句柄／操作明确结束后才形成main-only opaque排空凭据；失败、断连、超时、未知句柄或清理不确定不能形成完整凭据。凭据固定原Attempt／claim／Lease fence／worktree／安装／Owner身份，调用方不能自行补造。此凭据不是终态证明或第二套Task状态源。
+
+## Data Constraints
+不新增SQLite迁移，不改原Task生命周期、旧终态约束、审批MAC域或回执。Broker在途索引仅是有界IO记账，不成为持久任务状态。平台状态仍由原DB决定。文件效果可能已发生而事务失败，必须如实隔离并保留Lease，不声称SQLite回滚能撤销文件写入；没有可认证持久结果不得重启重派。路径与正文不进入普通日志，不存储密钥或真实凭据。
+
+## UI Constraints
+本项不修改renderer、导航、正式确认内容或现有IPC，不开展集中UI/UX。后续接入正式proposal:authorize及task:cancel-running前必须另有完整启动和可信终态方案；本项结果不能被界面展示为完整执行或取消完成。
+
+## Implementation Requirements
+1. 先验证私有管道跨主进程／本Attempt LPAC的真实访问边界；只为本次新建对象设置显式DACL及必要低完整性标签，不授予通用网络能力、ALL APPLICATION PACKAGES或其他Attempt访问。使用唯一名称、首次实例及拒绝远程连接，任何命名空间／访问不确定保持关闭，不回落localhost TCP或改系统策略。
+2. 在既有原生Owner中加入原实例通道及桥接镜像角色，实际进程／Token／Job／镜像固定不放宽。桥接文件必须属于独立认证运行闭包；unsigned打包选择清单不代替可信安装。缺少真实生产签名／bootstrap材料仍阻止正式启用。
+3. MCP遵循2025-06-18 stdio换行JSON-RPC及初始化／tools/list／tools/call，不使用experimental App Server方法；main私有管道是桥接内部细节，不冒充upstream扩展。消息最大1MiB、最多8个在途文件效果、每Attempt最多256个去重请求，不接受取消请求来自动宣称文件效果已终止。
+4. 只写本Attempt已审核worktree内的普通文件。以既有原生句柄／相对打开／身份固定能力扩展安全写入，拒绝路径穿越、绝对路径、ADS、设备名、重解析点、硬链接别名及.git元数据；不以先lstat再按字符串重开替代最终句柄校验。原项目、平台数据及相邻文件始终不在本项写入范围。
+5. 给当前FILE_WRITE Grant提供真实成功效果；COMMAND／NETWORK／插件请求在该Grant下因未批准拒绝。保留这些能力的后续扩展边界及现有模块，不以全局禁用工具取得通过。不得把仅文件子集宣称为全部能力围控完成。
+6. 内联TDD、一次独立安全审查、最多一次集中修正。允许清单22精确路径，修改前固定已有WIP／用户资料／旧树及生产输入指纹。原TASK-888原生／安装既有断言保持；不通过改旧失败用例、加skip或延时消除问题。
+
+## Test Requirements
+真实自有LPAC桥接完成合法连接及一次获准文件写入；其他Attempt SID／Job、伪造capsule、错误镜像、名称抢占、远程／未知客户端均拒绝且不写文件。完整原Proposal／MAC／Grant／Lease／fence／注册／基线替换、过期和跨Workspace反例必须保留原DB与Lease；直接子进程越界文件／网络仍拒绝。
+
+覆盖同ID同内容幂等、同ID改内容冲突、8／256有界容量、非法MCP／超长帧、断连、文件身份替换、停止与在途写入交错、失败提交、原句柄关闭不确定以及重启不重放。至少一个正例必须来自真实受限进程经桥接到主进程实际写文件，不能只有解析器或注入布尔测试。源码中新增每一有效拒绝控制各一次RED／GREEN；审查发现只允许一次集中修正，三轮不得重置。
+
+目标及必要静态通过后固定提交，只运行一次完整生产build、lint、全部非零typecheck、完整unit／contract、真实Electron与浏览器、包装／原生／数据库／安全／恢复检查，再按quality-gate顺序治理及同SHA实际CI。完整门禁失败即停；不增加旧9精确延期、不降低原200ms或其他门限，零扫描／零测试／额外skip不能报绿。原ACK不作定向重跑，完整套件中的历史结果如实区分。
+
+## Acceptance Criteria
+原MAC与当前数据库门禁下，一个真实本Attempt受限进程能经认证的私有MCP通道完成合法文件效果；越权、换绑、重复冲突和停止交错失败关闭。停止后只有全部已接纳操作明确结束才取得不可伪造排空凭据，原Task／Lease不因本凭据自行终结。生产bootstrap及正式启动条件缺失仍明确拒绝；不能以本项宣称完整用户闭环或可合并main。
+
+## Done Definition
+当前明确批准的22路径内可运行Broker文件子集、真实OS正反证据、一次安全审查与集中修正、完整本地和实际CI、同一DEV-889一次成果记录。DEV-888仅保留既有实际比较结论和旧失败；本项验收不改变TASK-888／871／872／881／882阻断。后续正式IPC启动及可信终态／Lease事务继续按原架构推进。
+
+## Risks
+LPAC命名空间／私有管道兼容性尚未实测，不能先验承诺可用；失败不得增加通用能力或放宽DACL。句柄固定、客户端身份和桥接镜像都须独立验证，名称／路径／Job单项均不足。文件和SQLite不是分布式事务，故障可能保留已授权但结果未知的文件效果；此时隔离及不重放优先。可信安装材料与真实Codex兼容性仍是独立门禁，DSH和UI/UX继续延期。
+
+## Output Required
+有真实受限进程正例的原Attempt文件效果Broker、认证通道及保守排空能力，准确的失败／未知结果和后续终态前置条件；不能只有文档、解析单测或全部工具禁用。按独立成果一次更新原DEV-889，保留所有旧证据及原MAX3／MAX4。
+
+## Execution Plan
+- [ ] 私有通道、跨Attempt否决与原实例能力控制RED／GREEN。
+- [ ] 原审批与当前fence下文件效果、幂等、停止／排空及未知结果RED／GREEN。
+- [ ] 一次安全审查与集中修正，完整门禁、同SHA实际CI及同条目收尾。
+
+## Current Gate
+
+2026-12-08当前：范围已明确批准为22路径，第3轮／MAX3、唯一一次独立审查及唯一集中修正不重置。审查C0／I6／M0的六项均已有对应修正；基线固定和源分支独立推进5项目标集成通过，重启不重放／真实MCP协议／关闭不确定保留Lease3项目标通过。原生元数据固定、短名、真实peer故障与自有关闭竞态、时间消耗及未知关闭保留句柄已取得目标证据；完整当前主进程目标35/35、原生12/12零skip通过。新观察器曾把归零句柄槽误计为持有、metadata RED的清理覆盖主错误及no-control-regex静态失败均保留，集中修正不改生产Owner／DACL、断言或时限。精确EXE物理解包已获批并应用，真实ASAR／原生固定探针通过；不是生产签名证明。完整项目门禁和实际CI仍未运行，唯一完整预算剩余1次。下段为此前20路径阶段历史，未完成措辞不覆盖本段事实。
+
+第3轮／MAX3执行中，20路径及全部旧失败／BLOCKED／上限不变。真实LPAC私有通道、原Token跨Attempt拒绝、陌生静默客户端拒绝、连续消息及原MAC文件效果正例已各有目标证据。命名空间错误2、隐式FILE_READ_ATTRIBUTES导致错误5、同步管道双向串行阻塞均保留原失败；修正使用原子进程命名空间、原0x00100003数据DACL下的NtCreateFile及独立重叠IO，未增加能力或时限。过期许可准备会提交canWrite观察时间的原子性缺口已有有效RED，改为事务内抛出后GREEN。真实链路已验证文件写入／替换、同ID幂等、改内容冲突及排空后Attempt RUNNING／Lease ACTIVE；并非正式启动、可信终态或Lease释放。新夹具的额外Proposal字段和非规范Node注册路径失败原样保留，修正仅限本任务新夹具；原ACK／WAL／签名故障不据此宣称修复。身份／撤销等反例验证进行中，容量、停止／故障反例、独立审查、完整门禁和实际CI尚未完成。
+
+以下第1轮启动及DRAFT段保存历史。
+
+APPROVED — 用户明确批准本Pack及私有IPC必要权限；当前第1轮／MAX3，先做真实OS通道TDD。原DRAFT段保存为批准前历史，不作为新的权限限制。
+
+DRAFT — 等待批准本20路径范围及仅对新建自有私有IPC对象授予本Attempt LPAC SID必要访问的权限。不修改系统ACL／证书／审计／防火墙，不创建真实凭据或外部服务；当前未改应用、未运行Broker测试或探针。本项不解除任何旧停止边界，也不授予正式业务终态／Lease释放或main合并许可。
+
+## 2026-12-08 明确批准的有界修订
+
+用户批准20→21，仅新增apps/desktop/scripts/package-fixture.mjs，精确桥接EXE来源／目标与物理解包；不扩大其他EXE。用户同时明确批准运行期按原Proposal批准的审核worktree、Git元数据与commit固定基线，启动前原项目HEAD仍必须一致；运行期该基线、登记／快照／授权改变均拒绝新效果。源分支移动不替换已审定基线，后续验收／合并必须重新核对和审阅。此为ADR-004隔离基线的明确实施边界，不以多次读取或目录监听假装原子固定。仍为第3轮／MAX3，一次审查已使用，原一次集中修正继续，完整门禁预算仍只有一次且尚未运行。原20路径批准及第1／2轮失败保留为历史，不解除任何旧阻断。
+
+## 2026-12-08 包装验证范围明确修订
+
+用户明确批准21→22，仅新增apps/desktop/tests/native/package-fixture-smoke.cjs，将严格解包集合增加已批准的固定桥接EXE；保留原三个成员及启动／篡改拒绝／清理断言。此为新桥接布局契约同步，不导入旧故障夹具，不放宽超时或skip。第3轮／MAX3、一次审查与集中修正、完整门禁剩余1次及全部旧失败／BLOCKED／上限保持。此前21路径段保留为批准历史。

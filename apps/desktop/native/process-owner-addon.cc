@@ -17,11 +17,13 @@
 #include <aclapi.h>
 #include <winternl.h>
 #include <mscat.h>
+#include <securityappcontainer.h>
 
 struct Owner;
 struct CatalogState;
 static void ReleaseConfined(Owner* owner);
 static bool CloseCatalogState(Owner* owner);
+static bool CloseBroker(Owner* owner);
 
 static std::atomic<unsigned> ownerCount{0};
 // A nominal VM type and the loaded module instance, not a bearer secret.
@@ -61,6 +63,13 @@ struct Owner {
   HANDLE process = nullptr;
   HANDLE input = nullptr;
   HANDLE output = nullptr;
+  HANDLE broker = nullptr;
+  std::vector<HANDLE> brokerEvents;
+  bool brokerEnabled = false;
+  bool effectRootPinned = false;
+  std::wstring brokerName;
+  std::atomic<bool> brokerReading{false}, brokerWriting{false}, brokerClosing{false};
+  std::atomic<bool> brokerConnected{false}, brokerFailed{false};
   std::atomic<bool> stopping{false};
   std::atomic<bool> reading{false};
   std::atomic<bool> writing{false};
@@ -71,7 +80,7 @@ struct Owner {
   bool confined = false;
   bool profileCreated = false;
   bool launched = false;
-  DWORD checkCheckpoint = 0;
+  std::atomic<DWORD> checkCheckpoint{0};
   HANDLE imageLock = nullptr;
   BY_HANDLE_FILE_INFORMATION imageIdentity{};
   HANDLE consoleLock = nullptr;
@@ -89,9 +98,11 @@ struct Owner {
   ~Owner() {
     if (confined) ReleaseConfined(this);
     const bool uncertain = confined && (profileCreated || imageLock || !directoryLocks.empty()
-      || consoleLock || !consoleDirectories.empty() || catalogState);
+      || consoleLock || !consoleDirectories.empty() || catalogState || broker || !brokerEvents.empty());
     if (job) { TerminateJobObject(job, 1); Close(job); }
     Close(process); Close(input); Close(output);
+    Close(broker);
+    for (HANDLE handle : brokerEvents) CloseHandle(handle);
     Close(imageLock);
     for (HANDLE handle : directoryLocks) CloseHandle(handle);
     CloseCatalogState(this);
@@ -107,11 +118,16 @@ struct Operation {
   napi_deferred promise{};
   napi_ref ownerRef{};
   Owner* owner = nullptr;
-  enum Kind { Write, Read, Stop } kind{};
+  enum Kind { Write, Read, Stop, BrokerRead, BrokerWrite, BrokerClose } kind{};
   std::vector<unsigned char> bytes;
   bool success = false;
   bool eof = false;
+  bool cancelled = false;
+  bool peerVerified = false;
 };
+
+static bool BrokerPeerCurrent(Owner* owner, bool allowClosing = false);
+static void ExecuteBroker(Operation* op);
 
 static bool RegisterIoThread(Owner* owner, bool reader) {
   HANDLE thread = nullptr;
@@ -204,6 +220,9 @@ static std::vector<wchar_t> Environment() {
 static void Execute(napi_env, void* raw) {
   Operation* op = static_cast<Operation*>(raw);
   Owner* owner = op->owner;
+  if (op->kind == Operation::BrokerRead || op->kind == Operation::BrokerWrite || op->kind == Operation::BrokerClose) {
+    ExecuteBroker(op); return;
+  }
   if (op->kind == Operation::Write) {
     if (!RegisterIoThread(owner, false)) { owner->writing.store(false); return; }
     if (!StartWriteWatchdog(owner)) { ReleaseIoThread(owner, false); return; }
@@ -252,6 +271,8 @@ static void Execute(napi_env, void* raw) {
     if (!owner->stopping.load() && idle && GetTickCount64() >= deadline) op->success = true;
     ReleaseIoThread(owner, true);
   } else {
+    owner->brokerClosing.store(true);
+    { std::lock_guard<std::mutex> guard(owner->ioLock); if (owner->broker) CancelIoEx(owner->broker, nullptr); }
     if (!owner->job || !TerminateJobObject(owner->job, 1)) return;
     ULONGLONG deadline = GetTickCount64() + 15000;
     while (GetTickCount64() < deadline) {
@@ -262,7 +283,9 @@ static void Execute(napi_env, void* raw) {
       }
       JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting{};
       if (!QueryInformationJobObject(owner->job, JobObjectBasicAccountingInformation, &accounting, sizeof(accounting), nullptr)) return;
-      if (accounting.ActiveProcesses == 0 && !owner->reading.load() && !owner->writing.load()) {
+      if (accounting.ActiveProcesses == 0 && !owner->reading.load() && !owner->writing.load()
+          && !owner->brokerReading.load() && !owner->brokerWriting.load()) {
+        if (owner->broker && !CloseBroker(owner)) return;
         const ULONGLONG now = GetTickCount64();
         if (!owner->process || now >= deadline
             || WaitForSingleObject(owner->process, static_cast<DWORD>(deadline - now)) != WAIT_OBJECT_0) return;
@@ -285,10 +308,22 @@ static void Deliver(napi_env env, napi_value, void* raw, void*) {
   Operation* op = static_cast<Operation*>(raw);
   if (!env) return;
   napi_value value{};
+  if (op->kind == Operation::BrokerRead && op->success && !op->bytes.empty() && !BrokerPeerCurrent(op->owner)) {
+    // Completed bytes may be queued for JS when our own close starts. They
+    // were authenticated on the native worker; discard them as cancellation.
+    // A known peer/IO fault remains sticky and cannot take this branch.
+    if (op->peerVerified && op->owner->brokerClosing.load() && !op->owner->brokerFailed.load()) {
+      SecureZeroMemory(op->bytes.data(), op->bytes.size()); op->bytes.clear(); op->cancelled = true;
+    } else op->owner->brokerFailed.store(true);
+    op->success = false;
+  }
+  if (op->kind == Operation::BrokerClose) {
+    napi_get_boolean(env, op->success && !op->owner->brokerFailed.load(), &value); napi_resolve_deferred(env, op->promise, value); return;
+  }
   if (op->success) {
     if (op->kind == Operation::Stop) napi_create_string_utf8(env, "TERMINATED", NAPI_AUTO_LENGTH, &value);
-    else if (op->kind == Operation::Read && !op->eof && op->bytes.empty()) napi_create_buffer(env, 0, nullptr, &value);
-    else if (op->kind == Operation::Read && !op->eof) napi_create_buffer_copy(env, op->bytes.size(), op->bytes.data(), nullptr, &value);
+    else if ((op->kind == Operation::Read || op->kind == Operation::BrokerRead) && !op->eof && op->bytes.empty()) napi_create_buffer(env, 0, nullptr, &value);
+    else if ((op->kind == Operation::Read || op->kind == Operation::BrokerRead) && !op->eof) napi_create_buffer_copy(env, op->bytes.size(), op->bytes.data(), nullptr, &value);
     else if (op->kind == Operation::Read) napi_get_null(env, &value);
     else napi_get_undefined(env, &value);
     napi_resolve_deferred(env, op->promise, value);
@@ -296,6 +331,10 @@ static void Deliver(napi_env env, napi_value, void* raw, void*) {
     napi_value message{}, error{};
     napi_create_string_utf8(env, "Process ownership unavailable", NAPI_AUTO_LENGTH, &message);
     napi_create_error(env, nullptr, message, &error);
+    if (op->cancelled) {
+      napi_value code{}; napi_create_string_utf8(env, "BROKER_CLOSED", NAPI_AUTO_LENGTH, &code);
+      napi_set_named_property(env, error, "code", code);
+    }
     napi_reject_deferred(env, op->promise, error);
   }
 }
@@ -336,19 +375,25 @@ static napi_value Queue(napi_env env, napi_callback_info info, Operation::Kind k
   }
   Operation* op = new Operation();
   op->owner = owner; op->kind = kind;
-  if (kind == Operation::Write) {
+  if (kind == Operation::Write || kind == Operation::BrokerWrite) {
     bool isBuffer = false; void* data = nullptr; size_t size = 0;
     if (argc != 1 || napi_is_buffer(env, args[0], &isBuffer) != napi_ok || !isBuffer
       || napi_get_buffer_info(env, args[0], &data, &size) != napi_ok || size == 0 || size > 1048576) {
       delete op; napi_throw_error(env, nullptr, "Process ownership unavailable"); return nullptr;
     }
-    if (owner->stopping.load() || owner->writing.exchange(true)) { delete op; return Rejected(env); }
+    if (kind == Operation::BrokerWrite) {
+      if (owner->stopping.load() || owner->brokerClosing.load() || owner->brokerFailed.load()
+          || !BrokerPeerCurrent(owner) || owner->brokerWriting.exchange(true)) { delete op; return Rejected(env); }
+    } else if (owner->stopping.load() || owner->writing.exchange(true)) { delete op; return Rejected(env); }
     const auto* begin = static_cast<unsigned char*>(data);
     op->bytes.assign(begin, begin + size);
   } else if (argc != 0) {
     delete op; napi_throw_error(env, nullptr, "Process ownership unavailable"); return nullptr;
   }
   if (kind == Operation::Read && (owner->stopping.load() || owner->reading.exchange(true))) { delete op; return Rejected(env); }
+  if (kind == Operation::BrokerRead && (owner->stopping.load() || owner->brokerClosing.load()
+      || owner->brokerFailed.load() || !owner->brokerEnabled || owner->brokerReading.exchange(true))) { delete op; return Rejected(env); }
+  if (kind == Operation::BrokerClose && (!owner->brokerEnabled || owner->brokerClosing.exchange(true))) { delete op; return Rejected(env); }
   if (kind == Operation::Stop && owner->stopping.exchange(true)) { delete op; return Rejected(env); }
   napi_value promise{}, name{};
   if (napi_create_reference(env, self, 1, &op->ownerRef) != napi_ok
@@ -357,6 +402,8 @@ static napi_value Queue(napi_env env, napi_callback_info info, Operation::Kind k
       || napi_create_threadsafe_function(env, nullptr, nullptr, name, 0, 1, op, FinalizeOperation, op, Deliver, &op->signal) != napi_ok) {
     if (kind == Operation::Read) owner->reading.store(false);
     if (kind == Operation::Write) owner->writing.store(false);
+    if (kind == Operation::BrokerRead) owner->brokerReading.store(false);
+    if (kind == Operation::BrokerWrite) owner->brokerWriting.store(false);
     if (kind == Operation::Stop && owner->job) TerminateJobObject(owner->job, 1);
     if (op->ownerRef) napi_delete_reference(env, op->ownerRef);
     if (!op->bytes.empty()) SecureZeroMemory(op->bytes.data(), op->bytes.size());
@@ -367,6 +414,8 @@ static napi_value Queue(napi_env env, napi_callback_info info, Operation::Kind k
   else {
     if (kind == Operation::Read) owner->reading.store(false);
     if (kind == Operation::Write) owner->writing.store(false);
+    if (kind == Operation::BrokerRead) owner->brokerReading.store(false);
+    if (kind == Operation::BrokerWrite) owner->brokerWriting.store(false);
     if (kind == Operation::Stop && owner->job) TerminateJobObject(owner->job, 1);
     napi_call_threadsafe_function(op->signal, nullptr, napi_tsfn_nonblocking);
     napi_release_threadsafe_function(op->signal, napi_tsfn_release);
@@ -377,6 +426,9 @@ static napi_value Queue(napi_env env, napi_callback_info info, Operation::Kind k
 static napi_value Write(napi_env e, napi_callback_info i) { return Queue(e, i, Operation::Write); }
 static napi_value Read(napi_env e, napi_callback_info i) { return Queue(e, i, Operation::Read); }
 static napi_value Stop(napi_env e, napi_callback_info i) { return Queue(e, i, Operation::Stop); }
+static napi_value BrokerRead(napi_env e, napi_callback_info i) { return Queue(e, i, Operation::BrokerRead); }
+static napi_value BrokerWrite(napi_env e, napi_callback_info i) { return Queue(e, i, Operation::BrokerWrite); }
+static napi_value BrokerClose(napi_env e, napi_callback_info i) { return Queue(e, i, Operation::BrokerClose); }
 static void Finalize(napi_env, void* value, void*) { delete static_cast<Owner*>(value); }
 
 #ifdef SA_OWNER_TEST
@@ -392,7 +444,11 @@ static napi_value OwnerCapacityUsed(napi_env env, napi_callback_info) {
 #endif
 
 static bool ProfileCleanup(Owner* owner) {
-  if (!owner->confined || owner->job || owner->process || owner->reading.load() || owner->writing.load()) return false;
+  if (!owner->confined || owner->job || owner->process || owner->reading.load() || owner->writing.load()
+      || owner->brokerReading.load() || owner->brokerWriting.load()) return false;
+  if (owner->broker && !CloseBroker(owner)) return false;
+  for (HANDLE& event : owner->brokerEvents) if (event && !CloseChecked(event)) return false;
+  owner->brokerEvents.clear();
   if (owner->profileCreated) {
 #ifdef SA_OWNER_TEST
     if (owner->cleanupFailures > 0) { --owner->cleanupFailures; return false; }
@@ -421,6 +477,8 @@ static bool ProfileCleanup(Owner* owner) {
 }
 
 static void ReleaseConfined(Owner* owner) {
+  owner->brokerClosing.store(true);
+  if (owner->broker) CancelIoEx(owner->broker, nullptr);
   // Finalization is conservative: unknown cleanup leaves the unique profile.
   bool stopped = !owner->launched;
   if (owner->job) {
@@ -436,7 +494,7 @@ static void ReleaseConfined(Owner* owner) {
       }
     }
   } else if (!owner->process) stopped = true;
-  if (stopped && !owner->reading.load() && !owner->writing.load()) {
+  if (stopped && !owner->reading.load() && !owner->writing.load() && !owner->brokerReading.load() && !owner->brokerWriting.load()) {
     bool complete = true;
     for (HANDLE* handle : {&owner->input, &owner->output, &owner->process, &owner->job})
       if (*handle && !CloseChecked(*handle)) complete = false;
@@ -499,6 +557,156 @@ static bool OwnSecurity(PSID package, bool writable, PSECURITY_DESCRIPTOR* descr
     + L";;;" + packageText + L")S:(ML;OICI;NW;;;LW)";
   LocalFree(userText); LocalFree(packageText);
   return ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, descriptor, nullptr) != FALSE;
+}
+
+static bool CreateBroker(Owner* owner) {
+  HANDLE token = nullptr; std::vector<BYTE> user;
+  if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return false;
+  const bool queried = TokenData(token, TokenUser, user); Close(token);
+  if (!queried) return false;
+  LPWSTR userText = nullptr, packageText = nullptr;
+  if (!ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(user.data())->User.Sid, &userText)) return false;
+  if (!ConvertSidToStringSidW(owner->packageSid, &packageText)) { LocalFree(userText); return false; }
+  // Exact client data rights exclude FILE_CREATE_PIPE_INSTANCE (the append-data bit).
+  const std::wstring sddl = std::wstring(L"O:") + userText + L"D:P(A;;FA;;;" + userText
+    + L")(A;;FA;;;SY)(A;;FA;;;BA)(A;;0x00100003;;;" + packageText + L")S:(ML;;NW;;;LW)";
+  const std::wstring expectedObjectPath = L"AppContainerNamedObjects\\" + std::wstring(packageText);
+  LocalFree(userText); LocalFree(packageText);
+  PSECURITY_DESCRIPTOR descriptor = nullptr;
+  if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &descriptor, nullptr)) return false;
+  HANDLE childToken = nullptr; std::vector<BYTE> actualPackage;
+  ULONG required = 0; DWORD session = 0, sessionBytes = 0; bool namespaceOk = false; std::wstring objectPath;
+  if (OpenProcessToken(owner->process, TOKEN_QUERY, &childToken)) {
+    if (TokenData(childToken, TokenAppContainerSid, actualPackage)
+        && GetTokenInformation(childToken, TokenSessionId, &session, sizeof(session), &sessionBytes)) {
+      auto package = reinterpret_cast<TOKEN_APPCONTAINER_INFORMATION*>(actualPackage.data());
+      if (package->TokenAppContainer && EqualSid(package->TokenAppContainer, owner->packageSid)) {
+        GetAppContainerNamedObjectPath(childToken, nullptr, 0, nullptr, &required);
+        if (required > 1 && required <= 4096) {
+          std::vector<wchar_t> path(required + 1, 0);
+          if (GetAppContainerNamedObjectPath(childToken, nullptr, static_cast<ULONG>(path.size()), path.data(), &required)
+              && path.back() == 0 && std::wstring(path.data()) == expectedObjectPath) { objectPath.assign(path.data()); namespaceOk = true; }
+        }
+      }
+    }
+    if (!CloseChecked(childToken)) { owner->brokerEvents.push_back(childToken); namespaceOk = false; }
+  }
+  if (!namespaceOk) { LocalFree(descriptor); SetLastError(ERROR_ACCESS_DENIED); return false; }
+  // LOCAL is translated for an AppContainer client, but remains literal in this desktop host.
+  // Create the server in the original child's kernel-provided namespace, not the host's LOCAL alias.
+  const std::wstring serverName = L"\\\\.\\pipe\\Sessions\\" + std::to_wstring(session) + L"\\" + objectPath + L"\\SuperAssistant.Broker."
+    + owner->profileName.substr(owner->profileName.size() - 32);
+  SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), descriptor, FALSE};
+  HANDLE pipe = CreateNamedPipeW(serverName.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
+    PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 1, 65536, 65536, 4000, &security);
+  LocalFree(descriptor);
+  if (pipe == INVALID_HANDLE_VALUE) return false;
+  owner->broker = pipe; owner->brokerEnabled = true;
+  return true;
+}
+
+static void ObserveBrokerFault(Owner* owner) {
+  if (!owner->broker || !owner->brokerConnected.load()) return;
+  DWORD available = 0;
+  if (!PeekNamedPipe(owner->broker, nullptr, 0, nullptr, &available, nullptr)) owner->brokerFailed.store(true);
+}
+static bool CloseBroker(Owner* owner) {
+  owner->brokerClosing.store(true);
+  { std::lock_guard<std::mutex> guard(owner->ioLock); ObserveBrokerFault(owner); if (owner->broker) CancelIoEx(owner->broker, nullptr); }
+  const ULONGLONG deadline = GetTickCount64() + 4000;
+  while ((owner->brokerReading.load() || owner->brokerWriting.load()) && GetTickCount64() < deadline) Sleep(5);
+  std::lock_guard<std::mutex> guard(owner->ioLock);
+  if (owner->brokerReading.load() || owner->brokerWriting.load()) return false;
+  ObserveBrokerFault(owner);
+  if (owner->broker && !CloseChecked(owner->broker)) return false;
+  owner->brokerConnected.store(false);
+  return owner->brokerEvents.empty();
+}
+
+enum class BrokerIoResult { Complete, Idle, Cancelled, Failed };
+static BrokerIoResult BrokerIoFailed(Owner* owner) { owner->brokerFailed.store(true); return BrokerIoResult::Failed; }
+static BrokerIoResult WaitBrokerIo(Owner* owner, HANDLE pipe, OVERLAPPED& operation, BOOL immediate, DWORD& actual) {
+  const DWORD error = immediate ? ERROR_SUCCESS : GetLastError();
+  bool idle = false;
+  if (!immediate && error != ERROR_IO_PENDING) {
+    if (error == ERROR_OPERATION_ABORTED && (owner->brokerClosing.load() || owner->stopping.load())) return BrokerIoResult::Cancelled;
+    return BrokerIoFailed(owner);
+  }
+  if (!immediate) {
+    const DWORD waited = WaitForSingleObject(operation.hEvent, 4000);
+    if (waited != WAIT_OBJECT_0) { idle = waited == WAIT_TIMEOUT; CancelIoEx(pipe, &operation); }
+  }
+  const BOOL complete = GetOverlappedResult(pipe, &operation, &actual, TRUE);
+  if (complete) return BrokerIoResult::Complete;
+  const DWORD completedError = GetLastError();
+  if (idle && completedError == ERROR_OPERATION_ABORTED) return BrokerIoResult::Idle;
+  if (completedError == ERROR_OPERATION_ABORTED && (owner->brokerClosing.load() || owner->stopping.load())) return BrokerIoResult::Cancelled;
+  return BrokerIoFailed(owner);
+}
+static bool CloseBrokerEvent(Owner* owner, HANDLE& event) {
+  if (CloseChecked(event)) return true;
+  std::lock_guard<std::mutex> guard(owner->ioLock);
+  if (event && event != INVALID_HANDLE_VALUE) owner->brokerEvents.push_back(event);
+  owner->brokerFailed.store(true); return false;
+}
+static void ExecuteBroker(Operation* op) {
+  Owner* owner = op->owner;
+  if (op->kind == Operation::BrokerClose) { op->success = CloseBroker(owner) && !owner->brokerFailed.load(); return; }
+  const bool reading = op->kind == Operation::BrokerRead;
+  HANDLE pipe = nullptr;
+  { std::lock_guard<std::mutex> guard(owner->ioLock); pipe = owner->broker; }
+  bool idle = false;
+  do {
+    if (owner->brokerClosing.load() || owner->stopping.load()) { op->cancelled = true; break; }
+    if (!pipe || owner->brokerFailed.load()) break;
+    if (reading && !owner->brokerConnected.load()) {
+      OVERLAPPED operation{}; operation.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+      if (!operation.hEvent) break;
+      const BOOL connected = ConnectNamedPipe(pipe, &operation);
+      const DWORD error = connected ? ERROR_SUCCESS : GetLastError(); DWORD actual = 0;
+      const BrokerIoResult result = error == ERROR_PIPE_CONNECTED ? BrokerIoResult::Complete
+        : WaitBrokerIo(owner, pipe, operation, connected, actual);
+      const bool closed = CloseBrokerEvent(owner, operation.hEvent);
+      if (result == BrokerIoResult::Cancelled) { op->cancelled = true; break; }
+      if (!closed || result == BrokerIoResult::Failed) break;
+      if (result == BrokerIoResult::Idle) { idle = true; break; }
+      // Reject even a silent impostor before reading or returning an idle frame.
+      // The root process HANDLE remains held, so its PID cannot be recycled.
+      ULONG client = 0;
+      if (!GetNamedPipeClientProcessId(pipe, &client) || !owner->process
+          || client != GetProcessId(owner->process)) break;
+      owner->brokerConnected.store(true);
+    }
+    if (!owner->brokerConnected.load()) break;
+    if (reading) op->bytes.resize(12288);
+    size_t offset = 0;
+    do {
+      OVERLAPPED operation{}; operation.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+      if (!operation.hEvent) break;
+      DWORD actual = 0;
+      const BOOL immediate = reading
+        ? ReadFile(pipe, op->bytes.data(), static_cast<DWORD>(op->bytes.size()), &actual, &operation)
+        : WriteFile(pipe, op->bytes.data() + offset, static_cast<DWORD>(op->bytes.size() - offset), &actual, &operation);
+      const BrokerIoResult result = WaitBrokerIo(owner, pipe, operation, immediate, actual);
+      const bool closed = CloseBrokerEvent(owner, operation.hEvent);
+      if (result == BrokerIoResult::Cancelled) { op->cancelled = true; break; }
+      if (!closed || result == BrokerIoResult::Failed) break;
+      if (result == BrokerIoResult::Idle) { idle = reading; break; }
+      if (!actual) break;
+      if (reading) { op->bytes.resize(actual); op->success = true; break; }
+      offset += actual;
+      if (offset == op->bytes.size()) { op->success = true; break; }
+    } while (!owner->brokerClosing.load() && !owner->stopping.load());
+  } while (false);
+  if (reading && op->success && !op->bytes.empty()) {
+    // Close waits for brokerReading to clear before releasing the pipe. Check
+    // the actual original process/token/job/image while that handle is held.
+    op->peerVerified = BrokerPeerCurrent(owner, true);
+    if (!op->peerVerified) op->success = false;
+  }
+  if (idle) { op->bytes.clear(); op->success = true; }
+  if (!op->success && !op->cancelled) owner->brokerFailed.store(true);
+  if (reading) owner->brokerReading.store(false); else owner->brokerWriting.store(false);
 }
 
 
@@ -853,6 +1061,127 @@ static napi_value VerifyConfined(napi_env env, napi_callback_info info) {
   return NativeBool(env, owner && owner->attemptIdentity == attempt && ConfinedCurrent(owner));
 }
 
+static bool BrokerPeerCurrent(Owner* owner, bool allowClosing) {
+  if (!owner || !owner->brokerEnabled || owner->stopping.load() || (!allowClosing && owner->brokerClosing.load())
+      || owner->brokerFailed.load() || !owner->brokerConnected.load()) return false;
+  std::lock_guard<std::mutex> guard(owner->ioLock);
+  ULONG pid = 0;
+  return owner->broker && owner->process && GetNamedPipeClientProcessId(owner->broker, &pid)
+    && pid == GetProcessId(owner->process) && ConfinedCurrent(owner);
+}
+static napi_value VerifyBroker(napi_env env, napi_callback_info info) {
+  size_t argc = 3; napi_value args[3]{}; std::wstring attempt;
+  if (napi_get_cb_info(env, info, &argc, args, nullptr, nullptr) != napi_ok || argc != 2
+      || !String(env, args[1], attempt, 128)) return NativeBool(env, false);
+  Owner* owner = TaggedOwner(env, args[0]);
+  return NativeBool(env, owner && owner->attemptIdentity == attempt && BrokerPeerCurrent(owner));
+}
+// Bounded observation only. It never creates a peer, drain credential or terminal authority.
+static napi_value BrokerStatus(napi_env env, napi_callback_info info) {
+  size_t argc = 0; napi_value self{};
+  if (napi_get_cb_info(env, info, &argc, nullptr, &self, nullptr) != napi_ok) return nullptr;
+  Owner* owner = TaggedOwner(env, self);
+  if (!owner || !owner->brokerEnabled) { napi_throw_error(env, nullptr, "Broker observation unavailable"); return nullptr; }
+  napi_value out{}, exit{}; napi_create_object(env, &out);
+  napi_set_named_property(env, out, "connected", NativeBool(env, owner->brokerConnected.load()));
+  napi_set_named_property(env, out, "failed", NativeBool(env, owner->brokerFailed.load()));
+  DWORD code = 0;
+  if (owner->process && GetExitCodeProcess(owner->process, &code) && code != STILL_ACTIVE) napi_create_uint32(env, code, &exit);
+  else napi_get_null(env, &exit);
+  napi_set_named_property(env, out, "exitCode", exit);
+  return out;
+}
+
+#ifdef SA_OWNER_TEST
+// Test-only observation of this owned object's locator, never an authority token.
+static napi_value BrokerTestWaitRead(napi_env env, napi_callback_info info) {
+  size_t argc = 0; napi_value self{};
+  if (napi_get_cb_info(env, info, &argc, nullptr, &self, nullptr) != napi_ok) return NativeBool(env, false);
+  Owner* owner = TaggedOwner(env, self);
+  if (!owner || !owner->brokerEnabled) return NativeBool(env, false);
+  const ULONGLONG deadline = GetTickCount64() + 4000;
+  while (owner->brokerReading.load() && GetTickCount64() < deadline) Sleep(5);
+  return NativeBool(env, !owner->brokerReading.load() && !owner->brokerFailed.load());
+}
+static napi_value BrokerTestEndpoint(napi_env env, napi_callback_info info) {
+  size_t argc = 0; napi_value self{};
+  if (napi_get_cb_info(env, info, &argc, nullptr, &self, nullptr) != napi_ok) return nullptr;
+  Owner* owner = TaggedOwner(env, self); ULONG session = 0; LPWSTR sid = nullptr;
+  if (!owner || !owner->broker || !GetNamedPipeServerSessionId(owner->broker, &session)
+      || !ConvertSidToStringSidW(owner->packageSid, &sid)) {
+    napi_throw_error(env, nullptr, "Owned endpoint unavailable"); return nullptr;
+  }
+  const std::wstring path = L"\\\\.\\pipe\\Sessions\\" + std::to_wstring(session)
+    + L"\\AppContainerNamedObjects\\" + sid + L"\\SuperAssistant.Broker."
+    + owner->profileName.substr(owner->profileName.size() - 32);
+  LocalFree(sid); napi_value result{};
+  napi_create_string_utf16(env, reinterpret_cast<const char16_t*>(path.c_str()), path.size(), &result);
+  return result;
+}
+static napi_value BrokerTestWaitExit(napi_env env, napi_callback_info info) {
+  size_t argc = 0; napi_value self{};
+  if (napi_get_cb_info(env, info, &argc, nullptr, &self, nullptr) != napi_ok) return nullptr;
+  Owner* owner = TaggedOwner(env, self);
+  if (!owner || !owner->process || !owner->brokerEnabled) { napi_throw_error(env, nullptr, "Owned peer unavailable"); return nullptr; }
+  const ULONGLONG deadline = GetTickCount64() + 4000;
+  const bool exited = WaitForSingleObject(owner->process, 4000) == WAIT_OBJECT_0;
+  while (exited && owner->brokerReading.load() && GetTickCount64() < deadline) Sleep(1);
+  napi_value result{}; napi_create_object(env, &result);
+  napi_set_named_property(env, result, "exited", NativeBool(env, exited));
+  napi_set_named_property(env, result, "readCompleted", NativeBool(env, !owner->brokerReading.load()));
+  napi_set_named_property(env, result, "failed", NativeBool(env, owner->brokerFailed.load()));
+  return result;
+}
+static napi_value BrokerAccessForTest(napi_env env, napi_callback_info info) {
+  size_t argc = 3; napi_value args[3]{}; HANDLE existing = nullptr;
+  if (napi_get_cb_info(env, info, &argc, args, nullptr, nullptr) != napi_ok || argc != 2) return nullptr;
+  Owner* attacker = TaggedOwner(env, args[0]); Owner* target = TaggedOwner(env, args[1]);
+  // Never replace a pre-existing thread security context, nor accept an arbitrary token/path.
+  if (OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, TRUE, &existing)) {
+    Close(existing); napi_throw_error(env, nullptr, "Owned IPC token probe unavailable"); return nullptr;
+  }
+  if (GetLastError() != ERROR_NO_TOKEN || !attacker || !target || attacker == target
+      || !ConfinedCurrent(attacker) || !ConfinedCurrent(target) || !target->broker) {
+    napi_throw_error(env, nullptr, "Owned IPC token probe unavailable"); return nullptr;
+  }
+  ULONG session = 0; LPWSTR sid = nullptr; HANDLE primary = nullptr, token = nullptr, opened = nullptr;
+  bool prepared = false;
+  std::wstring path;
+  if (GetNamedPipeServerSessionId(target->broker, &session) && ConvertSidToStringSidW(target->packageSid, &sid)) {
+    path = L"\\??\\pipe\\Sessions\\" + std::to_wstring(session) + L"\\AppContainerNamedObjects\\" + sid
+      + L"\\SuperAssistant.Broker." + target->profileName.substr(target->profileName.size() - 32);
+    LocalFree(sid);
+    prepared = OpenProcessToken(attacker->process, TOKEN_QUERY | TOKEN_DUPLICATE, &primary)
+      && DuplicateTokenEx(primary, TOKEN_QUERY | TOKEN_IMPERSONATE, nullptr, SecurityImpersonation, TokenImpersonation, &token);
+  }
+  const auto create = reinterpret_cast<decltype(&NtCreateFile)>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtCreateFile"));
+  const auto translate = reinterpret_cast<decltype(&RtlNtStatusToDosError)>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlNtStatusToDosError"));
+  DWORD error = ERROR_SUCCESS; bool openedOk = false;
+  if (prepared && create && translate && ImpersonateLoggedOnUser(token)) {
+    UNICODE_STRING name{}; name.Buffer = const_cast<PWSTR>(path.c_str());
+    name.Length = static_cast<USHORT>(path.size() * sizeof(wchar_t)); name.MaximumLength = name.Length;
+    SECURITY_QUALITY_OF_SERVICE qos{sizeof(qos), SecurityIdentification, SECURITY_STATIC_TRACKING, FALSE};
+    OBJECT_ATTRIBUTES attributes{}; attributes.Length = sizeof(attributes); attributes.ObjectName = &name;
+    attributes.Attributes = OBJ_CASE_INSENSITIVE; attributes.SecurityQualityOfService = &qos;
+    IO_STATUS_BLOCK status{};
+    const NTSTATUS result = create(&opened, FILE_READ_DATA | FILE_WRITE_DATA | SYNCHRONIZE, &attributes,
+      &status, nullptr, 0, 0, FILE_OPEN, FILE_SYNCHRONOUS_IO_NONALERT, nullptr, 0);
+    error = result < 0 ? translate(result) : ERROR_SUCCESS; openedOk = result >= 0;
+    if (!RevertToSelf()) {
+      napi_fatal_error("Owned IPC token probe", NAPI_AUTO_LENGTH, "Thread security context restoration failed", NAPI_AUTO_LENGTH);
+      return nullptr;
+    }
+  } else { prepared = false; error = GetLastError(); }
+  for (HANDLE* handle : {&opened, &token, &primary}) {
+    if (*handle && !CloseChecked(*handle)) { attacker->brokerEvents.push_back(*handle); prepared = false; }
+  }
+  if (!prepared) { napi_throw_error(env, nullptr, "Owned IPC token probe unavailable"); return nullptr; }
+  napi_value out{}, code{}; napi_create_object(env, &out);
+  napi_set_named_property(env, out, "opened", NativeBool(env, openedOk)); napi_create_uint32(env, error, &code);
+  napi_set_named_property(env, out, "error", code); return out;
+}
+#endif
+
 
 static std::atomic<unsigned> runtimeFileCount{0};
 static const napi_type_tag runtimeFileTag = {0xb4b2ae50bd1a4ef6ULL, static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&runtimeFileCount))};
@@ -1193,11 +1522,84 @@ static napi_value PinRuntimeFile(napi_env env, napi_callback_info info) {
   return result;
 }
 
+// Small Git identity files use the same no-write/no-delete sharing and
+// ancestor custody as installation files. Read only after custody is held.
+static const napi_type_tag baselineFileTag = {0x74e205851e3549a2ULL, static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&runtimeFileCount))};
+static RuntimeFile* TaggedBaselineFile(napi_env env, napi_value value) {
+  bool tagged = false; RuntimeFile* file = nullptr;
+  if (napi_check_object_type_tag(env, value, &baselineFileTag, &tagged) != napi_ok || !tagged
+      || napi_unwrap(env, value, reinterpret_cast<void**>(&file)) != napi_ok) return nullptr;
+  return file;
+}
+static napi_value CheckBaselineFile(napi_env env, napi_callback_info info) {
+  napi_value self{}; size_t argc = 0;
+  if (napi_get_cb_info(env, info, &argc, nullptr, &self, nullptr) != napi_ok) return NativeBool(env, false);
+  auto* file = TaggedBaselineFile(env, self);
+  return NativeBool(env, RuntimeFileCurrent(file) && SameResolvedFile(file->file, file->path));
+}
+static napi_value CloseBaselineFile(napi_env env, napi_callback_info info) {
+  napi_value self{}; size_t argc = 0;
+  if (napi_get_cb_info(env, info, &argc, nullptr, &self, nullptr) != napi_ok) return NativeBool(env, false);
+  auto* file = TaggedBaselineFile(env, self);
+  return NativeBool(env, file && RuntimeFileClose(file));
+}
+static napi_value ReadBaselineFile(napi_env env, napi_callback_info info) {
+  napi_value self{}, result{}; size_t argc = 0; LARGE_INTEGER beginning{};
+  RuntimeFile* file = nullptr; DWORD count = 0; BYTE bytes[8192]{};
+  const bool success = napi_get_cb_info(env, info, &argc, nullptr, &self, nullptr) == napi_ok
+    && (file = TaggedBaselineFile(env, self)) && RuntimeFileCurrent(file)
+    && SameResolvedFile(file->file, file->path) && file->identity.nFileSizeLow <= sizeof(bytes)
+    && SetFilePointerEx(file->file, beginning, nullptr, FILE_BEGIN)
+    && ReadFile(file->file, bytes, file->identity.nFileSizeLow, &count, nullptr)
+    && count == file->identity.nFileSizeLow && RuntimeFileCurrent(file)
+    && napi_create_buffer_copy(env, count, bytes, nullptr, &result) == napi_ok;
+  SecureZeroMemory(bytes, sizeof(bytes));
+  if (!success) { napi_throw_error(env, nullptr, "PROTECTED_BASELINE_UNAVAILABLE"); return nullptr; }
+  return result;
+}
+static napi_value PinBaselineFile(napi_env env, napi_callback_info info) {
+  size_t argc = 2; napi_value args[2]{}; std::wstring path;
+  if (napi_get_cb_info(env, info, &argc, args, nullptr, nullptr) != napi_ok || argc != 1
+      || !String(env, args[0], path, 8192) || !LocalPath(path)) {
+    napi_throw_error(env, nullptr, "PROTECTED_BASELINE_UNAVAILABLE"); return nullptr;
+  }
+  unsigned current = runtimeFileCount.load(); bool reserved = false;
+  while (current < 512) if (runtimeFileCount.compare_exchange_weak(current, current + 1)) { reserved = true; break; }
+  if (!reserved) { napi_throw_error(env, nullptr, "PROTECTED_BASELINE_UNAVAILABLE"); return nullptr; }
+  auto* file = new RuntimeFile(); file->counted = true; file->path = path;
+  bool success = LockDirectories(path, file->directories);
+  if (success) {
+    file->file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+      FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (file->file == INVALID_HANDLE_VALUE) { file->file = nullptr; success = false; }
+  }
+  if (success) success = GetFileInformationByHandle(file->file, &file->identity)
+    && !(file->identity.dwFileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY))
+    && file->identity.nNumberOfLinks == 1 && !file->identity.nFileSizeHigh && file->identity.nFileSizeLow <= 8192
+    && SameResolvedFile(file->file, path) && RuntimeFileCurrent(file);
+  napi_value result{};
+  napi_property_descriptor properties[] = {
+    {"check", nullptr, CheckBaselineFile, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"read", nullptr, ReadBaselineFile, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"close", nullptr, CloseBaselineFile, nullptr, nullptr, nullptr, napi_default, nullptr}
+  };
+  if (success) success = napi_create_object(env, &result) == napi_ok
+    && napi_define_properties(env, result, sizeof(properties) / sizeof(properties[0]), properties) == napi_ok
+    && napi_type_tag_object(env, result, &baselineFileTag) == napi_ok
+    && napi_wrap(env, result, file, FinalizeRuntimeFile, nullptr, nullptr) == napi_ok;
+  if (!success) {
+    RuntimeFileClose(file); delete file;
+    napi_throw_error(env, nullptr, "PROTECTED_BASELINE_UNAVAILABLE"); return nullptr;
+  }
+  return result;
+}
+
 
 static bool ConfinedResourcesClosed(Owner* owner) {
   if (owner->job || owner->process || owner->input || owner->output || owner->imageLock
       || owner->profileCreated || owner->reading.load() || owner->writing.load()
-      || owner->consoleLock || owner->catalogState) return false;
+      || owner->consoleLock || owner->catalogState || owner->broker || !owner->brokerEvents.empty()
+      || owner->brokerReading.load() || owner->brokerWriting.load()) return false;
   for (HANDLE handle : owner->directoryLocks) if (handle) return false;
   for (HANDLE handle : owner->consoleDirectories) if (handle) return false;
   return true;
@@ -1242,7 +1644,7 @@ static napi_value ConfinedFailure(napi_env env, Owner* owner, DWORD stage, DWORD
   return nullptr;
 }
 
-static napi_value StartConfined(napi_env env, napi_callback_info info) {
+static napi_value StartConfinedCore(napi_env env, napi_callback_info info, bool broker) {
   size_t argc = 5; napi_value args[5]{}; std::wstring source, root, attempt, fault;
   if (napi_get_cb_info(env, info, &argc, args, nullptr, nullptr) != napi_ok
 #ifdef SA_OWNER_TEST
@@ -1291,6 +1693,7 @@ static napi_value StartConfined(napi_env env, napi_callback_info info) {
       nullptr, 0, &owner->packageSid);
     if (FAILED(hr)) { error = static_cast<DWORD>(hr); break; }
     owner->profileCreated = true;
+    if (broker) owner->brokerName = L"\\\\.\\pipe\\LOCAL\\SuperAssistant.Broker." + owner->profileName.substr(owner->profileName.size() - 32);
 #ifdef SA_OWNER_TEST
     if (fault == L"startup-cleanup") lastCreatedTestProfile = owner->profileName;
 #endif
@@ -1360,12 +1763,15 @@ static napi_value StartConfined(napi_env env, napi_callback_info info) {
     environment += L"SystemRoot=" + std::wstring(windows); environment.push_back(0);
     for (const auto& item : {L"TEMP=" + owner->scratchPath, L"TMP=" + owner->scratchPath}) { environment += item; environment.push_back(0); }
     environment.push_back(0);
-    auto command = Quote(owner->imagePath); command.push_back(0);
+    auto command = Quote(owner->imagePath);
+    if (broker) command += L" " + Quote(owner->brokerName);
+    command.push_back(0);
     stage = 5;
     if (!CreateProcessW(owner->imagePath.c_str(), command.data(), nullptr, nullptr, TRUE,
         CREATE_SUSPENDED | CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
         environment.data(), owner->scratchPath.c_str(), &startup.StartupInfo, &process)) break;
     owner->process = process.hProcess; process.hProcess = nullptr; owner->launched = true;
+    if (broker && !CreateBroker(owner)) { stage = 71; break; }
 #ifdef SA_OWNER_TEST
     if (fault == L"unregistered-child") {
       stage = 7;
@@ -1402,6 +1808,15 @@ static napi_value StartConfined(napi_env env, napi_callback_info info) {
     { "stop", nullptr, Stop, nullptr, nullptr, nullptr, napi_default, nullptr },
     { "inspect", nullptr, InspectConfined, nullptr, nullptr, nullptr, napi_default, nullptr },
     { "cleanup", nullptr, CleanupConfined, nullptr, nullptr, nullptr, napi_default, nullptr }
+    ,{ "brokerRead", nullptr, BrokerRead, nullptr, nullptr, nullptr, napi_default, nullptr }
+    ,{ "brokerWrite", nullptr, BrokerWrite, nullptr, nullptr, nullptr, napi_default, nullptr }
+    ,{ "brokerClose", nullptr, BrokerClose, nullptr, nullptr, nullptr, napi_default, nullptr }
+    ,{ "brokerStatus", nullptr, BrokerStatus, nullptr, nullptr, nullptr, napi_default, nullptr }
+#ifdef SA_OWNER_TEST
+    ,{ "brokerTestEndpoint", nullptr, BrokerTestEndpoint, nullptr, nullptr, nullptr, napi_default, nullptr }
+    ,{ "brokerTestWaitExit", nullptr, BrokerTestWaitExit, nullptr, nullptr, nullptr, napi_default, nullptr }
+    ,{ "brokerTestWaitRead", nullptr, BrokerTestWaitRead, nullptr, nullptr, nullptr, napi_default, nullptr }
+#endif
   };
   if (napi_create_object(env, &result) != napi_ok
       || napi_define_properties(env, result, sizeof(properties) / sizeof(properties[0]), properties) != napi_ok
@@ -1411,6 +1826,233 @@ static napi_value StartConfined(napi_env env, napi_callback_info info) {
   }
   return result;
 }
+
+// Main-only synchronous file primitive. Grant and fence are checked by the
+// authority's immediate transaction; this capsule supplies OS identity custody.
+static const napi_type_tag effectRootTag = {0x8c313bccdef9414aULL, static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&ownerCount))};
+struct EffectRoot {
+  Owner* owner = nullptr;
+  napi_ref ownerRef = nullptr;
+  HANDLE root = nullptr;
+  std::vector<HANDLE> directories, retained;
+  BY_HANDLE_FILE_INFORMATION identity{};
+  std::wstring path;
+  bool uncertain = false;
+#ifdef SA_OWNER_TEST
+  bool closeFault = false;
+  bool delayMutation = false;
+#endif
+};
+static EffectRoot* TaggedEffectRoot(napi_env env, napi_value value) {
+  bool tagged = false; EffectRoot* root = nullptr;
+  if (napi_check_object_type_tag(env, value, &effectRootTag, &tagged) != napi_ok || !tagged
+      || napi_unwrap(env, value, reinterpret_cast<void**>(&root)) != napi_ok) return nullptr;
+  return root;
+}
+static bool EffectRootClose(EffectRoot* root) {
+#ifdef SA_OWNER_TEST
+  if (root->closeFault) { root->closeFault = false; root->uncertain = true; SetLastError(ERROR_ACCESS_DENIED); return false; }
+#endif
+  bool complete = true;
+  for (HANDLE& file : root->retained) if (file && !CloseChecked(file)) complete = false;
+  if (root->root && !CloseChecked(root->root)) complete = false;
+  for (HANDLE& directory : root->directories) if (directory && !CloseChecked(directory)) complete = false;
+  return complete && !root->uncertain;
+}
+static void FinalizeEffectRoot(napi_env env, void* value, void*) {
+  auto* root = static_cast<EffectRoot*>(value);
+  EffectRootClose(root);
+  if (root->ownerRef) napi_delete_reference(env, root->ownerRef);
+  delete root;
+}
+static bool EffectRootCurrent(EffectRoot* root) {
+  BY_HANDLE_FILE_INFORMATION current{};
+  return root && !root->uncertain && root->root && BrokerPeerCurrent(root->owner)
+    && GetFileInformationByHandle(root->root, &current)
+    && (current.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !(current.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)
+    && current.dwVolumeSerialNumber == root->identity.dwVolumeSerialNumber
+    && current.nFileIndexHigh == root->identity.nFileIndexHigh && current.nFileIndexLow == root->identity.nFileIndexLow
+    && SameResolvedFile(root->root, root->path);
+}
+static napi_value EffectCheck(napi_env env, napi_callback_info info) {
+  size_t argc = 0; napi_value self{};
+  if (napi_get_cb_info(env, info, &argc, nullptr, &self, nullptr) != napi_ok) return NativeBool(env, false);
+  return NativeBool(env, EffectRootCurrent(TaggedEffectRoot(env, self)));
+}
+static napi_value EffectClose(napi_env env, napi_callback_info info) {
+  size_t argc = 0; napi_value self{};
+  if (napi_get_cb_info(env, info, &argc, nullptr, &self, nullptr) != napi_ok) return NativeBool(env, false);
+  EffectRoot* root = TaggedEffectRoot(env, self);
+  return NativeBool(env, root && EffectRootClose(root));
+}
+#ifdef SA_OWNER_TEST
+static napi_value EffectCloseFaultForTest(napi_env env, napi_callback_info info) {
+  size_t argc = 0; napi_value self{};
+  if (napi_get_cb_info(env, info, &argc, nullptr, &self, nullptr) != napi_ok) return NativeBool(env, false);
+  EffectRoot* root = TaggedEffectRoot(env, self);
+  if (!EffectRootCurrent(root)) return NativeBool(env, false);
+  root->closeFault = true; return NativeBool(env, true);
+}
+static napi_value EffectDelayForTest(napi_env env, napi_callback_info info) {
+  size_t argc = 0; napi_value self{};
+  if (napi_get_cb_info(env, info, &argc, nullptr, &self, nullptr) != napi_ok) return NativeBool(env, false);
+  EffectRoot* root = TaggedEffectRoot(env, self);
+  if (!EffectRootCurrent(root)) return NativeBool(env, false);
+  root->delayMutation = true; return NativeBool(env, true);
+}
+static napi_value EffectHeldForTest(napi_env env, napi_callback_info info) {
+  size_t argc = 0; napi_value self{};
+  if (napi_get_cb_info(env, info, &argc, nullptr, &self, nullptr) != napi_ok) return NativeBool(env, false);
+  EffectRoot* root = TaggedEffectRoot(env, self);
+  bool held = root && root->root;
+  if (root) {
+    for (HANDLE handle : root->retained) if (handle) held = true;
+    for (HANDLE handle : root->directories) if (handle) held = true;
+  }
+  return NativeBool(env, held);
+}
+static napi_value EffectGitShortNameForTest(napi_env env, napi_callback_info info) {
+  size_t argc = 0; napi_value self{};
+  if (napi_get_cb_info(env, info, &argc, nullptr, &self, nullptr) != napi_ok) return nullptr;
+  EffectRoot* root = TaggedEffectRoot(env, self); wchar_t path[8192]{};
+  const DWORD length = root && EffectRootCurrent(root) ? GetShortPathNameW((root->path + L"\\.git").c_str(), path, 8192) : 0;
+  if (!length || length >= 8192) { napi_throw_error(env, nullptr, "Owned metadata alias unavailable"); return nullptr; }
+  const std::wstring full(path, length), leaf = full.substr(full.find_last_of(L'\\') + 1);
+  napi_value result{}; napi_create_string_utf16(env, reinterpret_cast<const char16_t*>(leaf.c_str()), leaf.size(), &result);
+  return result;
+}
+#endif
+static bool EffectParts(const std::wstring& relative, std::vector<std::wstring>& parts) {
+  if (relative.empty() || relative.size() > 2048 || relative.find_first_of(L"\\:*?\"<>|") != std::wstring::npos) return false;
+  size_t begin = 0;
+  while (begin <= relative.size()) {
+    size_t end = relative.find(L'/', begin); if (end == std::wstring::npos) end = relative.size();
+    const auto part = relative.substr(begin, end - begin);
+    if (part.empty() || part == L"." || part == L".." || part.back() == L'.' || part.back() == L' '
+        || _wcsicmp(part.c_str(), L".git") == 0) return false;
+    for (wchar_t c : part) if (c < 32 || c == 127) return false;
+    const auto base = part.substr(0, part.find(L'.'));
+    if (_wcsicmp(base.c_str(), L"CON") == 0 || _wcsicmp(base.c_str(), L"PRN") == 0
+        || _wcsicmp(base.c_str(), L"AUX") == 0 || _wcsicmp(base.c_str(), L"NUL") == 0
+        || _wcsicmp(base.c_str(), L"CONIN$") == 0 || _wcsicmp(base.c_str(), L"CONOUT$") == 0
+        || _wcsicmp(base.c_str(), L"CLOCK$") == 0
+        || (base.size() == 4 && (_wcsnicmp(base.c_str(), L"COM", 3) == 0 || _wcsnicmp(base.c_str(), L"LPT", 3) == 0)
+          && ((base[3] >= L'0' && base[3] <= L'9') || base[3] == 0xb9 || base[3] == 0xb2 || base[3] == 0xb3))) return false;
+    parts.push_back(part); if (parts.size() > 32) return false;
+    if (end == relative.size()) return true;
+    begin = end + 1;
+  }
+  return false;
+}
+static napi_value EffectWrite(napi_env env, napi_callback_info info) {
+  LARGE_INTEGER entered{}, frequency{};
+  const bool timer = QueryPerformanceCounter(&entered) && QueryPerformanceFrequency(&frequency) && frequency.QuadPart > 0;
+  size_t argc = 4, size = 0; napi_value args[4]{}, self{}; std::wstring relative; bool buffer = false; void* data = nullptr;
+  double remainingMs = 5000;
+  EffectRoot* root = nullptr; std::vector<std::wstring> parts;
+  if (!timer || napi_get_cb_info(env, info, &argc, args, &self, nullptr) != napi_ok || (argc != 2 && argc != 3)
+      || (argc == 3 && (napi_get_value_double(env, args[2], &remainingMs) != napi_ok || !(remainingMs >= 1 && remainingMs <= 5000)))
+      || !(root = TaggedEffectRoot(env, self)) || !EffectRootCurrent(root)
+      || !String(env, args[0], relative, 2048) || !EffectParts(relative, parts)
+      || napi_is_buffer(env, args[1], &buffer) != napi_ok || !buffer
+      || napi_get_buffer_info(env, args[1], &data, &size) != napi_ok || size > 1048576) {
+    napi_throw_error(env, nullptr, "PROTECTED_EFFECT_DENIED"); return nullptr;
+  }
+  const auto create = reinterpret_cast<decltype(&NtCreateFile)>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtCreateFile"));
+  const auto withinWindow = [&]() {
+    LARGE_INTEGER now{};
+    return QueryPerformanceCounter(&now) && now.QuadPart >= entered.QuadPart
+      && static_cast<long double>(now.QuadPart - entered.QuadPart) * 1000 / frequency.QuadPart < remainingMs;
+  };
+#ifdef SA_OWNER_TEST
+  if (root->delayMutation) { root->delayMutation = false; Sleep(25); }
+#endif
+  std::vector<HANDLE> opened; HANDLE parent = root->root; bool success = false, mutated = false;
+  if (create) do {
+    bool valid = true; std::wstring expected = root->path;
+    for (size_t index = 0; index < parts.size(); ++index) {
+      const bool leaf = index + 1 == parts.size(); const auto& part = parts[index];
+      if (!withinWindow()) { valid = false; break; }
+      expected += L"\\" + part;
+      UNICODE_STRING name{}; name.Buffer = const_cast<PWSTR>(part.c_str());
+      name.Length = static_cast<USHORT>(part.size() * sizeof(wchar_t)); name.MaximumLength = name.Length;
+      OBJECT_ATTRIBUTES attributes{}; attributes.Length = sizeof(attributes); attributes.RootDirectory = parent;
+      attributes.ObjectName = &name; attributes.Attributes = OBJ_CASE_INSENSITIVE;
+      IO_STATUS_BLOCK status{}; HANDLE file = nullptr;
+      const ACCESS_MASK access = FILE_READ_ATTRIBUTES | SYNCHRONIZE | (leaf ? FILE_WRITE_DATA : FILE_LIST_DIRECTORY | FILE_TRAVERSE);
+      const NTSTATUS result = create(&file, access, &attributes, &status, nullptr, FILE_ATTRIBUTE_NORMAL,
+        leaf ? FILE_SHARE_READ : FILE_SHARE_READ | FILE_SHARE_WRITE, leaf ? FILE_OPEN_IF : FILE_OPEN,
+        FILE_OPEN_REPARSE_POINT | FILE_SYNCHRONOUS_IO_NONALERT | (leaf ? FILE_NON_DIRECTORY_FILE : FILE_DIRECTORY_FILE), nullptr, 0);
+      if (result < 0) { valid = false; break; }
+      opened.push_back(file); if (leaf && status.Information == FILE_CREATED) mutated = true;
+      BY_HANDLE_FILE_INFORMATION identity{};
+      if (!GetFileInformationByHandle(file, &identity) || !SameResolvedFile(file, expected) || (identity.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)
+          || (leaf ? ((identity.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || identity.nNumberOfLinks != 1)
+                   : !(identity.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))) { valid = false; break; }
+      parent = file;
+    }
+    if (!valid || opened.size() != parts.size() || !EffectRootCurrent(root) || !withinWindow()) break;
+    LARGE_INTEGER zero{};
+    if (!SetFilePointerEx(parent, zero, nullptr, FILE_BEGIN)) break;
+    mutated = true;
+    if (!SetEndOfFile(parent)) break;
+    size_t offset = 0;
+    while (offset < size && withinWindow()) {
+      const DWORD count = static_cast<DWORD>((size - offset) > 65536 ? 65536 : size - offset); DWORD actual = 0;
+      if (!WriteFile(parent, static_cast<const BYTE*>(data) + offset, count, &actual, nullptr) || !actual) break;
+      offset += actual;
+    }
+    success = offset == size && FlushFileBuffers(parent);
+  } while (false);
+  for (HANDLE& file : opened) if (!CloseChecked(file)) { root->retained.push_back(file); root->uncertain = true; success = false; }
+  if (!success) {
+    if (mutated) root->uncertain = true;
+    napi_throw_error(env, nullptr, root->uncertain ? "PROTECTED_EFFECT_UNKNOWN" : "PROTECTED_EFFECT_DENIED"); return nullptr;
+  }
+  napi_value result{}; napi_get_undefined(env, &result); return result;
+}
+static napi_value PinEffectRoot(napi_env env, napi_callback_info info) {
+  size_t argc = 4; napi_value args[4]{}; std::wstring attempt, path; Owner* owner = nullptr;
+  if (napi_get_cb_info(env, info, &argc, args, nullptr, nullptr) != napi_ok || argc != 3
+      || !(owner = TaggedOwner(env, args[0])) || owner->effectRootPinned
+      || !String(env, args[1], attempt, 128) || attempt != owner->attemptIdentity || !BrokerPeerCurrent(owner)
+      || !String(env, args[2], path, 8192) || !LocalPath(path)) {
+    napi_throw_error(env, nullptr, "PROTECTED_EFFECT_DENIED"); return nullptr;
+  }
+  auto* root = new EffectRoot(); root->owner = owner; root->path = path;
+  bool success = LockDirectories(path, root->directories);
+  if (success) {
+    root->root = CreateFileW(path.c_str(), FILE_LIST_DIRECTORY | FILE_TRAVERSE | FILE_READ_ATTRIBUTES | SYNCHRONIZE,
+      FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (root->root == INVALID_HANDLE_VALUE) { root->root = nullptr; success = false; }
+  }
+  if (success) success = GetFileInformationByHandle(root->root, &root->identity) && EffectRootCurrent(root);
+  napi_value result{};
+  napi_property_descriptor properties[] = {
+    { "write", nullptr, EffectWrite, nullptr, nullptr, nullptr, napi_default, nullptr },
+    { "check", nullptr, EffectCheck, nullptr, nullptr, nullptr, napi_default, nullptr },
+    { "close", nullptr, EffectClose, nullptr, nullptr, nullptr, napi_default, nullptr }
+#ifdef SA_OWNER_TEST
+    ,{ "gitShortNameForTest", nullptr, EffectGitShortNameForTest, nullptr, nullptr, nullptr, napi_default, nullptr }
+    ,{ "failCloseForTest", nullptr, EffectCloseFaultForTest, nullptr, nullptr, nullptr, napi_default, nullptr }
+    ,{ "delayMutationForTest", nullptr, EffectDelayForTest, nullptr, nullptr, nullptr, napi_default, nullptr }
+    ,{ "heldForTest", nullptr, EffectHeldForTest, nullptr, nullptr, nullptr, napi_default, nullptr }
+#endif
+  };
+  if (success) success = napi_create_reference(env, args[0], 1, &root->ownerRef) == napi_ok
+    && napi_create_object(env, &result) == napi_ok && napi_define_properties(env, result, sizeof(properties) / sizeof(properties[0]), properties) == napi_ok
+    && napi_type_tag_object(env, result, &effectRootTag) == napi_ok
+    && napi_wrap(env, result, root, FinalizeEffectRoot, nullptr, nullptr) == napi_ok;
+  if (!success) {
+    EffectRootClose(root); if (root->ownerRef) napi_delete_reference(env, root->ownerRef); delete root;
+    napi_throw_error(env, nullptr, "PROTECTED_EFFECT_DENIED"); return nullptr;
+  }
+  owner->effectRootPinned = true;
+  return result;
+}
+
+static napi_value StartConfined(napi_env env, napi_callback_info info) { return StartConfinedCore(env, info, false); }
+static napi_value StartBrokerConfined(napi_env env, napi_callback_info info) { return StartConfinedCore(env, info, true); }
 
 
 static napi_value Start(napi_env env, napi_callback_info info) {
@@ -1518,12 +2160,18 @@ static napi_value Init(napi_env env, napi_value exports) {
   napi_property_descriptor confined[] = {
     { "policyId", nullptr, nullptr, nullptr, nullptr, policy, napi_default, nullptr },
     { "startConfined", nullptr, StartConfined, nullptr, nullptr, nullptr, napi_default, nullptr },
+    { "startBrokerConfined", nullptr, StartBrokerConfined, nullptr, nullptr, nullptr, napi_default, nullptr },
+    { "verifyBroker", nullptr, VerifyBroker, nullptr, nullptr, nullptr, napi_default, nullptr },
+    { "pinEffectRoot", nullptr, PinEffectRoot, nullptr, nullptr, nullptr, napi_default, nullptr },
+    { "pinBaselineFile", nullptr, PinBaselineFile, nullptr, nullptr, nullptr, napi_default, nullptr },
     { "verifyConfined", nullptr, VerifyConfined, nullptr, nullptr, nullptr, napi_default, nullptr },
     { "pinRuntimeFile", nullptr, PinRuntimeFile, nullptr, nullptr, nullptr, napi_default, nullptr },
     { "verifyRuntimeFile", nullptr, VerifyRuntimeFile, nullptr, nullptr, nullptr, napi_default, nullptr }
   };
   napi_define_properties(env, exports, sizeof(confined) / sizeof(confined[0]), confined);
 #ifdef SA_OWNER_TEST
+  napi_property_descriptor brokerProbe = { "brokerAccessForTest", nullptr, BrokerAccessForTest, nullptr, nullptr, nullptr, napi_default, nullptr };
+  napi_define_properties(env, exports, 1, &brokerProbe);
   napi_property_descriptor receipt = { "lastCreatedTestProfile", nullptr, LastCreatedTestProfile, nullptr, nullptr, nullptr, napi_default, nullptr };
   napi_define_properties(env, exports, 1, &receipt);
   napi_property_descriptor capacity = { "ownerCapacityUsed", nullptr, OwnerCapacityUsed, nullptr, nullptr, nullptr, napi_default, nullptr };

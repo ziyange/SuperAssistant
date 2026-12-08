@@ -33,6 +33,14 @@
       "conditions": [
         [ "OS=='win'", { "libraries": [ "Advapi32.lib", "Bcrypt.lib" ] } ]
       ]
+    },
+    {
+      "target_name": "protected_mcp_bridge",
+      "type": "executable",
+      "sources": [ "protected-mcp-bridge.cc" ],
+      "conditions": [ [ "OS=='win'", {
+        "msvs_settings": { "VCCLCompilerTool": { "RuntimeLibrary": 0 } }
+      } ] ]
     }
   ]
 }

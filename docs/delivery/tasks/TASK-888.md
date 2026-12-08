@@ -105,6 +105,10 @@ LPAC兼容性、默认系统资源能力、外部broker及句柄继承须实测�
 新profile与目录归属／碰撞、Token及Job检查在Resume前、全部句柄及副作用收束、外部broker路径、伪造native capsule、源镜像／清单TOCTOU、错误清理不删除既有资源、安装bootstrap限制，旧阻断及MAX3不被绕过。
 
 ## Current Gate
+本次模块分界诊断比较的实际CI全通过：三个job checkout均核对完整21f904798efe1de24583caeafbb9221e8dca5938。Windows生产build、原生预检、unsigned包、WinCred／自有树／有界IO、真实Electron28/28、lint／typecheck通过；unit217文件全部通过，2042通过＋原9精确延期＝2051，安装测试15/15、文件3852ms；必需合成凭据及只读Lease观察结果检查通过，contract50/50零skip。PG16为13/13零skip，治理4精确路径、34段冻结历史、69单测通过。无onTaskUpdate或Unhandled Error日志。这是显式Import-Module后的比较结果，不将未复现当作原故障修复：此前两次失败保留；成功时按设计不输出阶段，因此没有成功路径的模块／签名分段时长，不能确定内部原根因或排除环境差异／预热影响。本次一次执行预算已耗尽，按授权停止，不追加测试、修复、提交／推送或CI；TASK-888整体BLOCKED、第4轮／MAX4、19路径及全部旧失败／BLOCKED／MAX3保持。正式可信安装bootstrap、效果Broker、Protected启动和可信业务终态／Lease释放仍未接通，main不合并。
+
+下述planned、未运行和原失败段为历史；本次实际比较结论以上述同SHA直接证据为准。
+
 本次模块／签名分界补丁必要静态全部通过：测试文件lint、Desktop noEmit typecheck、文档链接、活动Pack、diff及精确范围／用户与旧工作树保全。没有运行本地测试／探针；原63b758c／382f933 CI失败及漏导入lint失败保持。当前仅固定4个既有路径候选，随后现有干净验证副本核对提交范围，再一次候选推送／实际CI，远端仍planned。本次是采证而非签名超时修复，第4轮／MAX4、19路径及旧BLOCKED／MAX3不变，CI任何结果均停止。
 
 2026-12-08用户明确“确认并授权”模块／签名分段采证修订：只应用原固定SHA补丁及3份原记录，必要静态检查通过后一次候选提交／推送及原workflow实际CI。保持第4轮／MAX4、19路径、旧失败／BLOCKED及全部MAX3；不新增本地测试／探针，不改签名判定、env、断言、15000／30000ms、skip、同步调用或缓存。显式模块导入的时序／预热差异必须披露，成功不等于原问题修复。任何静态非预期失败即停，CI任何结果也停止分析，不自动续修、重跑或main合并。下述待批准／零预算段为历史，唯一新预算来自本次明确授权。

@@ -352,3 +352,11 @@ LocalDecisionResume原活连接Owner可提供主进程私有stopOwned，复用�
 ## TASK-886：接收问题时拒绝换绑原授权
 
 主进程LocalDecisionResume在已启动会话的共同authority中增加原对象及原身份摘要否决，复用TASK-885登记信息；私有问题捕获、原生review及投递复用该入口。真实假App Server在recordStart后换绑合法Grant或Lease的输入不得生成Decision；正常续期继续沿原JSON-RPC ID回复。协议失败沿现有回调保守UNKNOWN，原Grant／Lease／回执不被本修复更新或释放；不新增Adapter方法、生产启动或可信终态证明。
+
+## TASK-889 文件Broker的标准MCP边界（未接正式App Server启动）
+
+当前批准运行期固定原审核worktree／Git元数据／commit，MCP调用方不能提交新的基线；源分支移动不替换该基线，启动前及后续验收／合并仍须核对和审阅。固定桥接EXE必须是独立认证闭包的物理解包成员，不能从app.asar虚拟路径启动。main基线与剩余时长守卫、IO排空凭据均不扩展App Server方法，也不独自决定原Attempt业务终态或Lease释放。
+
+预备文件Broker采用MCP 2025-06-18 stdio：UTF-8换行JSON-RPC、initialize／notifications/initialized／ping／tools/list／tools/call；固定桥接内部使用main自有的本Attempt私有管道。原App Server stdio协议与固定0.121.0保持，不使用experimental dynamicTools／item/tool/call，也不将私有管道称为upstream接口。
+
+当前工具集仅对应原Proposal的codex-file-write v1／FILE_WRITE／project WRITE；sa_file_write参数为requestId、相对路径及UTF-8内容，不接收替换Attempt／Grant／fence／根路径。COMMAND、NETWORK、EXTERNAL_WRITE、CREDENTIAL在本Grant下拒绝；这不是全局删除Shell／网络／插件能力或宣称全部效果围控完成。实际Codex与该MCP配置的兼容性、正式启动组合及可信终态／Lease仍是后续独立条件。

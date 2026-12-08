@@ -313,10 +313,50 @@ BLOCKED — 本次唯一诊断CI已完成并复现，三个job checkout均核对
 
 本次模块／签名分界补丁必要静态全部通过：测试文件lint、Desktop noEmit typecheck、文档链接、活动Pack、diff及精确范围／用户与旧工作树保全。没有运行本地测试／探针；原63b758c／382f933 CI失败及漏导入lint失败保持。当前仅固定4个既有路径候选，随后现有干净验证副本核对提交范围，再一次候选推送／实际CI，远端仍planned。本次是采证而非签名超时修复，第4轮／MAX4、19路径及旧BLOCKED／MAX3不变，CI任何结果均停止。
 
+### 模块分界比较的唯一实际CI结果（2026-12-08）
+
+本次模块分界诊断比较的实际CI全通过：三个job checkout均核对完整21f904798efe1de24583caeafbb9221e8dca5938。Windows生产build、原生预检、unsigned包、WinCred／自有树／有界IO、真实Electron28/28、lint／typecheck通过；unit217文件全部通过，2042通过＋原9精确延期＝2051，安装测试15/15、文件3852ms；必需合成凭据及只读Lease观察结果检查通过，contract50/50零skip。PG16为13/13零skip，治理4精确路径、34段冻结历史、69单测通过。无onTaskUpdate或Unhandled Error日志。这是显式Import-Module后的比较结果，不将未复现当作原故障修复：此前两次失败保留；成功时按设计不输出阶段，因此没有成功路径的模块／签名分段时长，不能确定内部原根因或排除环境差异／预热影响。本次一次执行预算已耗尽，按授权停止，不追加测试、修复、提交／推送或CI；TASK-888整体BLOCKED、第4轮／MAX4、19路径及全部旧失败／BLOCKED／MAX3保持。正式可信安装bootstrap、效果Broker、Protected启动和可信业务终态／Lease释放仍未接通，main不合并。
+
+[本次应用／PG16实际CI](https://github.com/ziyange/SuperAssistant/actions/runs/47972089404)和[本次文档治理](https://github.com/ziyange/SuperAssistant/actions/runs/47972089410)均completed／success。忽略目录module-boundary-proposal保存原始3个job日志、API结果、逐job完整SHA及日志哈希，result.json固定全通过、无诊断阶段输出及未见通信超时的事实；STOP-AFTER-CI.json记录本次预算耗尽。原63b758c安装文件180276ms／12失败和本次3852ms／15通过是不同候选及runner实例的比较，不能按差值推导模块初始化耗时或证明原链／撤销网络根因。显式导入及新的留痕时序是本次改变，没有异步转换、RPC超时调整、缓存行为修改、重试、断言或skip放宽。本地只做必要静态检查，零测试／探针；原用户8文件、3脏树、旧Task及冻结审计继续保全。当前停止后只把实际结果回写原3份记录，未再提交／推送以免触发第二次CI；不新增Task或重复报告。本次完成的是获批比较及CI核对，不是正式执行／终态Lease或H1–H3验收。
+
+### TASK-889 新通道首轮失败与第2轮命名空间修正
+
+当前第2轮／MAX3，保持20路径及全部旧停止边界。首个真实通道用例有效RED为缺少原Owner端点；第1轮实现后首次GREEN得到4秒空数据，未完成连接／往返，原失败保留。固定阶段采证确认首帧处理已完成，客户端CreateFileW退出0x20002，即连接阶段ERROR_FILE_NOT_FOUND；没有文件效果或Lease变化。现按原挂起子进程Token的GetAppContainerNamedObjectPath创建服务端对象，保留子进程LOCAL别名及原DACL／能力／时限；该修正尚待功能验证。增量链接LNK1103调试信息损坏日志保留，当前仅重编两个Owner目标，未运行完整门禁或CI。
+
+[Microsoft命名对象说明](https://learn.microsoft.com/en-us/windows/win32/api/securityappcontainer/nf-securityappcontainer-getappcontainernamedobjectpath)说明AppContainer有独立对象路径；桌面父进程的LOCAL管道别名不能先验当成子容器的同一对象。本次连接错误2支持端点解析错配，不能把它解释为需要放宽ACL。修正只使用已创建的原挂起子进程的系统命名空间，不修改该目录权限或任何既有对象；首次实例、远程拒绝、唯一SID、低IL及原镜像／Job资格均保留。原受限构建上下文获取固定Node头文件ENOTFOUND亦保留，正常用户既有缓存构建已成功；这不是C++或产品根因。当前修正功能未验，不能先报通道可用；日志和本轮诊断归并到同一DEV-889。
+
 ## 依据
+### 单元二首个实施范围：TASK-889（待批准）
+
+2026-12-08决定：用户明确批准TASK-889的20精确路径、该新功能MAX3及新建自有私有IPC对象必要权限。当前第1轮，开始通道与文件效果TDD；全部旧失败／BLOCKED／MAX3及TASK-888的MAX4保持。完整门禁失败即停；DSH暂缓、UI/UX后置。下述待批准表述保存准备时事实。
+
+用户2026-12-08要求继续合并前内部功能，优先正式Protected执行及可信终态／Lease释放，DSH暂缓、UI/UX后置。当前21f9047实际CI全通过只是获批模块分界比较，原签名内部根因未证实；TASK-888第4轮／MAX4及所有旧失败／BLOCKED／MAX3保留。本次不再复跑旧签名／ACK／WAL，也不把新功能Pack作为旧停止后的修复预算。
+
+只读复核发现正式接线仍缺三个独立部分：main的proposal:authorize只排队；ClaimContext与verifyClaimedContext目前明确是fixture阶段快照／布尔，不是持续执行授权；NativeConfinedOwner.stop仍返回TERMINATED_UNVERIFIED，没有Broker排空或独立业务终态权。当前活Proposal只批准codex-file-write／FILE_WRITE及project WRITE，并明确禁止COMMAND／NETWORK／EXTERNAL_WRITE／CREDENTIAL，不能以“接通执行”为名扩大它。
+
+固定版本的[ThreadStartParams](https://github.com/openai/codex/blob/rust-v0.121.0/codex-rs/app-server-protocol/src/protocol/v2.rs)明确把dynamicTools标成experimental，[App Server说明](https://github.com/openai/codex/blob/rust-v0.121.0/codex-rs/app-server/README.md#dynamic-tool-calls-experimental)也说明item/tool/call需要实验开关。ADR-002禁止生产实验接口，故不采用该捷径，也不虚构代执行审批响应。建议保持App Server原stdio主协议，通过标准MCP stdio桥接承接受保护效果；[固定版本配置类型](https://github.com/openai/codex/blob/rust-v0.121.0/codex-rs/core/src/config/mod.rs)可见MCP配置模型，但这不是当前LPAC内真实Codex兼容性的运行证据。[MCP stdio规范](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)固定换行UTF-8 JSON-RPC；桥接与main之间的私有通道是本应用内部细节。
+
+已准备[TASK-889精确20路径草案](../../delivery/tasks/TASK-889.md)，作为原单元二首个可验收功能成果：一个真实本Attempt受限进程经认证通道实际完成获准文件写入，旧MAC／当前Grant／Lease fence／worktree在效果前重验；重复冲突、换绑、越界与停止交错失败关闭；全部已接纳操作及句柄收束才取得main-only排空凭据。只实现当前活Grant已有的文件子集，保留Shell／网络／插件后续能力和现有模块，不把全部工具禁用或仅解析器单测当成功。不写终态／不释放Lease，不冒称正式桌面用户闭环完成；接下来仍须正式启动组合、可信停止及新增向前迁移的原子终态事务。
+
+新增权限请求仅限该功能新建的自有私有IPC端点：允许为本Attempt LPAC SID设置必要DACL和低完整性标签；唯一名字／首次实例／拒绝远程连接，按实际进程句柄、包SID、原Job及固定镜像认证。端点名字不是认证秘密；不授予通用网络能力，不改系统或既有资源权限，不安装服务。LPAC命名空间与跨边界访问尚未实测；[Windows named-pipe文档](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-createnamedpipea)本身不证明该组合可用。第一步必须有真实OS正反例，失败不能回落TCP、扩大ACL或改防火墙。
+
+20路径包含原Task888及同DEV888的既有CI收尾材料，仅作为保存材料，不给它增加轮次或运行许可。新Task自身MAX3只约束新Broker功能，一次独立安全审查及一次集中修正；目标全绿后唯一完整本地门禁和实际同SHA CI，完整门禁失败即停。不改旧SQL或终态约束、旧fixture／Buffer／loader／断言／时限／skip；不提供生产signer默认值，不获取真实凭据。真实生产安装材料仍缺，正式运行准入保持关闭；真实Codex及Electron沙箱安全仍延期，真实Electron功能检查不延期。
+
+此草案及权限尚未批准：当前只有原3份收尾／方案文档及新Task草案变化，应用源码未改，未运行新功能测试、探针或CI。批准后才把该Pack变为APPROVED并开始实现；不能把草案结构检查当执行授权或成果验收。当前只准备这一份功能Pack，不新开重复报告或按每个命令记日志。
+
 
 - [当前安全边界](../../security.md)：TASK-824／826／827／843／887 的限制。
 - [Codex 边界与固定版本事实](../../adapters/codex.md)：workspace-write、测试 verifier 与 observation-only 终态限制。
 - [Windows AppContainer／LPAC 的 SID、能力和 DACL 机制](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer)：创建 profile 及实际令牌配置是新的 OS 操作，不能通过 Job 观察推导。
 - [Windows WinVerifyTrust](https://learn.microsoft.com/en-us/windows/desktop/api/wintrust/nf-wintrust-winverifytrust)：只有明确零返回是信任动作成功，且不替代预期签名者策略。
 - [Windows PE 签名范围](https://learn.microsoft.com/en-us/windows/win32/secbp/understanding-pe-signatures)：PE 签名不等同全部资源闭包认证。
+
+### TASK-889 第3轮当前实现与目标验证
+
+第3轮／MAX3执行中，20路径及全部旧失败／BLOCKED／上限不变。真实LPAC私有通道、原Token跨Attempt拒绝、陌生静默客户端拒绝、连续消息及原MAC文件效果正例已各有目标证据。命名空间错误2、隐式FILE_READ_ATTRIBUTES导致错误5、同步管道双向串行阻塞均保留原失败；修正使用原子进程命名空间、原0x00100003数据DACL下的NtCreateFile及独立重叠IO，未增加能力或时限。过期许可准备会提交canWrite观察时间的原子性缺口已有有效RED，改为事务内抛出后GREEN。真实链路已验证文件写入／替换、同ID幂等、改内容冲突及排空后Attempt RUNNING／Lease ACTIVE；并非正式启动、可信终态或Lease释放。新夹具的额外Proposal字段和非规范Node注册路径失败原样保留，修正仅限本任务新夹具；原ACK／WAL／签名故障不据此宣称修复。身份／撤销等反例验证进行中，容量、停止／故障反例、独立审查、完整门禁和实际CI尚未完成。
+
+同步句柄会串行化IO的机制见[Microsoft管道重叠IO](https://learn.microsoft.com/en-us/windows/win32/ipc/synchronous-and-overlapped-input-and-output)。本轮尚无完整门禁／CI，不解除旧阻断。现有package-fixture只准两种.node且拒绝.exe；最终打包必须按精确允许清单修订，不改扩展名规避守卫。
+
+### 单元二第3轮集中修正与当前明确边界（2026-12-08）
+
+用户明确批准原审核worktree／Git元数据／commit作为运行期固定基线，源HEAD启动前核对、后续验收／合并重新核对和审阅；不以源分支移动替换运行基线。原生先持有Git标记、HEAD、commondir、回链、公共配置及松散任务ref，再开放FILE_WRITE，逐效果认证同一私有实例；不支持的间接配置／引用布局失败关闭。用户另批准包装器及严格smoke各一个路径，当前TASK-889精确22路径，第3轮／MAX3、唯一一次审查和集中修正不变。真实基线与关闭／重启／协议目标已有证据，完整当前主进程目标35/35、原生12/12零skip通过；唯一完整项目门禁尚未运行，实际CI仍planned。正式启动、生产bootstrap、可信终态／Lease及其他原计划单元仍未实现，所有旧失败／BLOCKED／上限保留。

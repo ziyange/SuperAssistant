@@ -14,6 +14,15 @@ export type InstallationPolicy = Readonly<{
 export type InstallationBinding = Readonly<{ root: string; manifestSha256: string; policySha256: string }>;
 export interface VerifiedRuntimeInstallation { readonly binding: InstallationBinding; isCurrent(): boolean; close(): boolean; }
 const verifiedInstallations = new WeakMap<object, InstallationBinding>();
+const verifiedMembers = new WeakMap<object, ReadonlyMap<string, string>>();
+/** Main-only member role lookup from the independently authenticated closure. */
+export function verifiedRuntimeMember(value: unknown, relative: string): Readonly<{ path: string; sha256: string }> | null {
+  if (!value || typeof value !== 'object') return null;
+  const identity = verifiedInstallations.get(value), members = verifiedMembers.get(value);
+  const sha256 = members?.get(relative);
+  if (!identity || !sha256 || !isVerifiedRuntimeInstallation(value, identity)) return null;
+  return Object.freeze({ path: join(identity.root, relative), sha256 });
+}
 export function isVerifiedRuntimeInstallation(value: unknown, expected: InstallationBinding): boolean {
   if (!value || typeof value !== 'object') return false;
   const binding = verifiedInstallations.get(value);
@@ -136,6 +145,7 @@ export function verifyTrustedRuntimeInstallation(root: string, manifest: Buffer,
       close(): boolean { closing = true; return closeFiles(pinned); }
     });
     verifiedInstallations.set(installation, identity);
+    verifiedMembers.set(installation, new Map(entries.map(entry => [entry.path, entry.sha256])));
     return installation;
   } catch {
     if (!closeFiles(pinned)) throw new Error('Runtime installation cleanup incomplete');
