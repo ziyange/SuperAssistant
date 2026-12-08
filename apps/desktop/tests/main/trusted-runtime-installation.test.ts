@@ -3,6 +3,7 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import process from 'node:process';
+import console from 'node:console';
 import { createRequire } from 'node:module';
 import { copyFileSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -68,14 +69,31 @@ function signedFixture(certificateSha256: string) {
     requiredPaths: ['runtime.exe', 'entry.mjs'], signedImages: [{ path: 'runtime.exe', certificateSha256 }] };
   return { root, entries, manifest, signature, policy, privateKey };
 }
+let signerDiagnosticReported = false;
 function windowsSigner(): string {
-  const script = String.raw`$s=Get-AuthenticodeSignature -LiteralPath $env:SA_SIGNATURE_FIXTURE; if($s.Status -ne 'Valid' -or $s.SignatureType -ne 'Authenticode'){throw 'Test embedded signature unavailable'}; $s.SignerCertificate.GetCertHashString([System.Security.Cryptography.HashAlgorithmName]::SHA256).ToLowerInvariant()`;
-  return execFileSync(join(process.env.SystemRoot ?? 'C:/Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe'),
-    ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', windowsHide: true, timeout: 15000,
-      env: { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP,
-        SA_SIGNATURE_FIXTURE: process.execPath,
-        PSModulePath: join(process.env.SystemRoot ?? 'C:/Windows', 'System32/WindowsPowerShell/v1.0/Modules') }
-    }).trim();
+  const script = String.raw`[Console]::Error.WriteLine('SA_SIGNER_ENTRY'); $w=[System.Diagnostics.Stopwatch]::StartNew(); [Console]::Error.WriteLine('SA_SIGNER_AUTH_BEGIN'); $s=Get-AuthenticodeSignature -LiteralPath $env:SA_SIGNATURE_FIXTURE; [Console]::Error.WriteLine(('SA_SIGNER_AUTH_RETURN:{0}' -f $w.ElapsedMilliseconds)); if($s.Status -ne 'Valid' -or $s.SignatureType -ne 'Authenticode'){throw 'Test embedded signature unavailable'}; [Console]::Error.WriteLine(('SA_SIGNER_HASH_BEGIN:{0}' -f $w.ElapsedMilliseconds)); $s.SignerCertificate.GetCertHashString([System.Security.Cryptography.HashAlgorithmName]::SHA256).ToLowerInvariant(); [Console]::Error.WriteLine(('SA_SIGNER_HASH_RETURN:{0}' -f $w.ElapsedMilliseconds))`;
+  const started = process.hrtime.bigint();
+  try {
+    return execFileSync(join(process.env.SystemRoot ?? 'C:/Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe'),
+      ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', windowsHide: true, timeout: 15000, stdio: 'pipe',
+        env: { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP,
+          SA_SIGNATURE_FIXTURE: process.execPath,
+          PSModulePath: join(process.env.SystemRoot ?? 'C:/Windows', 'System32/WindowsPowerShell/v1.0/Modules') }
+      }).trim();
+  } catch (error) {
+    if (!signerDiagnosticReported) {
+      signerDiagnosticReported = true;
+      const failure: { code?: unknown; stderr?: unknown } = error && typeof error === 'object' ? error : {};
+      const stderr = typeof failure.stderr === 'string' ? failure.stderr
+        : Buffer.isBuffer(failure.stderr) ? failure.stderr.toString('utf8') : '';
+      const stages = stderr.split(/\r?\n/).filter(line => /^SA_SIGNER_(?:ENTRY|AUTH_BEGIN|(?:AUTH_RETURN|HASH_BEGIN|HASH_RETURN):[0-9]{1,9})$/.test(line)).slice(0, 5);
+      console.error('SA_SIGNER_DIAGNOSTIC', JSON.stringify({
+        code: failure.code === 'ETIMEDOUT' ? 'ETIMEDOUT' : 'OTHER',
+        wallMs: Math.min(999999999, Number((process.hrtime.bigint() - started) / 1000000n)), stages
+      }));
+    }
+    throw error;
+  }
 }
 test('an independently signed complete manifest pins actual files and the expected Windows signer', async () => {
   const fixture = signedFixture(windowsSigner());

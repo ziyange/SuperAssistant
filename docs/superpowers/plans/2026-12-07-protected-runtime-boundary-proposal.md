@@ -239,6 +239,54 @@ finally独立证据为TERMINATED、4个已记录PID全部退出、profileCleaned
 
 集中修正后一次两文件169/169、零skip，目标lint及Desktop typecheck通过，未第二次审查或追加修正；原48/1及三个RED全部保留。Map形状恢复的额外头构造及普通多producer重复头仍有性能成本，不能先验承诺200ms；旧诊断未复现也未倒记为修复。接下来只固定19路径候选，唯一完整本地／顺序治理、成功后同SHA实际CI；完整unit最小2051、原9精确延期，其他门限不减，失败即停、不第5轮。正式bootstrap／Broker／启动和可信终态Lease仍未因此完成。
 
+### 第4轮完整门禁实际停止与治理续行提案（待批准，不执行）
+
+决定：用户随后明确“确认”该一次仅治理调用的停止后续行。保持第4轮／MAX4、19路径、固定382f933及原应用证据，不重跑应用或前四项治理、不修改validator／旧Pack／旧上限；仅显式活动TASK-888后续行未完治理，成功才推送候选并核对同SHA实际CI，任一失败即停。下文保留请求批准时的历史事实。
+
+固定382f9333401558701df94b56c16d39b0ea935a82的唯一完整门禁已停止。应用检查全部通过：生产build、原生预检、原100页／1万任务目录p95 72.7912ms／详情1.5034ms（原200ms），全部可达且数据库不变；全lint／全部workspace typecheck，217文件unit2042通过＋原9精确延期＝2051，contract50/50零skip，Codex16源17测试／DSH9源12测试非零，真实Electron28/28、浏览器19/19零skip及flaky，449文件unsigned临时包完整性／启动／篡改拒绝／清理、合成WinCred、自有整树和有界I/O。打包固定资产下载较慢但原调用最终成功，未重启或换源。575应用输入不变，验证clone干净；这些不等于生产可信安装或旧ACK／WAL根因验收。
+
+按顺序治理已通过docs链接、232个Pack逐个校验、99REQ及5 Schema；开发记录检查却因执行器错误调用而exit1：helper传入全局--iteration 4但没有显式活动--task-pack，自动选中TASK-887／888，再把4套用于仍MAX3的TASK-887。只读记录解析已证实DEV-887正文strip后完全相同，仅末尾空白从1增为3（新增DEV-888的分隔）；范围内全部commit body均只引用TASK-888，TASK-887 Pack未修改，也未执行旧Task。校验器的拒绝保留，不修改它、旧Pack或原记录来消除失败。本次调用错误由执行器负责，不是新增产品SQL／断言故障。
+
+原full-round4/STOPPED.json与delivery.log保留；历史审计复核、治理Python单测、最后顺序diff／范围检查未启动，实际CI／push／main均未执行。第4轮／MAX4完整失败即停已经生效，不因应用全绿自动续跑或追加第5轮。
+
+最小停止后续行请求：保持19路径、MAX4、固定候选382f933及575应用输入，不改任何产品、测试或validator。仅把本地门禁调用补为已文档化的--task-pack docs/delivery/tasks/TASK-888.md，使第4轮只归属于活动Task；仍用原base401af2b、head382f933、完整19路径和全部材料校验。然后按原顺序仅续尚未完成的旧历史审计、治理单测、diff和精确范围。原通过的build／性能／unit／contract／Electron／浏览器／包装／原生和前四项治理一律不重跑。准备的governance-round4-resume.py要求单次授权回执、独占started标记及运行前后全部源／19输入SHA一致；它尚未运行，不能标PASS。
+
+续行准备中的输入核对还发现主目录与既有独立clone的换行方式不同：原19路径manifest记录主目录LF，clone继承既有system core.autocrlf=true，为CRLF；不能直接把两种物理字节SHA混用。只读逐一证明19文件均与冻结382f933的Git blob精确对应、差异只为既有checkout换行；另存clone的确定性19物理SHA，重合应用文件还逐项匹配原完整门禁启动时575源快照。原根manifest、原575快照和Git配置一律不改；续行前后要求这些clone原始字节SHA及冻结blob ID一致，不通过宽松归一化接纳内容变化。此检查在未授权／未启动续行前完成，不是额外治理运行。
+
+若明确批准该一次治理续行，全部通过后才按既有候选推送许可上传同SHA并核对实际CI；任何续行或CI失败即停，不第5轮、不刷绿、不提高旧Task上限。原失败、BLOCKED、冻结审计和用户资料保留；main仍受可信安装bootstrap／Broker／正式启动／可信终态Lease等独立条件约束。此提案不授予额外应用执行预算或main发布许可。
+
+### 第4轮治理续行及实际CI结论（2026-12-08）
+
+获批一次仅治理续行已完成且通过：显式TASK-888的开发记录、34段冻结历史、69治理单测及最终diff／19路径；未重跑应用和前四项治理。原调用错误与STOPPED证据保留，LF／CRLF逐blob及575应用输入核对未变。固定382f933已推送，三个实际job的checkout日志均核对完整382f9333401558701df94b56c16d39b0ea935a82。
+
+[文档治理47844788469](https://github.com/ziyange/SuperAssistant/actions/runs/47844788469)success；[应用47844788617](https://github.com/ziyange/SuperAssistant/actions/runs/47844788617)failure，PG16独立job为13/13零skip，Windows在unit失败后停止。Windows此前生产build、原生只读预检、449文件unsigned包、WinCred／自有树／有界IO、真实Electron、lint和typecheck通过。unit实际217文件，216通过／1失败；2030通过、12失败、原9延期共2051，另有1个Vitest onTaskUpdate超时。必需凭据集成结果检查及contract未执行；本地contract通过不能替代远端未运行结果。ci/result.json及三个原始job日志保留机器证据，不新增独立人工报告。
+
+12例全部停在安装测试的windowsSigner公共准备函数，execFileSync启动固定System32 PowerShell后15000ms ETIMEDOUT。正例在signedFixture(windowsSigner())求值时失败；11个负例在signerCache ??= windowsSigner()失败，缓存未赋值，因此每项再次等待相同准备。对应fixture创建、产品安装验证及各变异断言尚未到达；不是12个独立授权错误。现有日志无脚本入口或签名调用内部阶段／部分stderr，不能断言启动、模块自动加载、证书链／撤销访问或精简环境中的哪项为根因；同场通信超时也仅为关联观察。本地Node22.23.2通过而CI固定Node22.19.0／Windows2022失败，只是环境差异，不足以指认为版本原因。
+
+### 停止后签名者准备阶段采证提案（待批准，未应用／未运行）
+
+2026-12-08决定：用户明确“确认”本提案，一次停止后诊断例外已获批准。按下述原补丁及4个既有路径执行，保持第4轮／MAX4、19路径、原失败及所有旧BLOCKED／MAX3；仅静态检查后一次候选提交／推送及一次原workflow实际CI，不增加本地测试／探针。静态非预期失败即停，CI任何结果均停止分析，不自动续修、重跑或main合并。忽略目录authorization.json固定本次授权、382f933输入及补丁SHA；下文“待批准／未应用”的表述保留提案准备时事实。
+
+当前仍第4轮／MAX4及19路径，实际CI失败即停已生效；本提案不增加修复轮次或执行预算，不重开旧TASK-871／872／881／882。具体未应用补丁保存在忽略目录.superpowers/task888-evidence/ci-signer-diagnostic-proposal/UNAPPLIED.patch，metadata.json固定382f933输入、源／补丁SHA及限制。只拟改既有trusted-runtime-installation.test.ts的windowsSigner，连同本Pack、同DEV-888及本计划回写共4个既有允许路径；生产、workflow、依赖、缓存行为及其余断言均不变。
+
+拟在原脚本加入5个固定stderr阶段：ENTRY、AUTH_BEGIN、AUTH_RETURN、HASH_BEGIN、HASH_RETURN；后三者带脚本内相对毫秒。Node只在首次失败时输出严格白名单阶段及有界总wall毫秒、ETIMEDOUT／OTHER，最多5阶段、总量小于1KiB；新增诊断不输出原stderr、stdout、路径、证书主题／指纹、payload、环境值或密钥。准备时只读Node内置child_process实现确认execFileSync默认还会向父进程转写捕获的stderr，因此补丁显式stdio:'pipe'，保留原管道传输但阻止该自动转写；成功不输出阶段，仅首次失败作白名单留痕。原stdout仍只返回签名者摘要，原错误原样再抛；15000ms子进程和30000ms用例时限、Valid加内嵌Authenticode要求、独立签名者来源、精简env、缓存及清理顺序不改。没有显式Import-Module／Get-Command预热、环境补全、离线验签回退或产品自证替代。
+
+观察解释严格有界：缺ENTRY只能说入口前无已留存标记，不能证明进程创建失败；AUTH_BEGIN后无RETURN只能收窄到签名命令（包含自动加载及信任检查），不能再猜是哪一个；HASH标记用于区分指纹生成与退出。留痕也会改变少量时序，因此未复现即停止，不计修复。首个失败之外不追加诊断输出，onTaskUpdate保留独立未决原因。
+
+只有用户明确批准一次停止后诊断例外，才可应用补丁并做该文件lint／Desktop typecheck等静态检查，通过后按既有候选许可仅提交／推送一次、让原workflow执行一次实际CI；不增加独立本地测试或探针、不重跑原失败刷绿、不修改workflow。静态非预期失败即停；实际CI无论通过或失败均停止，只分析留痕，不自动续修或合并main。该CI会运行原完整workflow，不能把其中筛选、跳过或未运行项称通过。当前尚未批准，上述执行次数均为零；旧失败、MAX4及其他全部MAX3保持。可信安装bootstrap、Broker、正式Protected运行与可信终态／Lease释放仍是独立未完成项。
+
+### 获批采证静态停止及单点续行提案（待批准，未应用）
+
+2026-12-08决定：用户明确“确认”本单点续行；只补已固定SHA的一行node:console导入，一次lint及剩余静态检查通过后，使用原未消耗的一次候选提交／推送与实际CI。19路径／第4轮／MAX4及旧失败／BLOCKED／全部MAX3不变，无本地测试或探针。任何新失败即停，CI任何结果亦停止；下文保留提案时事实。
+
+精确原补丁已按SHA应用，唯一静态执行在lint exit1停止：新增console.error位于89:7，缺少node:console显式导入，触发既有no-undef，零warning。失误由补丁准备负责，不归因原签名查询、ACK或CI环境；STOPPED.json与static-lint.log保留。后续Desktop typecheck、文档／Pack静态及最终范围未执行，测试、探针、commit、push和新CI均零次，原382f933实际CI失败保持。
+
+已准备STOPPED-import-only-UNAPPLIED.patch，仅在既有安装测试添加一行import console from node:console；继续使用已获批原诊断调用，不改变留痕内容／上限、执行逻辑、签名规则、环境、断言、时限、缓存或清理。当前未应用、不执行。请求一次明确停止后单点续行：仅该导入和原3份记录，19路径／第4轮／MAX4不变；一次lint通过后只续尚未运行静态检查，全部通过才使用原未消耗的一次候选提交／推送及实际原workflow。不跑本地测试／探针，任何新失败即停，CI任何结果也停止；不追加修复轮次，不改旧BLOCKED／MAX3，不合并main。
+
+### 单点续行静态结果
+
+本次单点续行静态全部通过：既有安装测试lint、Desktop noEmit typecheck、449份文档链接、活动Pack结构、diff空白及19路径／8用户文件／3脏树保全均通过。没有运行本地测试或探针；此前漏导入lint失败及原382f933实际CI失败仍保留。当前只固定4个获批路径提交，现有验证副本核对范围后一次候选推送／实际CI仍为planned；不是原签名超时修复。保持第4轮／MAX4和全部旧BLOCKED／MAX3，任何新失败即停，CI任何结果均停止分析，不自动续修／合并main。
+
 ## 依据
 
 - [当前安全边界](../../security.md)：TASK-824／826／827／843／887 的限制。
