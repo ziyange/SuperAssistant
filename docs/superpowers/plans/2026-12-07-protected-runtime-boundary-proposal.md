@@ -287,6 +287,32 @@ finally独立证据为TERMINATED、4个已记录PID全部退出、profileCleaned
 
 本次单点续行静态全部通过：既有安装测试lint、Desktop noEmit typecheck、449份文档链接、活动Pack结构、diff空白及19路径／8用户文件／3脏树保全均通过。没有运行本地测试或探针；此前漏导入lint失败及原382f933实际CI失败仍保留。当前只固定4个获批路径提交，现有验证副本核对范围后一次候选推送／实际CI仍为planned；不是原签名超时修复。保持第4轮／MAX4和全部旧BLOCKED／MAX3，任何新失败即停，CI任何结果均停止分析，不自动续修／合并main。
 
+### 唯一实际诊断CI结果与归因边界（2026-12-08）
+
+BLOCKED — 本次唯一诊断CI已完成并复现，三个job checkout均核对完整63b758caf1a43d4beb729670651f71a0b6205f95。文档治理success（4路径、34段冻结历史、69单测），PG16为13/13零skip；Windows unit仍216文件通过／1失败，2030通过＋12失败＋原9延期＝2051，另1个onTaskUpdate通信超时。后续必需凭据集成结果检查及contract未运行。首次失败的白名单留痕为ETIMEDOUT、wall15027ms、ENTRY及AUTH_BEGIN，没有AUTH_RETURN或HASH阶段。已证明脚本进入且到达签名命令调用，超时时该命令尚未返回；不是始终未进入PowerShell脚本或指纹生成失败。但ENTRY／AUTH_BEGIN没有相对耗时，本次15027ms仍包含进程启动，不能把全部时长归给签名检查；命令范围包含自动加载及信任检查，内部根因仍未知，不能猜定撤销网络、证书无效、Node版本或精简env。12个对应产品断言仍未到达，不是产品安装验证已被证明失败；通信超时同因也未证实。执行预算已用完，按授权停止：不再修改产品／诊断代码、测试、提交、推送或CI，不自动续修／合并main。保持第4轮／MAX4、19路径、原382f933失败、漏导入lint失败及全部旧BLOCKED／MAX3。
+
+[本次应用／PG16实际CI](https://github.com/ziyange/SuperAssistant/actions/runs/47966487471)整体failure；[本次文档治理](https://github.com/ziyange/SuperAssistant/actions/runs/47966487446)success。Windows此前生产build、原生预检、449文件unsigned包、WinCred、自有树／有界IO、真实Electron、lint和typecheck通过；unit总时长556.23秒，安装文件12项仍在公共准备函数超时。忽略目录ci-signer-diagnostic-proposal保留原3个job完整日志、原始API结果、逐job SHA／日志哈希、首次失败白名单JSON及result.json；STOP-AFTER-CI.json固定一次预算已耗尽。本地未运行测试／探针，应用改动只有诊断测试；3份原记录只回写实际结果，未新增Task或重复人工报告。
+
+只读比较：当前产品原生SignatureRuntimeFile显式设置缓存URL策略及撤销检查，测试准备使用独立PowerShell命令；二者不是同一调用，本次未到产品验证，不能用后者卡住证明前者失效。[Windows PowerShell文档](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/get-authenticodesignature?view=powershell-5.1)只确认命令所属Security模块和签名查询语义，不能说明本次内部哪个阶段阻塞。在线PowerShell master源码已使用较新签名实现，不能当作CI固定Windows PowerShell 5.1的实际二进制证据。后续若获单独采证授权，应先区分模块加载与命令内部信任调用，并在入口／调用前也记录相对耗时；显式预加载会改变原自动加载路径，需披露，不可将比较通过倒记成原调用修复。当前不准备执行或猜改修复。
+
+### 同一失败的只读追踪与模块边界采证修订提案（待批准，未应用）
+
+决定：2026-12-08用户明确“确认并授权”模块／签名分段采证修订：只应用原固定SHA补丁及3份原记录，必要静态检查通过后一次候选提交／推送及原workflow实际CI。保持第4轮／MAX4、19路径、旧失败／BLOCKED及全部MAX3；不新增本地测试／探针，不改签名判定、env、断言、15000／30000ms、skip、同步调用或缓存。显式模块导入的时序／预热差异必须披露，成功不等于原问题修复。任何静态非预期失败即停，CI任何结果也停止分析，不自动续修、重跑或main合并。下述待批准／零预算段为历史，唯一新预算来自本次明确授权。
+
+用户贴出的12项及onTaskUpdate对应同一63b758c运行，未发生新执行。继续按文档优先及诊断流程做只读追踪；已有两次真实CI RED和固定阶段输出，但尚没有秒级、最小且已复现的本地反馈回路。因当前明确停止及零预算，不执行技能建议中的新复现／最小化／压力循环，也不把本地旧通过当成完成该步骤。
+
+安装文件原始耗时180276ms，12次同步execFileSync各约15000ms；成功才写缓存导致失败重复。锁定Vitest3.2.4的createBirpc默认60000ms；onTaskUpdate不是eventNames中的单向事件，必须接收reply后才清除计时器。runner批次发送会保存尚未完成的更新Promise，文件收尾再等待；同步连续等待可能阻止worker接收主线程回复。[Vitest维护者对同类execSync故障的说明](https://github.com/vitest-dev/vitest/issues/8164)与本地源码一致。这提供通信错误的具体机制支持，但本次没有RPC请求／reply时间和主线程reporter耗时，仍不能证明唯一因果。异步execFile只能消除此类worker阻塞，不能证明子进程签名查询会成功；本提案不混入异步修复、RPC时限调整、依赖升级或失败缓存变化。
+
+下一次采证按可区分边界的顺序排列三个假设，不代表已获得概率结论：①模块初始化未完成，预测MODULE_BEGIN无RETURN；②模块完成而签名命令内部未返回，预测MODULE_RETURN及AUTH_BEGIN后无RETURN；③进程／脚本入口已消耗大部分15000ms，预测ENTRY相对父wall已接近deadline而脚本单调时间接近零。②仍不能进一步猜定撤销网络、Catalog、证书链、文件IO或错误证书，须再有内部证据。
+
+具体未应用补丁位于ci-signer-diagnostic-proposal/module-boundary-proposal/UNAPPLIED.patch，metadata.json固定原源／补丁SHA及6份只读源码指纹。只修订既有windowsSigner脚本及白名单：显式Import-Module Microsoft.PowerShell.Security分出MODULE_BEGIN／RETURN，7个固定阶段都带脚本单调毫秒及相对父Date.now的wall毫秒，仍保留父hrtime总耗时。首次失败最多7行、总量小于1KiB，不打印原stderr／路径／证书／payload／密钥。显式导入改变原自动加载路径并可能预热，比较通过只能是未复现，不计修复；父wall受时钟跳变影响，不能独立替代单调时钟。原15000／30000ms、env、Valid与内嵌Authenticode、产品断言、skip、同步调用及缓存／清理均不改。
+
+请求仍仅原测试和3份原记录共4个既有路径，允许清单19／第4轮／MAX4不变，不重开旧任务或增加修复轮次。只有明确批准停止后一次诊断修订才可应用，必要静态通过后一次候选提交／推送和原workflow实际CI；无独立本地测试／探针，不改workflow，不原样重跑刷绿。任何静态非预期失败即停，CI任何结果也停止，只分析回写。当前未应用、未检查新补丁、未执行测试或CI；原所有失败／BLOCKED／MAX3及main状态保持。
+
+### 模块分界采证静态结果
+
+本次模块／签名分界补丁必要静态全部通过：测试文件lint、Desktop noEmit typecheck、文档链接、活动Pack、diff及精确范围／用户与旧工作树保全。没有运行本地测试／探针；原63b758c／382f933 CI失败及漏导入lint失败保持。当前仅固定4个既有路径候选，随后现有干净验证副本核对提交范围，再一次候选推送／实际CI，远端仍planned。本次是采证而非签名超时修复，第4轮／MAX4、19路径及旧BLOCKED／MAX3不变，CI任何结果均停止。
+
 ## 依据
 
 - [当前安全边界](../../security.md)：TASK-824／826／827／843／887 的限制。

@@ -71,7 +71,8 @@ function signedFixture(certificateSha256: string) {
 }
 let signerDiagnosticReported = false;
 function windowsSigner(): string {
-  const script = String.raw`[Console]::Error.WriteLine('SA_SIGNER_ENTRY'); $w=[System.Diagnostics.Stopwatch]::StartNew(); [Console]::Error.WriteLine('SA_SIGNER_AUTH_BEGIN'); $s=Get-AuthenticodeSignature -LiteralPath $env:SA_SIGNATURE_FIXTURE; [Console]::Error.WriteLine(('SA_SIGNER_AUTH_RETURN:{0}' -f $w.ElapsedMilliseconds)); if($s.Status -ne 'Valid' -or $s.SignatureType -ne 'Authenticode'){throw 'Test embedded signature unavailable'}; [Console]::Error.WriteLine(('SA_SIGNER_HASH_BEGIN:{0}' -f $w.ElapsedMilliseconds)); $s.SignerCertificate.GetCertHashString([System.Security.Cryptography.HashAlgorithmName]::SHA256).ToLowerInvariant(); [Console]::Error.WriteLine(('SA_SIGNER_HASH_RETURN:{0}' -f $w.ElapsedMilliseconds))`;
+  const parentStartedAt = Date.now();
+  const script = String.raw`$o=${parentStartedAt}; $w=[System.Diagnostics.Stopwatch]::StartNew(); function Write-SignerPhase([string]$p){[Console]::Error.WriteLine(('SA_SIGNER_{0}:{1}:{2}' -f $p,$w.ElapsedMilliseconds,([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()-$o)))}; Write-SignerPhase 'ENTRY'; Write-SignerPhase 'MODULE_BEGIN'; Import-Module -Name Microsoft.PowerShell.Security -ErrorAction Stop; Write-SignerPhase 'MODULE_RETURN'; Write-SignerPhase 'AUTH_BEGIN'; $s=Get-AuthenticodeSignature -LiteralPath $env:SA_SIGNATURE_FIXTURE; Write-SignerPhase 'AUTH_RETURN'; if($s.Status -ne 'Valid' -or $s.SignatureType -ne 'Authenticode'){throw 'Test embedded signature unavailable'}; Write-SignerPhase 'HASH_BEGIN'; $s.SignerCertificate.GetCertHashString([System.Security.Cryptography.HashAlgorithmName]::SHA256).ToLowerInvariant(); Write-SignerPhase 'HASH_RETURN'`;
   const started = process.hrtime.bigint();
   try {
     return execFileSync(join(process.env.SystemRoot ?? 'C:/Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe'),
@@ -86,7 +87,7 @@ function windowsSigner(): string {
       const failure: { code?: unknown; stderr?: unknown } = error && typeof error === 'object' ? error : {};
       const stderr = typeof failure.stderr === 'string' ? failure.stderr
         : Buffer.isBuffer(failure.stderr) ? failure.stderr.toString('utf8') : '';
-      const stages = stderr.split(/\r?\n/).filter(line => /^SA_SIGNER_(?:ENTRY|AUTH_BEGIN|(?:AUTH_RETURN|HASH_BEGIN|HASH_RETURN):[0-9]{1,9})$/.test(line)).slice(0, 5);
+      const stages = stderr.split(/\r?\n/).filter(line => /^SA_SIGNER_(?:ENTRY|MODULE_BEGIN|MODULE_RETURN|AUTH_BEGIN|AUTH_RETURN|HASH_BEGIN|HASH_RETURN):[0-9]{1,9}:-?[0-9]{1,9}$/.test(line)).slice(0, 7);
       console.error('SA_SIGNER_DIAGNOSTIC', JSON.stringify({
         code: failure.code === 'ETIMEDOUT' ? 'ETIMEDOUT' : 'OTHER',
         wallMs: Math.min(999999999, Number((process.hrtime.bigint() - started) / 1000000n)), stages
