@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { constants, copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, createReadStream, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import process from 'node:process';
@@ -101,10 +101,38 @@ function electronVersion(source) {
   return version;
 }
 
+async function stageElectronZip(source, temporary, archive, version) {
+  const filename = `electron-v${version}-win32-x64.zip`;
+  if (basename(archive) !== filename) fail('ELECTRON_ZIP_VERSION_MISMATCH');
+  safeFile(archive);
+  const input = lstatSync(archive), limit = 256 * 1024 * 1024;
+  if (input.nlink !== 1 || input.size < 1 || input.size > limit) fail('UNSAFE_ELECTRON_ZIP');
+  const installedPackage = join(source, 'node_modules', 'electron', 'package.json');
+  const checksumFile = join(source, 'node_modules', 'electron', 'checksums.json');
+  safeFile(installedPackage); safeFile(checksumFile);
+  if (JSON.parse(readFileSync(installedPackage, 'utf8')).version !== version) fail('ELECTRON_VERSION_MISMATCH');
+  const checksum = JSON.parse(readFileSync(checksumFile, 'utf8'))[filename];
+  if (typeof checksum !== 'string' || !/^[a-f0-9]{64}$/.test(checksum)) fail('INVALID_ELECTRON_CHECKSUM');
+  const directory = join(temporary, 'electron-zip'); mkdirSync(directory);
+  const copied = join(directory, filename); copyFile(archive, copied);
+  safeFile(copied);
+  const copiedInfo = lstatSync(copied);
+  if (copiedInfo.nlink !== 1 || copiedInfo.size !== input.size || copiedInfo.size > limit) fail('UNSAFE_ELECTRON_ZIP');
+  const hash = createHash('sha256'); let size = 0;
+  for await (const chunk of createReadStream(copied, { highWaterMark: 256 * 1024 })) {
+    size += chunk.length;
+    if (size > limit || size > copiedInfo.size) fail('UNSAFE_ELECTRON_ZIP');
+    hash.update(chunk);
+  }
+  if (size !== copiedInfo.size || hash.digest('hex') !== checksum) fail('ELECTRON_ZIP_DIGEST_MISMATCH');
+  return directory;
+}
+
 async function main() {
   const args = process.argv.slice(2);
-  if (args.length !== 4 || args[0] !== '--source' || args[2] !== '--output'
-      || !isAbsolute(args[1]) || !isAbsolute(args[3])) fail('INVALID_ARGUMENTS');
+  if (![4, 6].includes(args.length) || args[0] !== '--source' || args[2] !== '--output'
+      || !isAbsolute(args[1]) || !isAbsolute(args[3])
+      || (args.length === 6 && (args[4] !== '--electron-zip' || !isAbsolute(args[5])))) fail('INVALID_ARGUMENTS');
   const source = resolve(args[1]), output = resolve(args[3]);
   existingDirectory(output, 'UNSAFE_OUTPUT_PATH');
   const tempParent = realpathSync.native(tmpdir());
@@ -120,15 +148,17 @@ async function main() {
   if (process.platform !== 'win32' || process.arch !== 'x64') fail('UNSUPPORTED_PLATFORM');
   const temporary = mkdtempSync(join(tempParent, 'sa-package-stage-'));
   try {
+    const version = electronVersion(source);
+    const electronZipDir = args.length === 6 ? await stageElectronZip(source, temporary, args[5], version) : undefined;
     const stage = join(temporary, 'app');
     mkdirSync(stage);
     stageInputs(source, stage);
-    const version = electronVersion(source);
     const { packager } = await import('@electron/packager');
     const { flipFuses, getCurrentFuseWire, FuseVersion, FuseV1Options, FuseState } = await import('@electron/fuses');
     existingDirectory(output, 'UNSAFE_OUTPUT_PATH');
     if (readdirSync(output).length !== 0) fail('OUTPUT_NOT_EMPTY');
     const paths = await packager({ dir: stage, out: output, name: 'SuperAssistant-Test', platform: 'win32', arch: 'x64',
+      ...(electronZipDir ? { electronZipDir } : {}),
       electronVersion: version, asar: { unpack: '{**/*.node,**/dist/native/protected_mcp_bridge.exe}' }, prune: false, overwrite: false, quiet: true, tmpdir: temporary,
       download: { cacheRoot: join(temporary, 'electron-cache'), tempDirectory: temporary, mirrorOptions: { resolveAssetURL: details => {
         if (details.version !== 'v' + version) fail('ELECTRON_VERSION_MISMATCH');

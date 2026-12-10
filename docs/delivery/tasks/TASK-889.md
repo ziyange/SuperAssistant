@@ -3,7 +3,7 @@
 ## Status
 APPROVED
 PHASE: PHASE-007
-MAX_ITERATIONS: 4
+MAX_ITERATIONS: 5
 user_confirmed: true
 2026-12-08按用户继续合并前内部功能的要求细化原架构单元二。基线21f904798efe1de24583caeafbb9221e8dca5938，主目录codex/phase-007-confined-runtime。用户已明确批准20精确路径、新功能MAX3及新建自有私有IPC对象的必要权限；当前第4轮有界收尾，原第1／2／3轮失败保留。此项实现新的效果边界，不重开TASK-888或旧ACK／WAL；原失败、BLOCKED及原MAX3／MAX4不变。本项三轮只属于新Broker功能，不授予任何旧诊断或修复预算。
 
@@ -113,6 +113,16 @@ LPAC命名空间／私有管道兼容性尚未实测，不能先验承诺可用�
 
 ## Current Gate
 
+2026-12-10本轮目标状态：第5轮新增离线输入控制6项均有效RED后一次GREEN，原12项原生断言及包装清单／fuse／启动篡改断言逐段保留；两文件语法、目标lint、活动Pack与diff通过。实际离线成包正例、剩余原生／顺序治理和同SHA实际CI待执行。
+
+2026-12-10当前：用户在第5轮离线包装具体提案后答复“继续”，本次按该提案执行。仅本Task MAX4→5，22路径不变；只改包装工具、原生测试及原3份记录。新增控制各一次RED／GREEN，任何非预期失败即停。按原验证副本581份原始输入SHA复用a3ae7ef第4轮已通过项，主目录LF与副本CRLF只作Git规范化核对，不改换行设置。只补未完成包装／原生／顺序治理和一次实际CI，不重跑旧ACK或已通过套件；前四轮及其他旧BLOCKED／上限保留。下述停止信息为历史。
+
+2026-12-08第4轮唯一完整门禁已执行并在package-fixture失败停止，当前BLOCKED，第4轮／MAX4及完整预算0。候选a3ae7ef1b9eed3d536a1fc009e5a4728b51531f3：生产build、原生只读预检、目录性能（p95 160.0807ms／200ms、详情2.3407ms，10000任务可达且DB不变）、全lint、全部workspace typecheck通过；unit219文件，2077通过＋原9精确延期＝2086，汇总及两项必需合成凭据／原Attempt观察校验通过，未增加skip或出现Unhandled Error；contract50/50，Codex16源17测试／DSH9源12测试非零；真实Electron28/28、浏览器19/19零skip与flaky。包装命令104.4秒后fetch failed，之后包装smoke、WinCred／自有树／有界IO／新MCP原生全回归、顺序治理及实际CI均未执行，未推送或合并main。新CJS显式导入缺陷已由本轮同一完整lint通过验证修正；旧ACK本轮未复现不算根因修复。
+
+只读分析确认包装器每次使用新建私有下载cache，实际依赖为packager内嵌@electron/get5.1.0 FetchDownloader；现有catch只保存error.message，不能从fetch failed确定DNS、TLS、代理或具体下载请求，不猜测网络根因。已发现本机现有37.10.3 win32-x64 ZIP（133848303字节），SHA256 af69b8a4326432a8bf655eb23f808dcff02bcb2555cac9667e72e943f53542e4，与锁定Electron npm包checksums.json一致；只读核对没有新网络请求或执行，也不构成生产信任。当前包装器不会自动使用该全局缓存；没有改下载器、代理、系统信任或包装源码。
+
+以下为第4轮批准及此前历史，不恢复已耗尽预算。
+
 2026-12-08最新明确授权：仅本TASK MAX3→4、22路径保持；应用已准备的两行Buffer／process显式导入，目标lint明确包含新增CJS。本轮含新增CJS的目标lint、Desktop typecheck、活动Pack和diff全部通过；随后固定新SHA，只执行一次完整本地门禁及实际CI，任一失败即停。前3轮失败、原完整门禁lint21处no-undef及全部旧任务BLOCKED／上限保持；没有产品、断言、时限、skip或Owner／DACL变更。下述第3轮耗尽信息为历史，仅本节明确第4轮新增一次预算，不重置旧任务。
 
 2026-12-08最终完整门禁已执行一次并在lint失败停止，当前BLOCKED，第3轮／MAX3及本轮完整预算0。固定候选250c1c1586a0127c42f11233d65ce03ad8d30f12：生产build、原生只读预检、原200ms目录性能门禁通过（目录p95 101.1311ms、详情1.5427ms，10000任务全可达、DB不变）；全lint报新增protected-mcp-bridge-test.cjs中21处no-undef，全部来自漏显式导入node:buffer的Buffer和node:process。根因已对照现行ESLint推荐规则及既有原生CJS文件确认；此前目标lint清单漏掉本次新CJS，是本次验证遗漏，不是产品授权或旧ACK／WAL根因。已准备但未应用两行导入补丁，严格断言、超时、skip、Owner／DACL和产品逻辑均不改变。完整typecheck、unit／contract、Adapter覆盖、真实Electron／浏览器、包装／原生全回归、顺序治理及实际CI均未运行；没有推送或main合并。当前35/35主进程和12/12原生目标通过仅为局部证据。原22路径、第1／2轮及本轮全部失败、旧BLOCKED／MAX3／MAX4保留，不自动续修或重跑。
@@ -140,3 +150,7 @@ DRAFT — 等待批准本20路径范围及仅对新建自有私有IPC对象授�
 ## 2026-12-08 用户明确批准的第4轮有界收尾
 
 用户批准原计划中的第4轮方案，仅本Task MAX_ITERATIONS从3增至4、精确22路径不变。只应用已准备的两行显式Node导入；目标lint必须包含新增CJS，静态通过后固定新SHA，一次完整本地门禁及实际CI，任一失败即停。保留前三轮失败及全部旧任务BLOCKED／轮次／MAX3／MAX4，不新增功能或重开旧ACK。此前“原三轮不得重置”保持为历史限制，此明确一次收尾不授予其他修复预算。
+
+## 2026-12-10 第5轮离线包装方案续行授权
+
+用户对上一轮唯一待决定的第5轮具体提案指示“继续”，本次按该有界方案将本Task MAX_ITERATIONS从4增至5，保持22路径。修改仅package-fixture.mjs、protected-mcp-bridge-test.cjs、本Pack、原DEV-889与原计划。新增可选--electron-zip，固定版本／平台／文件名与普通独立有界文件，独占复制到自有根后校验完整摘要，才交给官方electronZipDir；默认在线路径不变，未授予生产信任。目标控制RED／GREEN、静态后固定新SHA；其他应用／单元／桌面输入逐项验证不变后复用第4轮证据，只补包装／smoke、原生、完整顺序治理及一次同SHA实际CI，任一非预期失败即停。全部原断言／时限／fuse和其他旧任务上限不变。

@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { Buffer } = require('node:buffer');
 const process = require('node:process');
 const { spawnSync } = require('node:child_process');
-const { existsSync, linkSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } = require('node:fs');
+const { existsSync, linkSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 const { test } = require('node:test');
@@ -10,6 +10,50 @@ const { test } = require('node:test');
 const addon = require(resolve('apps/desktop/native/build/Release/process_owner.node'));
 const bridge = resolve('apps/desktop/native/build/Release/protected_mcp_bridge.exe');
 const testAddon = require(resolve('apps/desktop/native/build/Release/process_owner_test.node'));
+
+for (const [kind, code] of [
+  ['output-boundary', 'UNSAFE_OUTPUT_PATH'],
+  ['wrong-version', 'ELECTRON_ZIP_VERSION_MISMATCH'],
+  ['wrong-digest', 'ELECTRON_ZIP_DIGEST_MISMATCH'],
+  ['hardlink', 'UNSAFE_ELECTRON_ZIP'],
+  ['reparse', 'UNSAFE_RUNTIME_INPUT'],
+  ['oversized', 'UNSAFE_ELECTRON_ZIP']
+]) {
+  test(`offline package ZIP ${kind} refuses before packaging or network access`, () => {
+    const temp = realpathSync.native(tmpdir());
+    const input = mkdtempSync(join(temp, 'sa-offline-zip-'));
+    const output = mkdtempSync(join(temp, 'sa-package-output-'));
+    try {
+      const version = JSON.parse(readFileSync(resolve('package.json'), 'utf8')).devDependencies.electron;
+      const filename = `electron-v${version}-win32-x64.zip`;
+      let archive = join(input, kind === 'wrong-version' ? 'electron-v0.0.0-win32-x64.zip' : filename);
+      writeFileSync(archive, 'synthetic invalid archive', { flag: 'wx' });
+      if (kind === 'hardlink') linkSync(archive, join(input, 'second-link.zip'));
+      if (kind === 'reparse') {
+        const original = join(input, 'original'), alias = join(input, 'alias');
+        mkdirSync(original); renameSync(archive, join(original, filename));
+        symlinkSync(original, alias, 'junction'); archive = join(alias, filename);
+      }
+      if (kind === 'oversized') truncateSync(archive, 256 * 1024 * 1024 + 1);
+      let destination = output;
+      if (kind === 'output-boundary') { destination = join(input, 'unapproved-output'); mkdirSync(destination); }
+      const result = spawnSync(process.execPath, [resolve('apps/desktop/scripts/package-fixture.mjs'),
+        '--source', resolve('.'), '--output', destination, '--electron-zip', archive],
+      { encoding: 'utf8', timeout: 5000, maxBuffer: 4096, windowsHide: true });
+      assert.ifError(result.error);
+      assert.equal(result.status, 1);
+      assert.equal(result.stderr.trim(), code);
+      assert.deepEqual(readdirSync(output), []);
+    } finally {
+      for (const [directory, prefix] of [[input, 'sa-offline-zip-'], [output, 'sa-package-output-']]) {
+        const path = require('node:path');
+        assert.equal(path.dirname(resolve(directory)), temp);
+        assert.equal(path.basename(directory).startsWith(prefix), true);
+        rmSync(directory, { recursive: true, force: true });
+      }
+    }
+  });
+}
 
 test('baseline metadata is read through a bounded native pin and cannot change until released', () => {
   const parent = mkdtempSync(join(tmpdir(), 'sa-baseline-pin-'));

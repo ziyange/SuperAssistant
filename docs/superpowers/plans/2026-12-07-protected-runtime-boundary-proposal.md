@@ -372,3 +372,17 @@ BLOCKED — 本次唯一诊断CI已完成并复现，三个job checkout均核对
 用户明确批准上一节第4轮两行显式导入方案：仅TASK-889 MAX3→4、22路径不变，前3轮失败和全部其他旧任务BLOCKED／上限保持。原补丁已应用，目标lint必须覆盖新增CJS；必要静态通过后固定新SHA，仅一次完整本地门禁及实际CI，任一失败即停。不修改产品逻辑、断言、超时或skip，不追加旧ACK／WAL预算。
 
 第4轮必要静态实际通过：显式含新增CJS的目标lint、Desktop typecheck、活动Pack与diff；未追加目标测试，唯一完整门禁及实际CI待执行。
+
+### TASK-889第4轮包装下载停止与离线收尾提案（未批准，不执行）
+
+2026-12-08第4轮唯一完整门禁已执行并在package-fixture失败停止，当前BLOCKED，第4轮／MAX4及完整预算0。候选a3ae7ef1b9eed3d536a1fc009e5a4728b51531f3：生产build、原生只读预检、目录性能（p95 160.0807ms／200ms、详情2.3407ms，10000任务可达且DB不变）、全lint、全部workspace typecheck通过；unit219文件，2077通过＋原9精确延期＝2086，汇总及两项必需合成凭据／原Attempt观察校验通过，未增加skip或出现Unhandled Error；contract50/50，Codex16源17测试／DSH9源12测试非零；真实Electron28/28、浏览器19/19零skip与flaky。包装命令104.4秒后fetch failed，之后包装smoke、WinCred／自有树／有界IO／新MCP原生全回归、顺序治理及实际CI均未执行，未推送或合并main。新CJS显式导入缺陷已由本轮同一完整lint通过验证修正；旧ACK本轮未复现不算根因修复。
+
+只读分析确认包装器每次使用新建私有下载cache，实际依赖为packager内嵌@electron/get5.1.0 FetchDownloader；现有catch只保存error.message，不能从fetch failed确定DNS、TLS、代理或具体下载请求，不猜测网络根因。已发现本机现有37.10.3 win32-x64 ZIP（133848303字节），SHA256 af69b8a4326432a8bf655eb23f808dcff02bcb2555cac9667e72e943f53542e4，与锁定Electron npm包checksums.json一致；只读核对没有新网络请求或执行，也不构成生产信任。当前包装器不会自动使用该全局缓存；没有改下载器、代理、系统信任或包装源码。
+
+待明确批准的最小收尾：仅TASK-889 MAX4→5，仍22路径；只修改package-fixture.mjs与原protected-mcp-bridge-test.cjs以及本Task／原DEV／原计划。为测试包装新增可选--electron-zip绝对路径，限定锁定版本／平台／文件名及有界普通独立文件；先独占复制至本次私有根，再按锁定Electron包checksum验证复制品，才使用packager官方electronZipDir。默认在线路径和全部原fuse／清单／启动／篡改拒绝／清理断言不变，不关闭校验或提升为生产可信安装。新增有效离线参数、错版本及摘要不符的目标RED／GREEN各一次，任一非预期失败即停。静态通过后固定新SHA；明确按应用／测试输入SHA复用本轮已通过的build、lint／typecheck、unit／contract、Electron／浏览器证据，不重跑这些测试刷绿；只执行此前未完成的离线包装／smoke、原生回归和按规定顺序的完整治理，再执行一次同SHA实际CI。任何失败即停，不重置前四轮或所有其他旧BLOCKED／MAX3／MAX4。此为未授权提案，未应用或执行。
+
+### TASK-889第5轮方案续行（2026-12-10）
+
+用户在第5轮具体提案后的答复为“继续”，本次按原方案执行；仅本Task MAX4→5、精确22路径不变。前四轮及其他旧失败／上限保留。复核HEAD a3ae7ef、3份停止记录WIP、8用户文件、3脏树及原验证副本581份原始SHA。主目录core.autocrlf=false、副本true，561份文件仅LF／CRLF差异，Git内容无变更；先前过严的跨工作区原始SHA断言拒绝发生在任何修改／测试之前，现按原副本原始SHA核对复用，不改设置或文件换行。离线ZIP与锁定npm checksum完全一致。新参数保留原输出边界，复制并验证固定分发后调用官方electronZipDir；在线默认及所有原断言不变。按原提案新增控制RED／GREEN、静态和剩余门禁／实际CI，不重跑已通过项。
+
+第5轮新增离线输入控制6项均有效RED后一次GREEN，原12项原生断言及包装清单／fuse／启动篡改断言逐段保留；两文件语法、目标lint、活动Pack与diff通过。实际离线成包正例、剩余原生／顺序治理和同SHA实际CI待执行。
