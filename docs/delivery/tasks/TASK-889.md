@@ -1,11 +1,11 @@
 # TASK-889: 原Attempt文件效果Broker与收束凭据
 
 ## Status
-APPROVED
+IN_PROGRESS
 PHASE: PHASE-007
-MAX_ITERATIONS: 5
+MAX_ITERATIONS: 6
 user_confirmed: true
-2026-12-08按用户继续合并前内部功能的要求细化原架构单元二。基线21f904798efe1de24583caeafbb9221e8dca5938，主目录codex/phase-007-confined-runtime。用户已明确批准20精确路径、新功能MAX3及新建自有私有IPC对象的必要权限；当前第4轮有界收尾，原第1／2／3轮失败保留。此项实现新的效果边界，不重开TASK-888或旧ACK／WAL；原失败、BLOCKED及原MAX3／MAX4不变。本项三轮只属于新Broker功能，不授予任何旧诊断或修复预算。
+2026-12-08按用户继续合并前内部功能的要求细化原架构单元二。基线21f904798efe1de24583caeafbb9221e8dca5938，主目录codex/phase-007-confined-runtime。用户已明确批准20精确路径、新功能MAX3及新建自有私有IPC对象的必要权限；第5轮／MAX5已停止，原第1／2／3／4轮失败保留。此项实现新的效果边界，不重开TASK-888或旧ACK／WAL；原失败、BLOCKED及原MAX3／MAX4不变。本项三轮只属于新Broker功能，不授予任何旧诊断或修复预算。
 
 ## Requirement IDs
 REQ-021, REQ-025, REQ-037, REQ-094, REQ-095, REQ-099
@@ -112,6 +112,30 @@ LPAC命名空间／私有管道兼容性尚未实测，不能先验承诺可用�
 - [ ] 一次安全审查与集中修正，完整门禁、同SHA实际CI及同条目收尾。
 
 ## Current Gate
+
+第6轮／MAX6已获批准，保持22路径和所有旧失败与上限。恢复默认在线清单先验顺序，原包装9/9通过。自有TEMP短名与长名经同目录核对，原真实LPAC正例在resolved-name阶段复现同栈拒绝（其余28项筛选未运行）。仅在本任务夹具创建前解析TEMP长名，撤掉临时原生标记后，原生产模块短名环境29/29通过。原CI未记录路径，不能反推其实际TEMP。完整门禁和实际CI待验证，正式启动及可信终态仍未完成。
+
+用户批准本任务第6轮／MAX6，保留原22路径和前五轮失败。恢复默认包装校验顺序，按固定阶段采证原生目录拒绝，有证据后针对性修正。目标通过后一次完整本地门禁及同提交实际CI，失败即停。其他任务阻断和上限不变。以下为第5轮历史。
+
+2026-12-10获准UTF-8续行已执行，固定69500d2f5b2a318a76b4c14a0018a171ff59084c、22路径、第5轮／MAX5。应用和测试源码零修改，未重跑已通过套件；原解码失败及所有旧失败保留。本地剩余检查实际通过：离线包装及452文件smoke／启动／篡改拒绝／清理，合成WinCred、自有进程树与有界IO，MCP原生18/18零skip；依quality-gate顺序完成文档、233份Task Pack、99REQ追踪、5份schema、交付记录、34段历史范围、69项Python与diff检查。
+
+随后仅一次推送69500d2并执行实际CI。[应用／PG16 Run](https://github.com/ziyange/SuperAssistant/actions/runs/48513195047)中Windows job149036431972 completed／failure，PG16 job149036432493 completed／success（13/13零skip）；[治理Run](https://github.com/ziyange/SuperAssistant/actions/runs/48513195053)的job149036431719 completed／success（34段历史范围、69项Python等）。三个job均从实际checkout日志核对完整69500d2 SHA。Windows的build、原生预检、包装、合成凭据、自有树／IO、真实Electron功能、lint和typecheck通过；unit219文件中217通过／2失败，2046通过／31失败／原9延期＝2086，后续必需凭据汇总及contract未运行。末次workflow列表查询连接器传输失败，结论依据已完成job元数据与原始日志，不把该查询错误报作CI状态。
+
+31项分为两组。包装4项已确认是本次回归：默认在线路径把electronVersion(source)前移至stageInputs之前，原有故障输入不含根package.json，提前ENOENT遮盖原INVALID_RUNTIME_MANIFEST／UNSAFE_RUNTIME_INPUT／RUNTIME_DEPENDENCY_MISMATCH；不能导入旧夹具修复或降低断言。另27项全部在brokerFixture初始化的原生binding.pinEffectRoot处PROTECTED_EFFECT_DENIED，尚未到预期授权／文件／故障断言；现有日志未区分原生内部拒绝点，不能认定Owner／DACL、超时或路径根因。
+
+纠正本轮证据复用错误：package-fixture.test.ts会复制并调用改动后的包装脚本，不能因测试文件未改而复用其旧unit结果。a3ae7ef的2077通过＋9延期仍是原SHA历史证据，不能宣称69500d2已完整本地unit通过；忽略目录原PASS.json保留，ci-round5/invalidated-reuse.json明确撤销整套本地门禁通过解释。新增6项离线控制没有覆盖默认在线拒绝顺序。本次未把原ACK／签名等未复现当修复。
+
+已按“再失败即停”停止；仅只读分析及同一原记录回写，没有继续修源码、测试、探针、CI重跑、提交或main合并。当前BLOCKED，第5轮／MAX5及本次执行预算耗尽，原TASK-871／872／881／882等失败、阻断及全部上限保持。原始日志／实际元数据、result.json及STOP-AFTER-CI.json保存在.superpowers/task889-evidence/ci-round5；本次3份收尾记录仅本地未提交，不触发第二次CI。正式受保护启动、可信业务终态／Lease释放及既有安全门禁仍未完成，DSH暂缓、UI/UX后置。
+
+以下为此前授权及原始失败历史，不恢复任何预算。
+
+2026-12-10用户明确批准这一次UTF-8执行器修正续行：固定69500d2、22路径及第5轮／MAX5，不改应用或测试源码，不重跑已通过套件；仅显式UTF-8读取并以python -X utf8启动已准备执行器，保留原解码失败目录。只运行尚未启动的包装／原生／完整顺序治理，全部通过后一次实际CI；再失败即停，全部旧失败和阻断保留。本次不是第6轮，不恢复其他耗尽预算，尚未执行或报绿。
+
+以下为原失败与既有授权历史。
+
+2026-12-10第5轮剩余门禁执行器在启动任何包装／原生／治理命令前失败并停止：Path.read_text默认GBK读取UTF-8 unit.json，在字节9286处UnicodeDecodeError。旧报告按UTF-8解析有效，原2077通过＋9延期不变；581份输入及验证副本保持。根因为本次执行器漏显式编码，不是应用、归档摘要或测试断言故障。新增6项控制RED／GREEN及目标语法／lint／Pack／diff已通过，当前固定69500d2f5b2a318a76b4c14a0018a171ff59084c；包装、原生、顺序治理和实际CI本次调用均零执行，未推送／main。当前BLOCKED、第5轮／MAX5，保留全部旧失败及其他上限；不自行重启。
+
+以下为此前目标与第5轮授权历史。
 
 2026-12-10本轮目标状态：第5轮新增离线输入控制6项均有效RED后一次GREEN，原12项原生断言及包装清单／fuse／启动篡改断言逐段保留；两文件语法、目标lint、活动Pack与diff通过。实际离线成包正例、剩余原生／顺序治理和同SHA实际CI待执行。
 

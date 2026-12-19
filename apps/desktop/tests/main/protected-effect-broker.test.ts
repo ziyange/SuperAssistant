@@ -28,7 +28,8 @@ async function brokerFixture(options: { budgetMs?: number; initialized?: boolean
     module('protected-effect-broker'), module('protected-proposal-authority'), module('protected-key-reservations'),
     module('reserved-payload-service'), module('encrypted-proposal-store'), module('local-codex-function'), module('worktree-service')
   ]);
-  const parent = mkdtempSync(join(tmpdir(), 'sa-real-file-broker-'));
+  // Windows TEMP may be an 8.3 alias. Register the same long path the native handle reports.
+  const parent = mkdtempSync(join(realpathSync.native(tmpdir()), 'sa-real-file-broker-'));
   const resources: Array<() => void | Promise<void>> = [];
   let disposed = false;
   const dispose = async () => {

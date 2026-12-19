@@ -148,11 +148,12 @@ async function main() {
   if (process.platform !== 'win32' || process.arch !== 'x64') fail('UNSUPPORTED_PLATFORM');
   const temporary = mkdtempSync(join(tempParent, 'sa-package-stage-'));
   try {
-    const version = electronVersion(source);
-    const electronZipDir = args.length === 6 ? await stageElectronZip(source, temporary, args[5], version) : undefined;
+    const offlineVersion = args.length === 6 ? electronVersion(source) : undefined;
+    const electronZipDir = offlineVersion === undefined ? undefined : await stageElectronZip(source, temporary, args[5], offlineVersion);
     const stage = join(temporary, 'app');
     mkdirSync(stage);
     stageInputs(source, stage);
+    const version = offlineVersion ?? electronVersion(source);
     const { packager } = await import('@electron/packager');
     const { flipFuses, getCurrentFuseWire, FuseVersion, FuseV1Options, FuseState } = await import('@electron/fuses');
     existingDirectory(output, 'UNSAFE_OUTPUT_PATH');
