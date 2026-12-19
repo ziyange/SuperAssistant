@@ -3,7 +3,7 @@
 ## Status
 IN_PROGRESS
 PHASE: PHASE-007
-MAX_ITERATIONS: 6
+MAX_ITERATIONS: 7
 user_confirmed: true
 2026-12-08按用户继续合并前内部功能的要求细化原架构单元二。基线21f904798efe1de24583caeafbb9221e8dca5938，主目录codex/phase-007-confined-runtime。用户已明确批准20精确路径、新功能MAX3及新建自有私有IPC对象的必要权限；第5轮／MAX5已停止，原第1／2／3／4轮失败保留。此项实现新的效果边界，不重开TASK-888或旧ACK／WAL；原失败、BLOCKED及原MAX3／MAX4不变。本项三轮只属于新Broker功能，不授予任何旧诊断或修复预算。
 
@@ -38,6 +38,7 @@ REQ-021, REQ-025, REQ-037, REQ-094, REQ-095, REQ-099
 - docs/decisions/ADR-009-development-records.md
 
 ## Allowed Files
+- apps/desktop/tests/main/recovery-service.test.ts
 - apps/desktop/native/process-owner-addon.cc
 - apps/desktop/native/binding.gyp
 - apps/desktop/native/protected-mcp-bridge.cc
@@ -112,6 +113,12 @@ LPAC命名空间／私有管道兼容性尚未实测，不能先验承诺可用�
 - [ ] 一次安全审查与集中修正，完整门禁、同SHA实际CI及同条目收尾。
 
 ## Current Gate
+
+用户批准第7轮／MAX7，仅新增恢复服务测试至23路径。两处完整数据库快照改用原生逐字节相等比较，保留5000ms和全部恢复断言。针对性验证后一次完整门禁及实际CI，旧任务上限和阻断保留。以下为历史。
+
+第6轮／MAX6完整门禁在950274b停止，BLOCKED。构建、原生预检、目录性能、lint、typecheck通过。unit中Broker 29项通过，恢复服务缺注册表用例8488ms超过5000ms，734通过、1失败后提前停止。无分段计时，未确定慢点。后续contract、桌面、浏览器、包装、原生全回归、顺序治理和实际CI未执行，未推送或合并。保留旧失败及上限，日志见.superpowers/task889-evidence/full-round6/unit.log。
+
+以下为此前授权和执行记录。
 
 第6轮／MAX6已获批准，保持22路径和所有旧失败与上限。恢复默认在线清单先验顺序，原包装9/9通过。自有TEMP短名与长名经同目录核对，原真实LPAC正例在resolved-name阶段复现同栈拒绝（其余28项筛选未运行）。仅在本任务夹具创建前解析TEMP长名，撤掉临时原生标记后，原生产模块短名环境29/29通过。原CI未记录路径，不能反推其实际TEMP。完整门禁和实际CI待验证，正式启动及可信终态仍未完成。
 
